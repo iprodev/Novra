@@ -11,8 +11,11 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdh"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -35,8 +38,10 @@ const (
 	clientVersion = "a-6.35-4471"
 	userAgent     = "WARP for Android"
 	// DefaultPort is the UDP port WARP's WireGuard endpoints listen on;
-	// the API gives their addresses with port 0.
+	// the API gives their addresses with port 0. MASQUEPort is the one
+	// its MASQUE endpoints listen on.
 	DefaultPort = 2408
+	MASQUEPort  = 443
 	// maxResponse bounds what is read of a response.
 	maxResponse = 1 << 20
 	keySize     = 32
@@ -157,42 +162,63 @@ func (c *Client) Register(ctx context.Context) (*Device, error) {
 	return d, nil
 }
 
-// device checks the API's answer and takes from it what a tunnel needs.
-func (a *account) device(private []byte) (*Device, error) {
-	bad := func(what string) error {
-		return fmt.Errorf("warp: the API's answer has no usable %s", what)
-	}
-	if a.ID == "" || a.Token == "" {
-		return nil, bad("device ID and token")
-	}
+// unusable reports a part of the API's answer that cannot be used.
+func unusable(what string) error {
+	return fmt.Errorf("warp: the API's answer has no usable %s", what)
+}
+
+// endpoint returns the address of the first peer in the answer, on port if
+// the answer names none.
+func (a *account) endpoint(port uint16) (netip.AddrPort, error) {
 	if len(a.Config.Peers) == 0 {
-		return nil, bad("peer")
+		return netip.AddrPort{}, unusable("peer")
 	}
-	peer := a.Config.Peers[0]
-	public, err := base64.StdEncoding.DecodeString(peer.PublicKey)
-	if err != nil || len(public) != keySize {
-		return nil, bad("peer key")
-	}
-	endpoint, err := netip.ParseAddrPort(peer.Endpoint.V4)
+	endpoint, err := netip.ParseAddrPort(a.Config.Peers[0].Endpoint.V4)
 	if err != nil {
-		return nil, bad("endpoint")
+		return netip.AddrPort{}, unusable("endpoint")
 	}
 	if endpoint.Port() == 0 {
-		endpoint = netip.AddrPortFrom(endpoint.Addr(), DefaultPort)
+		endpoint = netip.AddrPortFrom(endpoint.Addr(), port)
 	}
-	d := &Device{ID: a.ID, Token: a.Token, PrivateKey: private, PeerPublicKey: public, Endpoint: endpoint}
+	return endpoint, nil
+}
+
+// addresses returns the device's addresses inside the tunnel.
+func (a *account) addresses() ([]netip.Addr, error) {
+	var out []netip.Addr
 	for _, s := range []string{a.Config.Interface.Addresses.V4, a.Config.Interface.Addresses.V6} {
 		if s == "" {
 			continue
 		}
 		ip, err := netip.ParseAddr(s)
 		if err != nil {
-			return nil, bad("tunnel address")
+			return nil, unusable("tunnel address")
 		}
-		d.Addresses = append(d.Addresses, ip)
+		out = append(out, ip)
 	}
-	if len(d.Addresses) == 0 {
-		return nil, bad("tunnel address")
+	if len(out) == 0 {
+		return nil, unusable("tunnel address")
+	}
+	return out, nil
+}
+
+// device checks the API's answer and takes from it what a tunnel needs.
+func (a *account) device(private []byte) (*Device, error) {
+	bad := unusable
+	if a.ID == "" || a.Token == "" {
+		return nil, bad("device ID and token")
+	}
+	endpoint, err := a.endpoint(DefaultPort)
+	if err != nil {
+		return nil, err
+	}
+	public, err := base64.StdEncoding.DecodeString(a.Config.Peers[0].PublicKey)
+	if err != nil || len(public) != keySize {
+		return nil, bad("peer key")
+	}
+	d := &Device{ID: a.ID, Token: a.Token, PrivateKey: private, PeerPublicKey: public, Endpoint: endpoint}
+	if d.Addresses, err = a.addresses(); err != nil {
+		return nil, err
 	}
 	// The client ID is three bytes; they are the reserved bytes.
 	if a.Config.ClientID != "" {
@@ -203,6 +229,51 @@ func (a *account) device(private []byte) (*Device, error) {
 		copy(d.Reserved[:], id)
 	}
 	return d, nil
+}
+
+// MASQUE is what a MASQUE tunnel to WARP needs for a device.
+type MASQUE struct {
+	// PrivateKey is the device's second key, an ECDSA P-256 key in
+	// PKCS #8 form. The endpoint knows the device by it.
+	PrivateKey []byte
+	// Endpoint is where WARP's MASQUE endpoint is, by address.
+	Endpoint netip.AddrPort
+	// Addresses are the device's addresses inside the tunnel.
+	Addresses []netip.Addr
+}
+
+// EnrollMASQUE gives a registered device a fresh key for MASQUE and returns
+// what a MASQUE tunnel needs.
+func (c *Client) EnrollMASQUE(ctx context.Context, d *Device) (*MASQUE, error) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, err
+	}
+	public, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	if err != nil {
+		return nil, err
+	}
+	private, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		return nil, err
+	}
+	var acc account
+	err = c.call(ctx, http.MethodPatch, "/reg/"+d.ID, d.Token, map[string]string{
+		"key":         base64.StdEncoding.EncodeToString(public),
+		"key_type":    "secp256r1",
+		"tunnel_type": "masque",
+	}, &acc)
+	if err != nil {
+		return nil, fmt.Errorf("enrolling the MASQUE key: %w", err)
+	}
+	m := &MASQUE{PrivateKey: private}
+	if m.Endpoint, err = acc.endpoint(MASQUEPort); err != nil {
+		return nil, err
+	}
+	if m.Addresses, err = acc.addresses(); err != nil {
+		return nil, err
+	}
+	return m, nil
 }
 
 // call makes one API request with a JSON body and decodes the JSON answer
