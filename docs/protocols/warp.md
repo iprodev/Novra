@@ -130,9 +130,68 @@ Cloudflare. And a handshake that verifies is not proof that data passes: a
 censor may let handshakes through and drop what follows. The scan does not
 yet send data through a tunnel to each endpoint it reports.
 
+## MASQUE
+
+WARP's newer clients tunnel IP packets over HTTP/3 instead of WireGuard. It
+is close to CONNECT-IP (RFC 9484) but not the same. What follows is taken
+from how clients others have written talk to it; none of it has been run
+against Cloudflare from here.
+
+**A second key.** A device that uses MASQUE has an ECDSA P-256 key besides
+its WireGuard key. It is enrolled with
+`PATCH /v0a4471/reg/<device ID>` (bearer token) and
+
+```json
+{ "key": "<the public key as SubjectPublicKeyInfo DER, base64>",
+  "key_type": "secp256r1", "tunnel_type": "masque" }
+```
+
+The answer has the same shape as a registration's.
+
+**The endpoint.** UDP port 443 at the address the API gives. Cloudflare
+documents `162.159.197.0/24` and `2606:4700:102::/48` for MASQUE, with
+fallback ports 500, 1701, 4500, 4443, 8443 and 8095.
+
+**TLS, inside QUIC.**
+
+- ALPN `h3`. The WARP client sends the server name
+  `consumer-masque.cloudflareclient.com`.
+- The client presents a certificate it makes itself from its P-256 key:
+  X.509 v3, serial 0, empty subject and issuer, signed with ECDSA-SHA256.
+  That is how the endpoint knows the device.
+- The endpoint presents a self-signed certificate
+  (`masque.cloudflareclient.com`) that no authority vouches for. Clients pin
+  its key instead. Two keys are known to be served, by the SHA-256 of their
+  SubjectPublicKeyInfo:
+  `eb591b36ab26ba617e98371918c10bcdeae3742db6e76543f94be524dce1d555` and
+  `2a38b69b256696c09a11fbf1474fe3902363633ab00dd9c297b2de649b72d72e`.
+
+**HTTP/3.** The client's SETTINGS carry HTTP datagrams both under the
+standard identifier (`0x33`) and the draft one (`0x276`). The tunnel is one
+extended CONNECT request:
+
+```
+:method = CONNECT
+:protocol = cf-connect-ip
+:scheme = https
+:authority = cloudflareaccess.com
+:path = /
+user-agent =            (empty)
+capsule-protocol = ?1
+```
+
+A 200 answer opens the tunnel.
+
+**Packets.** Each IP packet is one HTTP datagram on the request stream
+(RFC 9297): the quarter stream ID, then context ID 0, then the packet. The
+device's addresses inside the tunnel are the ones registration gave; they
+are not negotiated with capsules. MTU 1280.
+
+**Over HTTP/2.** The same tunnel exists over TCP, with packets as DATAGRAM
+capsules on the request stream, for networks that drop QUIC. Not looked at
+closely yet.
+
 ## Not yet
 
-- **MASQUE** (`warp-masque`): the tunnel WARP's newer clients use, over
-  HTTP/3 or HTTP/2, with a device key of type `secp256r1` and
-  `tunnel_type: masque`. Planned for M3c.
+- **MASQUE over HTTP/2**, and a scan for MASQUE endpoints.
 - **WARP+ licences and Zero Trust** teams.
