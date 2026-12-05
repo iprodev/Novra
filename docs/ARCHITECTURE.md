@@ -1,0 +1,629 @@
+# Novra Architecture
+
+Status: **draft v0.1**. This document is the source of truth for how Novra is
+built. Code that disagrees with it is either a bug or a sign that this document
+needs a change in the same pull request.
+
+---
+
+## 1. What Novra is
+
+Novra gets people onto the open internet from heavily censored networks,
+including near-total shutdowns where the only thing that still leaves the
+country is DNS sent through domestic resolvers.
+
+It is one engine that can stack a small set of well-defined layers in any valid
+order, for example:
+
+```
+WARP (MASQUE over HTTP/2)
+  over a Noise+KCP session
+    over DNS queries
+      spread across twelve domestic resolvers
+```
+
+and one server binary that terminates those layers on the other side.
+
+### 1.1 Goals
+
+- Work when only DNS works, and be fast when more than DNS works.
+- One engine, one configuration schema, one control API, one state machine.
+- Every protocol is an implementation of a shared interface, never a fork.
+- Runs on Android, Windows, macOS, Linux and OpenWrt (including MIPS routers).
+- The server is a single static binary with no runtime dependencies.
+- Find a working path automatically; the user presses one button.
+
+### 1.2 Non-goals for v1
+
+- iOS (needs a Network Extension in Swift; revisit after v1).
+- Tor (would add a second core language; possible later as an isolated module).
+- Wire compatibility with Slipstream (it depends on multipath QUIC in a patched
+  C library; see §7.3).
+- Operating a commercial VPN service.
+
+---
+
+## 2. Engineering principles
+
+These rules exist so the codebase reads as one thing written by one mind.
+
+1. **One language per role.** Everything that touches the network is Go. Dart
+   (Flutter) draws the UI and nothing else. Kotlin exists only as the Android
+   `VpnService` shim.
+2. **No subprocesses, no vendored forks, no submodules.** Third-party code
+   enters only through `go.mod` with a pinned version and a permissive licence
+   (MIT, BSD, Apache-2.0, ISC, CC0).
+3. **Composition over special cases.** Every layer consumes the capabilities of
+   the layer below and offers capabilities upward (§4). A new protocol means one
+   new implementation, registered by name.
+4. **One way to do each thing.** One config schema, one error model, one logger
+   (`log/slog`), one control API, one share-link format.
+5. **Context everywhere.** Every blocking call takes a `context.Context`; every
+   goroutine has exactly one owner that cancels it and waits for it.
+6. **No global mutable state.** Dependencies are passed in explicitly.
+7. **Clean room.** Reference projects are read for ideas only. Code is written
+   from protocol specifications (§16), never translated from GPL/AGPL sources.
+8. **Tests are part of the feature.** Codecs are fuzzed, layers are tested over
+   an impaired in-memory network, and client and server run end to end in one
+   test process.
+
+---
+
+## 3. System overview
+
+```
+ ┌──────────── Device ─────────────────────────────────────────────────────┐
+ │                                                                          │
+ │  Flutter UI      novra CLI                                               │
+ │      │               │                                                   │
+ │      └──── control API (JSON-RPC 2.0, local socket / in-process) ───┐    │
+ │                                                                      │    │
+ │  ┌──────────────────────────── novrad (engine) ────────────────────┴─┐  │
+ │  │                                                                    │  │
+ │  │  Ingress ──► Router ──► Outbound chain ───────────────────────┐    │  │
+ │  │  (TUN, SOCKS5,           Exit                                 │    │  │
+ │  │   HTTP CONNECT)           └─ Session                          │    │  │
+ │  │                                └─ Wire                        │    │  │
+ │  │                                     └─ Carrier ──► network ───┼────┼──┼──►
+ │  │                                                               │    │  │
+ │  │  Discovery (resolver scan, WARP edge scan, ladder)            │    │  │
+ │  └───────────────────────────────────────────────────────────────┘    │  │
+ └──────────────────────────────────────────────────────────────────────────┘
+
+ ┌──────────── Server (outside the censored network) ─────────────────┐
+ │ novra-server: authoritative DNS for the tunnel zone                 │
+ │   Carrier ─► Wire ─► Session ─► relay to the internet               │
+ │                                 or pipe to a fixed upstream (§8.3)  │
+ └─────────────────────────────────────────────────────────────────────┘
+```
+
+Binaries:
+
+| Binary         | Role                                                            |
+|----------------|-----------------------------------------------------------------|
+| `novrad`       | The engine. Runs as a service (desktop) or inside `VpnService`. |
+| `novra`        | CLI client of the control API; can also run the engine inline.  |
+| `novra-server` | Server side: DNS zone, sessions, relay or pipe.                 |
+
+---
+
+## 4. The layer model
+
+Every outbound connection is a **chain** of stages. Each stage is built on the
+stage below it.
+
+| Stage       | Question it answers                         | v1 implementations                                   |
+|-------------|---------------------------------------------|------------------------------------------------------|
+| **Carrier** | How do bytes physically leave the device?   | `direct` (UDP/TCP), `dns` (UDP, TCP, DoT, DoH)       |
+| **Wire**    | How are datagrams encoded on that carrier?  | `dns/compat`, `dns/native`, `dns/stealth`            |
+| **Session** | Reliability, encryption, multiplexing       | `noise-kcp`, `quic`                                  |
+| **Exit**    | Who finally talks to the internet?          | `warp-masque`, `warp-wg`, `relay`, `pipe`, `direct`  |
+
+Not every chain needs every stage. Valid shapes:
+
+```
+Exit ─ Carrier                         WARP MASQUE straight over the network
+Exit ─ Session ─ Wire ─ Carrier        anything over a DNS tunnel
+Exit ─ Exit ─ ...                      nested exits (e.g. WARP inside WARP), later
+```
+
+### 4.1 Capabilities
+
+A stage advertises what it can carry. Validation of a chain is a pure function
+over capabilities, done before any socket is opened.
+
+```go
+type Capability uint8
+
+const (
+    CapStream   Capability = 1 << iota // reliable byte streams (TCP-like)
+    CapDatagram                         // unreliable datagrams (UDP-like)
+)
+```
+
+Examples: a DNS carrier offers `CapDatagram` only, with a small MTU. A
+`noise-kcp` session over it offers `CapStream | CapDatagram` (datagrams are
+framed inside streams). MASQUE over HTTP/3 needs `CapDatagram` underneath;
+MASQUE over HTTP/2 needs only `CapStream`.
+
+### 4.2 Interfaces
+
+The interfaces live in `internal/transport` and are intentionally tiny:
+
+```go
+type StreamDialer interface {
+    DialStream(ctx context.Context, dst Address) (net.Conn, error)
+}
+
+type PacketDialer interface {
+    DialPacket(ctx context.Context, dst Address) (net.PacketConn, error)
+}
+
+type Stage interface {
+    Name() string
+    Capabilities() Capability
+    Close() error
+}
+```
+
+Each implementation package exposes a constructor that receives the stage
+below it and its own typed options. A registry maps the names used in profiles
+(`"noise-kcp"`, `"dns"` …) to those constructors, so the engine never contains
+a `switch` over protocol names.
+
+---
+
+## 5. Ingress and routing
+
+### 5.1 Ingress
+
+- **TUN.** A user-space TCP/IP stack (gVisor `netstack`) turns packets from the
+  TUN device into TCP streams and UDP flows. The TUN file descriptor comes from
+  `VpnService` on Android, Wintun on Windows, `utun` on macOS and
+  `/dev/net/tun` on Linux.
+- **SOCKS5** with `CONNECT` and `UDP ASSOCIATE`, and **HTTP CONNECT**, for
+  per-app use and for sharing over the LAN.
+- **LAN sharing** binds the proxies to a chosen interface. It is off by default
+  and requires a username and password when enabled.
+
+### 5.2 DNS inside the tunnel
+
+Applications' DNS queries are answered by the engine's own resolver, which
+sends them as DNS-over-HTTPS **through the active chain** and caches the
+results. DNS never leaks to the local network while connected.
+
+### 5.3 Router
+
+Rules match on domain (from SNI or HTTP `Host` sniffing), IP/CIDR, port, and on
+Android also the app. Actions are `tunnel`, `direct` or `block`. A bundled,
+updatable list sends domestic destinations `direct`, so banking and government
+sites that refuse foreign IPs keep working.
+
+---
+
+## 6. Carriers
+
+### 6.1 `direct`
+
+Plain UDP and TCP sockets. Loop prevention:
+
+- Android: the app excludes itself from its own VPN
+  (`addDisallowedApplication`), so the engine's sockets bypass the tunnel
+  without per-socket `protect()` calls.
+- Linux/OpenWrt: `SO_MARK` plus a policy routing rule.
+- Windows/macOS: bind to the physical interface.
+
+### 6.2 `dns`
+
+A pool of recursive resolvers presented to the layer above as **one** virtual
+`net.PacketConn`. The layer above never knows how many resolvers exist.
+
+- Transports per resolver: UDP/53, TCP/53, DoT (RFC 7858) and DoH (RFC 8484).
+  DoT and DoH use uTLS so the TLS fingerprint matches a common browser.
+- Fresh UDP source port per query, and strict matching of the response to the
+  query (ID, question, source); anything else is treated as forged and dropped.
+- **Fan-out with health scoring.** Each resolver has an EWMA of RTT, a loss
+  rate and a state (`alive`, `suspect`, `dead`). Queries go to the best
+  resolvers; dead ones are re-probed periodically. Duplicates are harmless
+  because the session layer de-duplicates.
+- Optional per-resolver rate limit (token bucket) for resolvers that throttle.
+- Optional **cover traffic**: ordinary lookups of popular domains at random
+  intervals, so tunnel queries are a smaller share of what each resolver sees.
+
+Spreading load here, below the session, replaces multipath QUIC and works the
+same for both session types.
+
+---
+
+## 7. DNS wire protocol
+
+All profiles share the same skeleton:
+
+- **Upstream** (client → server): data is encoded into the QNAME under the
+  tunnel zone, e.g. `<data>.t.example.com`. Encoding is RFC 4648 base32,
+  lowercase, without padding.
+- **Downstream** (server → client): data is carried in the answer section of
+  the response to that query.
+- Every response must answer a query, so the client sends **polls** (queries
+  with no payload) to give the server chances to send. The poll rate adapts:
+  fast right after traffic, backing off exponentially when idle.
+- EDNS(0) is always sent with a UDP payload size of 1232 bytes by default.
+- The upstream MTU is computed from the zone length and the QNAME limits; a
+  profile that leaves less than 50 bytes per query is rejected.
+
+### 7.1 Profiles
+
+| Profile   | Purpose                                                                 |
+|-----------|-------------------------------------------------------------------------|
+| `compat`  | Byte-compatible with stock dnstt clients and servers (dnstt is public domain). Fixed 63-character labels, TXT answers. |
+| `native`  | Novra's own leaner format (below). Default.                              |
+| `stealth` | `native` with randomised label lengths and optional cover traffic, to break the fixed-length-label fingerprint of tunnels. |
+
+### 7.2 `native` framing (draft)
+
+Upstream payload before base32 encoding:
+
+```
+ 0        1        2        3        4
+ +--------+--------+--------+--------+---- ... ----+
+ | hdr    | client id (2)   | nonce (2)| frames      |
+ +--------+--------+--------+--------+---- ... ----+
+
+ hdr:    3 bits version (=1), 1 bit poll, 4 bits reserved
+ frames: repeated { uvarint length, bytes }
+```
+
+- The client ID is random per session and only routes packets on the server;
+  it is not an identity. Its size is configurable (2–8 bytes).
+- The nonce makes every QNAME unique so recursive resolvers never answer from
+  cache.
+- Labels are at most 63 characters (`native`) or random lengths in a
+  configured range (`stealth`, default 15–40).
+- `max_qname_len` and `max_labels` can be lowered for resolvers that reject
+  long names.
+
+Downstream answer record type is configurable, and must match on both sides:
+
+| Type        | Encoding                                                        |
+|-------------|-----------------------------------------------------------------|
+| `TXT`       | Default. Frames packed into one or more character-strings.     |
+| `NULL`      | Raw bytes; highest capacity where resolvers allow it.           |
+| `CNAME`     | Base32 name under the zone.                                     |
+| `A`/`AAAA`  | 4/16 bytes per record, first byte of each record is its index.  |
+
+The server answers any query that does not decode as tunnel traffic with a
+normal `NXDOMAIN`, so the zone looks ordinary to active probing.
+
+### 7.3 Why not Slipstream's format
+
+Slipstream gets its speed from multipath QUIC inside a patched picoquic (C).
+Neither quic-go nor any pure-Go stack offers that, so Novra does not promise
+interoperability with Slipstream servers. Instead the DNS carrier spreads
+packets across resolvers itself (§6.2) and the `quic` session runs single-path
+over that virtual connection.
+
+---
+
+## 8. Sessions and exits
+
+### 8.1 `noise-kcp` session
+
+- **Noise** `Noise_NK_25519_ChaChaPoly_BLAKE2s`: the client knows the server's
+  static public key from the profile, so active probers cannot complete a
+  handshake.
+- **KCP** for reliability, tuned for tiny MTUs and long RTTs.
+- **smux** multiplexes many streams over one session.
+- Each stream starts with a short request header (command, address type,
+  address, port) unless the server is in pipe mode (§8.3).
+- UDP is carried as length-prefixed datagrams inside a dedicated stream.
+
+### 8.2 `quic` session
+
+- QUIC v1 (quic-go) running over the carrier's `PacketConn`.
+- TLS 1.3, server certificate pinned by SHA-256 of its SubjectPublicKeyInfo,
+  ALPN `novra/1`.
+- TCP uses QUIC streams; UDP uses QUIC datagrams (RFC 9221).
+- Congestion control and pacing are tuned for DNS carriers.
+
+### 8.3 Server modes: `relay` and `pipe`
+
+- **relay**: the server opens the requested TCP/UDP connection to the internet.
+  Destinations can be limited by an allowlist (default: public addresses,
+  ports 80 and 443).
+- **pipe**: every stream is forwarded to one fixed upstream address and the
+  request header is not used. Point it at a Cloudflare MASQUE edge and the
+  server becomes a dumb pipe: it carries only TLS it cannot read, it never
+  exits user traffic with its own IP, and it cannot be abused as an open proxy.
+  This is how **WARP over DNS** works.
+
+### 8.4 WARP exits
+
+- **Registration.** Creates and stores a device identity with the WARP API.
+  The identity is persisted so restarts never re-register (registration is
+  rate limited).
+- **`warp-masque`.** CONNECT-IP (RFC 9484) to the Cloudflare edge.
+  - over HTTP/3 (RFC 9114) with HTTP Datagrams (RFC 9297), when the chain below
+    offers `CapDatagram`;
+  - over HTTP/2 with Extended CONNECT (RFC 8441) and the Capsule Protocol
+    (RFC 9297), when it offers only `CapStream` (e.g. any DNS tunnel).
+  - TLS options: SNI choice, ECH where available, ClientHello fragmentation,
+    browser fingerprints via uTLS.
+- **`warp-wg`.** WireGuard (wireguard-go) in user space with optional handshake
+  obfuscation.
+- A user-space netstack inside the exit turns CONNECT-IP/WireGuard packets back
+  into the streams and datagrams the router asked for.
+
+Exact WARP API and MASQUE authentication details are confirmed and documented
+in `docs/protocols/warp.md` during milestone M3.
+
+---
+
+## 9. Discovery and the connection ladder
+
+### 9.1 Resolver scanner
+
+Each candidate resolver is graded with these probes:
+
+| Probe              | Passes when                                                       |
+|--------------------|-------------------------------------------------------------------|
+| reachability       | an ordinary `A` query is answered within the timeout              |
+| NXDOMAIN integrity | a random non-existent name returns `NXDOMAIN`, not a hijack page  |
+| EDNS(0)            | an OPT record comes back and the advertised size is recorded      |
+| TXT / NULL         | the record types used by the profile come back intact             |
+| long QNAME         | a full-length random QNAME under the zone is forwarded            |
+| no caching         | two unique QNAMEs reach the server as two queries                 |
+| end to end         | a tunnel handshake with our own server completes                  |
+
+Sources: resolvers already known to work, bundled per-country lists, and
+optional scans of IP ranges. Results are scored and persisted per network.
+
+### 9.2 WARP edge scanner
+
+Probes MASQUE (HTTP/3 and HTTP/2) and WireGuard endpoints and only trusts an
+endpoint after real data passes through it, not merely after a handshake.
+
+### 9.3 Ladder
+
+A profile may contain several chains in preference order. The engine races
+the top candidates with staggered starts, keeps the first one that passes
+end-to-end validation and remembers it for the current network. A typical
+ladder:
+
+1. WARP over WireGuard
+2. WARP over MASQUE / HTTP/3
+3. WARP over MASQUE / HTTP/2 with fragmentation
+4. `quic` session over DNS
+5. `noise-kcp` session over DNS
+6. WARP over MASQUE / HTTP/2 over a DNS tunnel in pipe mode
+
+---
+
+## 10. Engine state machine
+
+The engine is an actor: one goroutine owns all state and receives commands and
+events on channels. Nothing else mutates state.
+
+| From                                          | Event        | To            |
+|-----------------------------------------------|--------------|---------------|
+| Idle, Failed                                  | `connect`    | Connecting    |
+| Connecting, Reconnecting                      | `validated`  | Connected     |
+| Connecting, Reconnecting                      | `failed`     | Failed        |
+| Connected                                     | `path_lost`  | Reconnecting  |
+| Connecting, Connected, Reconnecting, Failed   | `disconnect` | Disconnecting |
+| Disconnecting                                 | `stopped`    | Idle          |
+
+Retries with back-off happen inside `Connecting` and `Reconnecting`; `failed`
+means the ladder is exhausted. This table is implemented verbatim in
+`internal/engine`; any other transition is rejected as a programming error.
+
+---
+
+## 11. Control API
+
+- **Protocol:** JSON-RPC 2.0.
+- **Transport:** Unix socket (Linux, macOS), named pipe (Windows), and
+  in-process on Android. On Android the same handler is exported through
+  gomobile, so there is still exactly one API.
+- **Access:** socket file permissions / pipe ACL. No network listener.
+
+| Method                         | Purpose                                     |
+|--------------------------------|---------------------------------------------|
+| `engine.status`                | state, active chain, counters               |
+| `engine.connect`               | connect with a profile ID                   |
+| `engine.disconnect`            |                                             |
+| `profiles.list/get/put/delete` | manage profiles                             |
+| `profiles.import`              | import a `novra://` link or QR payload      |
+| `scan.start` / `scan.cancel`   | resolver and edge scans                     |
+| `events.subscribe`             | stream of state changes, stats and logs     |
+| `settings.get` / `settings.put`|                                             |
+
+Closing the UI never stops the engine.
+
+---
+
+## 12. Configuration
+
+One versioned schema, stored as JSON. A profile names its chains from the top
+stage down:
+
+```json
+{
+  "schema": 1,
+  "id": "home-dns",
+  "name": "Home server over DNS",
+  "chains": [
+    {
+      "exit":    { "type": "relay" },
+      "session": { "type": "noise-kcp", "server_key": "b64..." },
+      "wire":    { "type": "dns", "profile": "native", "zone": "t.example.com",
+                   "record": "TXT" },
+      "carrier": { "type": "dns", "resolvers": ["udp://10.0.0.1:53",
+                                                "doh://resolver.example/dns-query"] }
+    }
+  ]
+}
+```
+
+**Share links:** `novra://` followed by base64url (no padding) of the
+DEFLATE-compressed profile JSON. The same payload is used for QR codes.
+Secrets in links are limited to what a client needs (public keys, never server
+private keys).
+
+---
+
+## 13. Server
+
+`novra-server` is one static binary:
+
+- Authoritative DNS for one or more tunnel zones on UDP/TCP 53. Any query it
+  cannot decode as tunnel traffic gets an ordinary `NXDOMAIN`.
+- Decodes all wire profiles; `compat` is detected automatically.
+- Terminates `noise-kcp` and `quic` sessions.
+- Runs in `relay` or `pipe` mode per zone.
+- `novra-server keygen` prints a key pair; `novra-server link` prints a
+  ready-to-share client link.
+- Ships with a systemd unit and a one-command installer script.
+
+Operator setup: delegate the zone with an `NS` record pointing at the
+server's address, open UDP/TCP 53, run the binary.
+
+---
+
+## 14. Platforms
+
+| Platform  | Ingress                 | Engine host                      | UI          |
+|-----------|-------------------------|----------------------------------|-------------|
+| Android   | `VpnService` TUN fd     | in-process (gomobile AAR)        | Flutter     |
+| Windows   | Wintun                  | Windows service                  | Flutter     |
+| macOS     | `utun`                  | launchd daemon                   | Flutter     |
+| Linux     | `/dev/net/tun`          | systemd service                  | Flutter/CLI |
+| OpenWrt   | `/dev/net/tun`          | procd service, static binary     | CLI         |
+
+Release targets for the static binaries include `linux/{amd64,arm64,arm,mips,mipsle}`
+(MIPS with `GOMIPS=softfloat`), `windows/{amd64,arm64}`, `darwin/{amd64,arm64}`.
+
+Android shell (Kotlin) responsibilities, and nothing more: obtain VPN
+permission, run the foreground `VpnService`, hand the TUN fd to the engine,
+quick-settings tile, start on boot.
+
+---
+
+## 15. Repository layout
+
+```
+cmd/
+  novra/            CLI
+  novrad/           engine service
+  novra-server/     server
+internal/
+  transport/        Address, capabilities, stage interfaces, registry
+  carrier/          direct, dns (resolver pool, transports, health)
+  dnswire/          DNS wire profiles: codec, framing, MTU
+  session/          noise-kcp, quic
+  exit/             relay, pipe, warp (masque, wg), direct
+  warp/             WARP registration and identity storage
+  netstack/         gVisor glue, TUN abstraction
+  ingress/          tun, socks5, httpproxy
+  router/           rules and decisions
+  discovery/        resolver scanner, edge scanner, ladder
+  engine/           actor, state machine, lifecycle
+  control/          JSON-RPC API and transports
+  config/           schema, validation, share links
+  server/           novra-server internals
+  platform/         per-OS integration (build-tagged)
+  version/          build metadata
+mobile/             gomobile bindings (Android)
+app/                Flutter UI and the Kotlin VpnService shim
+docs/               this document, protocol notes, operator guide
+scripts/            server installer, release helpers
+```
+
+Everything is under `internal/` until there is a reason to promise a public Go
+API. A package or binary is created in the milestone that first gives it real
+code; the tree never holds empty placeholders.
+
+---
+
+## 16. Dependencies and references
+
+### 16.1 Planned Go dependencies
+
+Each is added in the milestone that first needs it; CI checks licences.
+
+| Module                              | Use                          | Licence    |
+|-------------------------------------|------------------------------|------------|
+| `github.com/quic-go/quic-go`        | QUIC, HTTP/3                 | MIT        |
+| `golang.zx2c4.com/wireguard`        | WireGuard                    | MIT        |
+| `gvisor.dev/gvisor`                 | user-space TCP/IP            | Apache-2.0 |
+| `github.com/refraction-networking/utls` | TLS fingerprints         | BSD-3      |
+| `github.com/xtaci/kcp-go`           | KCP                          | MIT        |
+| `github.com/xtaci/smux`             | stream multiplexing          | MIT        |
+| `github.com/flynn/noise`            | Noise protocol               | BSD-3      |
+| `golang.org/x/net`, `x/crypto`, `x/sys` | DNS messages, crypto, syscalls | BSD-3 |
+
+### 16.2 Specifications implemented
+
+RFC 1035 (DNS), RFC 6891 (EDNS(0)), RFC 7858 (DoT), RFC 8484 (DoH),
+RFC 4648 (base32), RFC 9000/9001 (QUIC), RFC 9221 (QUIC datagrams),
+RFC 9114 (HTTP/3), RFC 8441 and RFC 9220 (Extended CONNECT),
+RFC 9297 (HTTP Datagrams and Capsules), RFC 9484 (CONNECT-IP),
+the Noise Protocol Framework, the WireGuard whitepaper, and the dnstt protocol
+description (public domain).
+
+### 16.3 Projects studied for ideas (no code reused)
+
+Oblivion, Aether, dnstt, dnstt_xyz_app, SlipNet, NoizDNS, VayDNS,
+slipstream-rust, SlipStreamGUI.
+
+---
+
+## 17. Conventions
+
+- **Go:** version pinned in `go.mod`; `gofmt` and `go vet` clean; no `panic`
+  outside programming errors; errors wrapped with `%w` and matched with
+  `errors.Is/As`; sentinel errors per package.
+- **Logging:** `log/slog`, structured, with a `component` attribute. Addresses
+  and domains are redacted unless debug logging is switched on by the user.
+- **Concurrency:** every goroutine is started by an owner that cancels it via
+  context and waits for it before returning.
+- **Testing:** table-driven unit tests; fuzz tests for every codec; an
+  in-memory network with configurable loss, delay and MTU for layer tests;
+  in-process client↔server end-to-end tests.
+- **Builds:** `CGO_ENABLED=0`, `-trimpath`, version injected with `-ldflags`;
+  release artefacts ship with SHA-256 checksums.
+- **Commits:** small, imperative subject lines, one logical change each.
+
+---
+
+## 18. Security and privacy
+
+- No telemetry, no analytics, no remote configuration.
+- Profiles and keys are stored with owner-only permissions.
+- Threat model: an on-path censor with DPI, active probing, resolver
+  hijacking, IP blocking and throttling. Out of scope: a compromised device.
+- Active probing resistance: the server answers non-tunnel queries like any
+  other authoritative server, and sessions cannot be opened without the
+  server's public key.
+
+---
+
+## 19. Roadmap
+
+| Milestone | Scope                                                                                   |
+|-----------|-----------------------------------------------------------------------------------------|
+| **M0**    | Repository skeleton, core interfaces, state machine, config schema, CI (this commit).    |
+| **M1**    | `dnswire` native+compat codecs with fuzzing; DNS carrier over UDP; `noise-kcp` session; `novra-server` relay; CLI with SOCKS5; in-process end-to-end test. |
+| **M2**    | Resolver pool with health scoring and fan-out; DoT/DoH with uTLS; resolver scanner; `stealth` profile and cover traffic. |
+| **M3**    | WARP registration; `warp-masque` over HTTP/3 and HTTP/2; `warp-wg`; server `pipe` mode (WARP over DNS). |
+| **M4**    | `novrad` service; control API; TUN ingress with netstack; router with domestic bypass.  |
+| **M5**    | Android: Kotlin shim, gomobile bindings, Flutter UI (Persian and English, RTL).         |
+| **M6**    | `quic` session; connection ladder; desktop UI; OpenWrt packaging; installer script.     |
+| Later     | Nested exits, Tor as an isolated module, peer-to-peer sharing.                          |
+
+---
+
+## 20. Open decisions
+
+- Licence for Novra itself.
+- Distribution channels (GitHub releases, Telegram, F-Droid, direct APK sharing).
+- Whether `compat` ships in M1 or M2.
