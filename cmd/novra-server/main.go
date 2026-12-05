@@ -17,6 +17,7 @@ import (
 	"syscall"
 
 	"github.com/iprodev/novra/internal/config"
+	"github.com/iprodev/novra/internal/hostdns"
 	"github.com/iprodev/novra/internal/noise"
 	"github.com/iprodev/novra/internal/relay"
 	"github.com/iprodev/novra/internal/server"
@@ -47,6 +48,7 @@ const usage = `usage:
 var errUsage = errors.New("usage")
 
 func main() {
+	hostdns.Install()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	os.Exit(run(ctx, os.Args[1:], os.Stdout, os.Stderr))
