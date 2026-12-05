@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -13,6 +14,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"strings"
 	"time"
 
 	"github.com/iprodev/novra/internal/carrier"
@@ -43,6 +45,7 @@ func warpRegister(ctx context.Context, args []string, stdin io.Reader, stdout, s
 	over := fs.String("over", "", "")
 	endpoint := fs.String("endpoint", "", "")
 	api := fs.String("api", warp.DefaultAPI, "")
+	overMASQUE := fs.Bool("masque", false, "")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return errUsage
 	}
@@ -97,25 +100,44 @@ func warpRegister(ctx context.Context, args []string, stdin io.Reader, stdout, s
 		return err
 	}
 
-	peer := device.Endpoint.String()
-	if *endpoint != "" {
-		peer = *endpoint
-	}
-	addresses := make([]string, len(device.Addresses))
-	for i, a := range device.Addresses {
-		addresses[i] = a.String()
-	}
-	options, err := json.Marshal(map[string]any{
+	// What the exit needs to know of the device: for WireGuard what the
+	// registration gave, for MASQUE what enrolling a second key gives.
+	stage, peer, inside := exit.WarpWGName, device.Endpoint, device.Addresses
+	options := map[string]any{
 		"private_key":     base64.StdEncoding.EncodeToString(device.PrivateKey),
 		"peer_public_key": base64.StdEncoding.EncodeToString(device.PeerPublicKey),
-		"endpoint":        peer,
-		"addresses":       addresses,
 		"reserved":        []int{int(device.Reserved[0]), int(device.Reserved[1]), int(device.Reserved[2])},
-	})
+	}
+	if *overMASQUE {
+		m, err := client.EnrollMASQUE(ctx, device)
+		if err != nil {
+			return err
+		}
+		stage, peer, inside = exit.WarpMASQUEName, m.Endpoint, m.Addresses
+		options = map[string]any{"private_key": base64.StdEncoding.EncodeToString(m.PrivateKey)}
+		if m.EndpointPin != nil {
+			options["pins"] = []string{hex.EncodeToString(m.EndpointPin)}
+		}
+		id, name = strings.Replace(id, "warp", "warp-masque", 1), strings.Replace(name, "WARP", "WARP (MASQUE)", 1)
+		if len(id) > 64 {
+			id = id[:64]
+		}
+		fmt.Fprintln(stderr, "the MASQUE exit is new: it has been tested against stand-ins, not yet against Cloudflare; if it does not connect, connect -v says why")
+	}
+	options["endpoint"] = peer.String()
+	if *endpoint != "" {
+		options["endpoint"] = *endpoint
+	}
+	addresses := make([]string, len(inside))
+	for i, a := range inside {
+		addresses[i] = a.String()
+	}
+	options["addresses"] = addresses
+	raw, err := json.Marshal(options)
 	if err != nil {
 		return err
 	}
-	below.Exit = config.Stage{Type: exit.WarpWGName, Options: options}
+	below.Exit = config.Stage{Type: stage, Options: raw}
 	profile := config.Profile{Schema: config.SchemaVersion, ID: id, Name: name, Chains: []config.Chain{below}}
 	if err := profile.Validate(); err != nil {
 		return err
@@ -146,6 +168,9 @@ func warpScan(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		return err
 	}
 	c := profile.Chains[0]
+	if c.Exit.Type == exit.WarpMASQUEName {
+		return errors.New("the link reaches WARP over MASQUE; this scan finds WireGuard endpoints, and one for MASQUE is not there yet")
+	}
 	if c.Exit.Type != exit.WarpWGName {
 		return fmt.Errorf("the link exits through %s, not WARP; make one with novra warp register", c.Exit.Type)
 	}
