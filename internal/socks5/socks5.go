@@ -7,7 +7,9 @@
 package socks5
 
 import (
+	"bytes"
 	"context"
+	"crypto/subtle"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -21,10 +23,13 @@ import (
 )
 
 const (
-	version5     = 5
-	methodNoAuth = 0x00
-	methodNone   = 0xff
-	cmdConnect   = 1
+	version5       = 5
+	methodNoAuth   = 0x00
+	methodUserPass = 0x02 // RFC 1929
+	methodNone     = 0xff
+	cmdConnect     = 1
+	// userPassVersion is the version of the username/password exchange.
+	userPassVersion = 1
 
 	defaultHandshakeTimeout = 30 * time.Second
 	// defaultDialTimeout is generous: connections may cross a DNS tunnel.
@@ -34,10 +39,19 @@ const (
 // ErrProtocol is returned for malformed SOCKS5 messages.
 var ErrProtocol = errors.New("socks5: protocol error")
 
-// Server serves SOCKS5 clients without authentication. It is meant for
-// loopback listeners.
+// ErrAuth is returned for a wrong username or password.
+var ErrAuth = errors.New("socks5: authentication failed")
+
+// Server serves SOCKS5 clients. Without a username it asks for no
+// authentication and is meant for loopback listeners; with one, clients
+// must give the username and password (RFC 1929), which is what makes it
+// fit to listen on a network.
 type Server struct {
-	Dialer           transport.StreamDialer
+	Dialer transport.StreamDialer
+	// Username and Password, if Username is set, are required of every
+	// client.
+	Username, Password string
+
 	HandshakeTimeout time.Duration
 	DialTimeout      time.Duration
 	Logger           *slog.Logger
@@ -123,14 +137,21 @@ func (s *Server) readRequest(conn net.Conn) (transport.Address, error) {
 	if _, err := io.ReadFull(conn, methods); err != nil {
 		return transport.Address{}, err
 	}
+	want := byte(methodNoAuth)
+	if s.Username != "" {
+		want = methodUserPass
+	}
 	chosen := byte(methodNone)
-	for _, m := range methods {
-		if m == methodNoAuth {
-			chosen = methodNoAuth
-		}
+	if bytes.IndexByte(methods, want) >= 0 {
+		chosen = want
 	}
 	if _, err := conn.Write([]byte{version5, chosen}); err != nil || chosen == methodNone {
 		return transport.Address{}, fmt.Errorf("%w: no acceptable method", ErrProtocol)
+	}
+	if chosen == methodUserPass {
+		if err := s.authenticate(conn); err != nil {
+			return transport.Address{}, err
+		}
 	}
 
 	var req [3]byte
@@ -151,6 +172,42 @@ func (s *Server) readRequest(conn net.Conn) (transport.Address, error) {
 		return dst, &transport.DialError{Code: transport.DialGeneralFailure, Err: err}
 	}
 	return dst, nil
+}
+
+// authenticate runs the username/password exchange of RFC 1929.
+func (s *Server) authenticate(conn net.Conn) error {
+	var hdr [2]byte
+	if _, err := io.ReadFull(conn, hdr[:]); err != nil {
+		return err
+	}
+	if hdr[0] != userPassVersion {
+		return fmt.Errorf("%w: authentication version %d", ErrProtocol, hdr[0])
+	}
+	user := make([]byte, hdr[1])
+	if _, err := io.ReadFull(conn, user); err != nil {
+		return err
+	}
+	var n [1]byte
+	if _, err := io.ReadFull(conn, n[:]); err != nil {
+		return err
+	}
+	pass := make([]byte, n[0])
+	if _, err := io.ReadFull(conn, pass); err != nil {
+		return err
+	}
+	// Compare both, in constant time, whatever the first comparison says.
+	ok := subtle.ConstantTimeCompare(user, []byte(s.Username)) & subtle.ConstantTimeCompare(pass, []byte(s.Password))
+	status := byte(1)
+	if ok == 1 {
+		status = 0
+	}
+	if _, err := conn.Write([]byte{userPassVersion, status}); err != nil {
+		return err
+	}
+	if ok != 1 {
+		return ErrAuth
+	}
+	return nil
 }
 
 // writeReply sends a reply with an all-zero bound address.

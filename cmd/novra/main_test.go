@@ -59,6 +59,10 @@ func TestStatuses(t *testing.T) {
 		{[]string{"help"}, "", 0},
 		{[]string{"connect"}, "", 2},
 		{[]string{"connect", "-listen", "0.0.0.0:1080", "novra://x"}, "", 1},
+		{[]string{"connect", "-auth", "nopassword", "novra://x"}, "", 2},
+		{[]string{"connect", "-auth", ":secret", "novra://x"}, "", 2},
+		// With a password a network address is allowed; the link is what fails.
+		{[]string{"connect", "-listen", "0.0.0.0:1080", "-auth", "me:secret", "novra://not-a-link"}, "", 1},
 		{[]string{"connect", "novra://not-a-link"}, "", 1},
 	}
 	for _, tt := range tests {
