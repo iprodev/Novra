@@ -47,6 +47,9 @@ type Options struct {
 	Timeout time.Duration
 	// Concurrency is how many resolvers are probed at once. Zero means 64.
 	Concurrency int
+	// Fingerprint is the TLS client imitated towards TLS and HTTPS
+	// resolvers; it should be the one the tunnel will use.
+	Fingerprint carrier.Fingerprint
 }
 
 // Result is what a scan learned about one resolver.
@@ -123,7 +126,7 @@ func Scan(ctx context.Context, resolvers []carrier.Endpoint, opts Options, repor
 
 func probe(ctx context.Context, r carrier.Endpoint, opts Options) Result {
 	res := Result{Resolver: r}
-	client := carrier.NewClient(r, carrier.Options{})
+	client := carrier.NewClient(r, carrier.Options{Fingerprint: opts.Fingerprint})
 	defer client.Close()
 	exchange := func(query []byte) ([]byte, time.Duration, error) {
 		pctx, cancel := context.WithTimeout(ctx, opts.Timeout)

@@ -75,6 +75,7 @@ type streamResolver struct {
 	conns   atomic.Int64
 	queries atomic.Int64
 	alpn    atomic.Value // string
+	hello   atomic.Value // *tls.ClientHelloInfo of the last handshake
 
 	mu   sync.Mutex
 	open []net.Conn
@@ -86,10 +87,17 @@ func newStreamResolver(t *testing.T, cert *tls.Certificate, delay time.Duration)
 	if err != nil {
 		t.Fatal(err)
 	}
+	r := &streamResolver{delay: delay}
 	if cert != nil {
-		ln = tls.NewListener(ln, &tls.Config{Certificates: []tls.Certificate{*cert}, NextProtos: []string{"dot"}})
+		ln = tls.NewListener(ln, &tls.Config{
+			Certificates: []tls.Certificate{*cert}, NextProtos: []string{"dot"},
+			GetConfigForClient: func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+				r.hello.Store(hello)
+				return nil, nil
+			},
+		})
 	}
-	r := &streamResolver{ln: ln, delay: delay}
+	r.ln = ln
 	go r.serve()
 	t.Cleanup(func() {
 		ln.Close()
@@ -254,8 +262,9 @@ func TestStreamExchange(t *testing.T) {
 			c := NewClient(e.endpoint, Options{Roots: e.roots})
 			_, _, err := c.Exchange(ctx, namedQuery("x.t.example.com.", 1))
 			c.Close()
-			var certErr *tls.CertificateVerificationError
-			if !errors.As(err, &certErr) {
+			var wrongName x509.HostnameError
+			var unknown x509.UnknownAuthorityError
+			if !errors.As(err, &wrongName) && !errors.As(err, &unknown) {
 				t.Errorf("%s: error %v, want a certificate verification error", e.endpoint, err)
 			}
 		}

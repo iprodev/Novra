@@ -33,7 +33,7 @@ const usage = `usage:
                                     connect with a profile and serve SOCKS5
                                     on ADDR (default 127.0.0.1:1080)
   novra scan (-link LINK | -zone ZONE [-protocol novra|dnstt])
-             [-c 64] [-timeout 4s] [-all] [-top N] <file|->
+             [-c 64] [-timeout 4s] [-fingerprint NAME] [-all] [-top N] <file|->
                                     find resolvers that carry the tunnel; the
                                     file lists resolvers and CIDR ranges.
                                     With -link and -top N, print the link
@@ -48,6 +48,9 @@ resolvers:
   tls://dns.example#192.0.2.1       the same, with a certificate for a name
   https://192.0.2.1/dns-query       DNS over HTTPS
   https://dns.example/dns-query#192.0.2.1
+
+TLS and HTTPS resolvers see the handshake of a browser: chrome unless the
+profile or -fingerprint says firefox, safari, or go for Go's own.
 `
 
 // buildTimeout bounds connecting one chain.

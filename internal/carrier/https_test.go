@@ -4,6 +4,7 @@ package carrier
 
 import (
 	"context"
+	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"io"
@@ -24,6 +25,7 @@ type httpsResolver struct {
 	silent atomic.Bool
 
 	conns atomic.Int64
+	hello atomic.Value // *tls.ClientHelloInfo of the last handshake
 	// wrong collects what was not as RFC 8484 and this client promise.
 	wrong atomic.Value // string
 }
@@ -38,6 +40,10 @@ func newHTTPSResolver(t *testing.T, delay time.Duration) *httpsResolver {
 			r.conns.Add(1)
 		}
 	}
+	r.srv.TLS = &tls.Config{GetConfigForClient: func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+		r.hello.Store(hello)
+		return nil, nil
+	}}
 	r.srv.StartTLS()
 	t.Cleanup(r.srv.Close)
 	return r
@@ -90,8 +96,8 @@ func TestHTTPSExchange(t *testing.T) {
 		c := NewClient(r.endpoint(host, "/dns-query?key=1"), Options{Roots: r.roots()})
 		before := r.conns.Load()
 		exchangeMany(t, c, 100)
-		if n := r.conns.Load() - before; n < 1 || n > streamConns {
-			t.Errorf("host %q: %d connections for 100 queries at once, want 1 to %d", host, n, streamConns)
+		if n := r.conns.Load() - before; n != 1 {
+			t.Errorf("host %q: %d connections for 100 queries at once, want 1", host, n)
 		}
 		c.Close()
 	}

@@ -13,6 +13,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/iprodev/novra/internal/carrier"
 	"github.com/iprodev/novra/internal/config"
 	"github.com/iprodev/novra/internal/dnswire"
 	"github.com/iprodev/novra/internal/scan"
@@ -29,6 +30,7 @@ func scanCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	protocol := fs.String("protocol", session.ProtocolNovra, "")
 	concurrency := fs.Int("c", 64, "")
 	timeout := fs.Duration("timeout", 4*time.Second, "")
+	fingerprintArg := fs.String("fingerprint", "", "")
 	all := fs.Bool("all", false, "")
 	top := fs.Int("top", 0, "")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 1 || *top < 0 {
@@ -36,10 +38,11 @@ func scanCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	}
 
 	var (
-		profile config.Profile
-		zone    dnswire.Zone
-		wire    dnswire.Profile
-		err     error
+		profile     config.Profile
+		zone        dnswire.Zone
+		wire        dnswire.Profile
+		fingerprint = *fingerprintArg
+		err         error
 	)
 	switch {
 	case *linkArg != "" && *zoneArg != "":
@@ -50,6 +53,10 @@ func scanCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 		}
 		if zone, wire, err = dnsWireOf(profile); err != nil {
 			return err
+		}
+		if fingerprint == "" {
+			// Probe the way the tunnel will connect.
+			fingerprint = carrierFingerprintOf(profile)
 		}
 	case *zoneArg != "":
 		if *top > 0 {
@@ -63,6 +70,11 @@ func scanCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 		}
 	default:
 		return fmt.Errorf("%w: give -link or -zone", errUsage)
+	}
+
+	tlsFingerprint, err := carrier.ParseFingerprint(fingerprint)
+	if err != nil {
+		return fmt.Errorf("%w: %v", errUsage, err)
 	}
 
 	raw, err := readInput(fs.Arg(0), stdin)
@@ -83,7 +95,7 @@ func scanCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	}
 
 	var usable []scan.Result
-	scan.Scan(ctx, targets, scan.Options{Zone: zone, Profile: wire, Timeout: *timeout, Concurrency: *concurrency},
+	scan.Scan(ctx, targets, scan.Options{Zone: zone, Profile: wire, Timeout: *timeout, Concurrency: *concurrency, Fingerprint: tlsFingerprint},
 		func(r scan.Result) {
 			switch {
 			case r.Usable():
@@ -148,6 +160,23 @@ func dnsWireOf(p config.Profile) (dnswire.Zone, dnswire.Profile, error) {
 	return dnswire.Zone{}, nil, errors.New("the link has no DNS tunnel to scan for")
 }
 
+// carrierFingerprintOf returns the TLS fingerprint set on the first DNS
+// carrier of p, or "" if none is.
+func carrierFingerprintOf(p config.Profile) string {
+	for _, c := range p.Chains {
+		if c.Carrier.Type != carrier.DNSName {
+			continue
+		}
+		var opts struct {
+			Fingerprint string `json:"fingerprint"`
+		}
+		if json.Unmarshal(c.Carrier.Options, &opts) == nil {
+			return opts.Fingerprint
+		}
+	}
+	return ""
+}
+
 func wireForProtocol(protocol string) (dnswire.Profile, error) {
 	switch protocol {
 	case session.ProtocolNovra:
@@ -166,7 +195,7 @@ func withResolvers(p config.Profile, resolvers []string) (config.Profile, error)
 	}
 	chains := append([]config.Chain(nil), p.Chains...)
 	for i, c := range chains {
-		if c.Carrier.Type != "dns" {
+		if c.Carrier.Type != carrier.DNSName {
 			continue
 		}
 		fields := map[string]json.RawMessage{}

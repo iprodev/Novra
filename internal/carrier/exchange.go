@@ -5,7 +5,6 @@ package carrier
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
@@ -50,16 +49,9 @@ type Options struct {
 	// Roots are the certificate authorities trusted for TLS and HTTPS
 	// resolvers. Nil means the system's.
 	Roots *x509.CertPool
-}
-
-func (o Options) tlsConfig(e Endpoint, protocols ...string) *tls.Config {
-	return &tls.Config{
-		ServerName:         e.serverName(),
-		RootCAs:            o.Roots,
-		NextProtos:         protocols,
-		MinVersion:         tls.VersionTLS12,
-		ClientSessionCache: tls.NewLRUClientSessionCache(0),
-	}
+	// Fingerprint is the TLS client imitated towards TLS and HTTPS
+	// resolvers. Empty means Chrome.
+	Fingerprint Fingerprint
 }
 
 // NewClient returns a client for one resolver. Nothing is sent until the
@@ -67,9 +59,15 @@ func (o Options) tlsConfig(e Endpoint, protocols ...string) *tls.Config {
 func NewClient(e Endpoint, o Options) Client {
 	switch e.Scheme {
 	case SchemeTCP:
-		return newStreamClient(e, nil)
+		return newStreamClient(func(ctx context.Context) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, "tcp", e.Addr.String())
+		})
 	case SchemeTLS:
-		return newStreamClient(e, o.tlsConfig(e, "dot"))
+		return newStreamClient(func(ctx context.Context) (net.Conn, error) {
+			conn, _, err := o.dialTLS(ctx, e, []string{"dot"})
+			return conn, err
+		})
 	case SchemeHTTPS:
 		return newHTTPSClient(e, o)
 	}
