@@ -32,6 +32,12 @@ const usage = `usage:
   novra connect [-listen ADDR] [-v] <link|file|->
                                     connect with a profile and serve SOCKS5
                                     on ADDR (default 127.0.0.1:1080)
+  novra scan (-link LINK | -zone ZONE [-protocol novra|dnstt])
+             [-c 64] [-timeout 4s] [-all] [-top N] <file|->
+                                    find resolvers that carry the tunnel; the
+                                    file lists IPs, IP:port or CIDR ranges.
+                                    With -link and -top N, print the link
+                                    with the N fastest of them.
   novra link decode <link>          print the profile inside a novra:// link
   novra link encode <file|->        print the novra:// link for a profile JSON file
 `
@@ -73,6 +79,8 @@ func dispatch(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		return err
 	case "connect":
 		return connect(ctx, args[1:], stdin, stderr)
+	case "scan":
+		return scanCmd(ctx, args[1:], stdin, stdout, stderr)
 	case "link":
 		return link(args[1:], stdin, stdout)
 	case "help", "-h", "--help":
