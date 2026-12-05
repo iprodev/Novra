@@ -51,6 +51,13 @@ const usage = `usage:
                                     with -over through the tunnel of LINK,
                                     which must end in the relay exit. The
                                     link holds the device's private key.
+  novra warp scan [-n 256] [-timeout 2s] [-all] [-set] <link|file> [endpoints]
+                                    find WARP endpoints that answer the
+                                    device of a WARP link, by starting a
+                                    WireGuard handshake with each: N chosen
+                                    at random from WARP's ranges, or those in
+                                    a file (IP:port, IP or CIDR). With -set,
+                                    print the link with the fastest of them.
 
 resolvers:
   192.0.2.1  192.0.2.1:5353         DNS over UDP

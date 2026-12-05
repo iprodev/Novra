@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net"
@@ -18,6 +19,7 @@ import (
 	"github.com/iprodev/novra/internal/noise"
 	"github.com/iprodev/novra/internal/relay"
 	"github.com/iprodev/novra/internal/server"
+	"github.com/iprodev/novra/internal/testpeer"
 )
 
 const profileJSON = `{"schema":1,"id":"cli","name":"CLI test","chains":[
@@ -236,6 +238,72 @@ func TestWarpRegister(t *testing.T) {
 	for _, args := range [][]string{{"warp"}, {"warp", "status"}, {"warp", "register", "extra"}, {"warp", "register", "-endpoint", "nowhere"}} {
 		if status, _, _ := execute("", args...); status != 2 {
 			t.Errorf("novra %v: status %d, want 2", args, status)
+		}
+	}
+}
+
+func TestWarpScan(t *testing.T) {
+	private, public := testpeer.WireGuardKeys(t)
+	peer := testpeer.StartWireGuard(t, public, [3]byte{1, 2, 3})
+	silent, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer silent.Close()
+
+	// A WARP link whose endpoint does not answer.
+	options, _ := json.Marshal(map[string]any{
+		"private_key":     base64.StdEncoding.EncodeToString(private),
+		"peer_public_key": base64.StdEncoding.EncodeToString(peer.Public),
+		"endpoint":        "127.0.0.1:1",
+		"addresses":       []string{"10.9.0.2"},
+		"reserved":        []int{1, 2, 3},
+	})
+	profile := config.Profile{Schema: config.SchemaVersion, ID: "warp", Name: "WARP", Chains: []config.Chain{{
+		Exit: config.Stage{Type: "warp-wg", Options: options}, Carrier: config.Stage{Type: "direct"},
+	}}}
+	link, err := config.EncodeLink(profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	list := silent.LocalAddr().String() + "\n" + peer.Endpoint + "  # the one that answers\n"
+	status, out, stderr := execute(list, "warp", "scan", "-set", "-all", "-timeout", "500ms", link, "-")
+	if status != 0 {
+		t.Fatalf("warp scan: %d %s", status, stderr)
+	}
+	if !strings.Contains(stderr, "1 of 2 endpoints answered") || !strings.Contains(out, "ok    "+peer.Endpoint) ||
+		!strings.Contains(out, "fail  "+silent.LocalAddr().String()) {
+		t.Errorf("stderr: %s\nstdout: %s", stderr, out)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	got, err := config.DecodeLink(lines[len(lines)-1])
+	if err != nil {
+		t.Fatalf("output link: %v", err)
+	}
+	if opts := string(got.Chains[0].Exit.Options); !strings.Contains(opts, `"endpoint":"`+peer.Endpoint+`"`) ||
+		!strings.Contains(opts, `"reserved":[1,2,3]`) || !strings.Contains(opts, `"addresses":["10.9.0.2"]`) {
+		t.Errorf("new link's WireGuard options: %s", opts)
+	}
+	if n := peer.WrongReserved(); n != 0 {
+		t.Errorf("%d probes reached the peer without the link's reserved bytes", n)
+	}
+
+	// Nothing answers: the link is left alone, and that is an error.
+	if status, out, stderr := execute(silent.LocalAddr().String(), "warp", "scan", "-set", "-timeout", "200ms", link, "-"); status != 1 ||
+		!strings.Contains(stderr, "no endpoint answered") || strings.Contains(out, "novra://") {
+		t.Errorf("scan with no answer: status %d, %s", status, stderr)
+	}
+	// A link through a tunnel has nothing to scan from here, nor has one
+	// without WARP.
+	profile.Chains[0].Via = []config.Stage{{Type: "relay"}}
+	tunnelled, _ := config.EncodeLink(profile)
+	if status, _, stderr := execute("", "warp", "scan", tunnelled); status != 1 || !strings.Contains(stderr, "through a tunnel") {
+		t.Errorf("scan of a link through a tunnel: status %d, %s", status, stderr)
+	}
+	for _, args := range [][]string{{"warp", "scan"}, {"warp", "scan", "-n", "-1", link}, {"warp", "scan", link, "a", "b"}} {
+		if status, _, _ := execute("", args...); status != 2 {
+			t.Errorf("novra %v: status %d, want 2", args[:2], status)
 		}
 	}
 }
