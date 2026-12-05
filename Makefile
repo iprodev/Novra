@@ -1,0 +1,55 @@
+GO        ?= go
+VERSION   ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+COMMIT    ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
+DATE      ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+PKG       := github.com/iprodev/novra/internal/version
+LDFLAGS   := -s -w -buildid= \
+             -X $(PKG).Version=$(VERSION) \
+             -X $(PKG).Commit=$(COMMIT) \
+             -X $(PKG).Date=$(DATE)
+BUILD     := CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)'
+COMMANDS  := $(notdir $(wildcard cmd/*))
+
+# os/arch[/mips-float] targets for release binaries.
+TARGETS := linux/amd64 linux/arm64 linux/arm linux/mips/softfloat linux/mipsle/softfloat \
+           windows/amd64 windows/arm64 darwin/amd64 darwin/arm64 android/arm64
+
+.PHONY: all build test race vet fmt fmt-check fuzz cross clean
+
+all: fmt-check vet test build
+
+build:
+	@mkdir -p bin
+	$(BUILD) -o bin/ ./cmd/...
+
+test:
+	$(GO) test ./...
+
+race:
+	$(GO) test -race ./...
+
+vet:
+	$(GO) vet ./...
+
+fmt:
+	gofmt -w .
+
+fmt-check:
+	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+
+fuzz:
+	$(GO) test -run '^$$' -fuzz FuzzDecodeLink -fuzztime 30s ./internal/config
+
+cross:
+	@set -e; for t in $(TARGETS); do \
+	  os=$$(echo $$t | cut -d/ -f1); arch=$$(echo $$t | cut -d/ -f2); mips=$$(echo $$t | cut -d/ -f3); \
+	  for c in $(COMMANDS); do \
+	    ext=; [ $$os = windows ] && ext=.exe; \
+	    out=dist/$$c-$$os-$$arch$$ext; \
+	    echo "build $$out"; \
+	    GOOS=$$os GOARCH=$$arch GOMIPS=$$mips $(BUILD) -o $$out ./cmd/$$c; \
+	  done; \
+	done
+
+clean:
+	rm -rf bin dist
