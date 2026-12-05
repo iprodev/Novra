@@ -41,7 +41,7 @@ Cloudflare WARP می‌سازد و لینکی می‌دهد که از WARP خا�
 تونل DNS. در این حالت آدرسی که دنیا می‌بیند مال Cloudflare است و سرور تونل فقط
 WireGuard می‌بیند. این بخش با یک peer واقعی WireGuard تست شده ولی هنوز با خود
 Cloudflare نه؛ [دانسته‌ها درباره‌ی WARP](docs/protocols/warp.md) را ببینید. مرحله‌ی
-بعد: MASQUE (M3b). [نقشه‌ی راه](docs/ARCHITECTURE.md#19-roadmap) را ببینید.
+بعد: MASQUE (M3c). [نقشه‌ی راه](docs/ARCHITECTURE.md#19-roadmap) را ببینید.
 
 ## دانلود
 
@@ -147,6 +147,17 @@ novra connect -listen 0.0.0.0:1080 -auth USER:PASSWORD 'novra://…'
 novra warp register                      # WARP مستقیم از همین شبکه
 novra warp register -over 'novra://…'    # WARP روی یک تونل DNS
 novra connect 'novra://…لینک تازه…'
+```
+
+<div dir="rtl">
+
+اگر endpoint داخل لینک بسته باشد، `novra warp scan` آن‌هایی را که جواب می‌دهند پیدا
+می‌کند و با `-set` لینک را دوباره با سریع‌ترینشان چاپ می‌کند:
+
+</div>
+
+```sh
+novra warp scan -set 'novra://…لینک WARP شما…'
 ```
 
 <div dir="rtl">

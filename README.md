@@ -37,7 +37,7 @@ Cloudflare WARP device and gives a link that exits through WARP, directly or
 on top of a DNS tunnel, so the address the world sees is Cloudflare's and the
 tunnel server sees only WireGuard. This part has been tested against a real
 WireGuard peer but not yet against Cloudflare itself; see
-[what is known about WARP](docs/protocols/warp.md). Next up: MASQUE (M3b).
+[what is known about WARP](docs/protocols/warp.md). Next up: MASQUE (M3c).
 See the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
 
 ## Download
@@ -124,6 +124,13 @@ it prints; it holds the device's private key, so it is yours alone:
 novra warp register                      # WARP straight from this network
 novra warp register -over 'novra://…'    # WARP on top of a DNS tunnel
 novra connect 'novra://…the new link…'
+```
+
+Where the endpoint in the link is blocked, `novra warp scan` finds ones that
+answer, and with `-set` prints the link again with the fastest:
+
+```sh
+novra warp scan -set 'novra://…your WARP link…'
 ```
 
 **Finding resolvers that work.** Put candidate resolvers in a file, one or
