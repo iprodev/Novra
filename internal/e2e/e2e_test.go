@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"math/rand/v2"
@@ -25,6 +26,7 @@ import (
 	"github.com/iprodev/novra/internal/relay"
 	"github.com/iprodev/novra/internal/server"
 	"github.com/iprodev/novra/internal/socks5"
+	"github.com/iprodev/novra/internal/testpeer"
 	"github.com/iprodev/novra/internal/transport"
 )
 
@@ -418,5 +420,68 @@ func TestDatagramsEndToEnd(t *testing.T) {
 	// The SOCKS5 exit, whose far end is some SOCKS5 proxy, carries none.
 	if _, ok := build("dnstt", server.ModePipe, "socks5", startSOCKS5(t, ctx)).PacketDialer(); ok {
 		t.Error("a chain ending in the socks5 exit claims to carry datagrams")
+	}
+}
+
+// TestWireGuardThroughTheTunnel runs a WireGuard tunnel whose packets
+// travel as datagrams through the relay, over a DNS tunnel on a lossy path:
+// the way WARP is reached when only DNS gets out. The Novra server sees
+// nothing but WireGuard to the peer.
+func TestWireGuardThroughTheTunnel(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	private, public := testpeer.WireGuardKeys(t)
+	reserved := [3]byte{7, 8, 9}
+	peer := testpeer.StartWireGuard(t, public, reserved)
+
+	udp, _, pub := startServer(t, ctx, "novra", server.ModeRelay, "")
+	lossy := newImpairedPath(t, udp, 0.05, 30*time.Millisecond).String()
+	p, err := server.ClientProfile(server.LinkOptions{Zone: zone, PublicKey: pub, Resolvers: []string{lossy}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The WireGuard exit goes on top, via the relay exit the link has.
+	c := p.Chains[0]
+	wg, err := json.Marshal(map[string]any{
+		"private_key":     base64.StdEncoding.EncodeToString(private),
+		"peer_public_key": base64.StdEncoding.EncodeToString(peer.Public),
+		"endpoint":        peer.Endpoint,
+		"addresses":       []string{"10.9.0.2"},
+		"reserved":        []int{7, 8, 9},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Via = []config.Stage{c.Exit}
+	c.Exit = config.Stage{Type: "warp-wg", Options: wg}
+	p.Chains[0] = c
+	link, err := config.EncodeLink(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, err = config.DecodeLink(link); err != nil {
+		t.Fatal(err)
+	}
+
+	ch, err := chain.Build(ctx, builtin.Registry(), transport.Env{}, p.Chains[0])
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	defer ch.Close()
+	if got := ch.String(); got != "warp-wg > relay > noise-kcp > dns > dns" {
+		t.Errorf("chain %q", got)
+	}
+	dialer, _ := ch.Dialer()
+	proxy := startSOCKS5WithDialer(t, ctx, dialer)
+
+	start := time.Now()
+	got := fetchThroughSOCKS5(t, ctx, proxy, "http://10.9.0.1/")
+	if string(got) != testpeer.Body {
+		t.Fatalf("body differs: got %d bytes, want %d", len(got), len(testpeer.Body))
+	}
+	t.Logf("%d KiB through WireGuard over DNS in %v", len(got)>>10, time.Since(start).Round(time.Millisecond))
+	if n := peer.WrongReserved(); n != 0 {
+		t.Errorf("%d messages reached the peer without the reserved bytes", n)
 	}
 }

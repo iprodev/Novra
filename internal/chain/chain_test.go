@@ -144,7 +144,10 @@ func TestBuiltinRegistry(t *testing.T) {
 			t.Errorf("no built-in %s", kind)
 		}
 	}
-	if got := strings.Join(r.Names(transport.KindExit), ","); got != "relay,socks5" {
+	if got := strings.Join(r.Names(transport.KindExit), ","); got != "relay,socks5,warp-wg" {
 		t.Errorf("built-in exits = %s", got)
+	}
+	if got := strings.Join(r.Names(transport.KindCarrier), ","); got != "direct,dns" {
+		t.Errorf("built-in carriers = %s", got)
 	}
 }
