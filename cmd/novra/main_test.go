@@ -142,6 +142,68 @@ func TestScanWritesTheBestResolversIntoTheLink(t *testing.T) {
 	}
 }
 
+func TestSlipsAtTheCommandLineAreNamed(t *testing.T) {
+	// A command line that is not understood gets the part of the usage
+	// text about its command, and then, last, what is wrong with it: on a
+	// phone the last lines are the ones still on the screen.
+	for name, c := range map[string]struct {
+		args   []string
+		about  string // what the usage shown is about
+		reason string
+	}{
+		"a dash that a keyboard changed": {[]string{"warp", "register", "\u2013masque"}, "novra warp register",
+			"novra: \"\u2013masque\" begins with a dash that is not the minus sign; keyboards change it. Type -masque"},
+		"a word too many":           {[]string{"warp", "register", "masque"}, "novra warp register", `novra: unexpected argument "masque"`},
+		"an option misspelt":        {[]string{"warp", "register", "-masqe"}, "novra warp register", "novra: there is no option -masqe"},
+		"half a command":            {[]string{"warp"}, "novra warp register", "novra: say register or scan"},
+		"a command that is not one": {[]string{"warp", "status"}, "novra warp scan", `novra: there is no command "warp status"`},
+		"no link":                   {[]string{"connect", "-v"}, "novra connect", "novra: the link is missing"},
+		"an option after the link":  {[]string{"connect", "novra://x", "-v"}, "novra connect", "novra: -v comes too late: options go right after the command"},
+		"no file of resolvers":      {[]string{"scan", "-zone", "t.example.com"}, "novra scan", "novra: the file of resolvers is missing"},
+		"nothing to decode":         {[]string{"link", "decode"}, "novra link decode", "novra: what to decode is missing"},
+		"an unknown command":        {[]string{"conect", "novra://x"}, "novra version", `novra: there is no command "conect"`},
+	} {
+		status, out, stderr := execute("", c.args...)
+		if status != 2 || out != "" {
+			t.Errorf("%s: status %d, output %q", name, status, out)
+		}
+		if !strings.HasPrefix(stderr, "usage:\n") || !strings.Contains(stderr, "  "+c.about) || !strings.HasSuffix(stderr, "\n\n"+c.reason+"\n") {
+			t.Errorf("%s:\n%s", name, stderr)
+		}
+	}
+	// The usage shown for a command is that command's, not all of it.
+	if _, _, stderr := execute("", "warp", "register", "x"); strings.Contains(stderr, "novra connect") || strings.Contains(stderr, "resolvers:") {
+		t.Errorf("the usage shown for one command:\n%s", stderr)
+	}
+	// Without arguments, and for help, it is all of the usage text and
+	// nothing after it.
+	if status, _, stderr := execute(""); status != 2 || stderr != usage {
+		t.Errorf("no arguments: status %d\n%s", status, stderr)
+	}
+	if status, out, stderr := execute("", "help"); status != 0 || out != usage || stderr != "" {
+		t.Errorf("help: status %d", status)
+	}
+
+	// A link keeps working when it comes wrapped in the quotation marks a
+	// phone's keyboard makes of the ones that were typed.
+	link, err := config.EncodeLink(config.Profile{Schema: config.SchemaVersion, ID: "cli", Name: "CLI test", Chains: []config.Chain{
+		{Exit: config.Stage{Type: "relay"}, Carrier: config.Stage{Type: "direct"}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, wrapped := range []string{"\u2018" + link + "\u2019", "\u201c" + link + "\u201d", "'" + link + "'", " " + link + "\n"} {
+		if status, out, stderr := execute("", "link", "decode", wrapped); status != 0 || !strings.Contains(out, `"id": "cli"`) {
+			t.Errorf("link decode %q: status %d, %s", wrapped[:12], status, stderr)
+		}
+		// Where a link or a file may be given, it is still taken for
+		// the link it is.
+		if p, err := loadProfile(wrapped, nil); err != nil || p.ID != "cli" {
+			t.Errorf("a link given as %q: %v", wrapped[:12], err)
+		}
+	}
+}
+
 // warpAnswer is what the registration API answers with, as far as novra
 // reads it.
 const warpAnswer = `{"id": "device-1", "token": "secret-token",

@@ -100,3 +100,34 @@ func FuzzDecodeLink(f *testing.F) {
 		}
 	})
 }
+
+func TestLinksArriveWrapped(t *testing.T) {
+	profile := parseExample(t)
+	link, err := EncodeLink(profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// White space and quotation marks around a link are not part of it:
+	// the straight ones a shell would have taken away, and the ones a
+	// keyboard makes of them, which a shell passes on.
+	for _, wrapped := range []string{
+		link, "  " + link + "\r\n", "'" + link + "'", `"` + link + `"`, "`" + link + "`",
+		"\u2018" + link + "\u2019", "\u201c" + link + "\u201d", "\u201e" + link + "\u201c", "\u00ab" + link + "\u00bb", " \u2018" + link + "\u2019 ",
+	} {
+		if !IsLink(wrapped) {
+			t.Errorf("%q is not taken for a link", wrapped[:10])
+		}
+		if p, err := DecodeLink(wrapped); err != nil || p.ID != profile.ID {
+			t.Errorf("%q: %v", wrapped[:10], err)
+		}
+	}
+	for _, other := range []string{"", "profile.json", "-", "novra:/x", "https://example.org", "\u2018profile.json\u2019"} {
+		if IsLink(other) {
+			t.Errorf("%q is taken for a link", other)
+		}
+	}
+	// Inside a link nothing is forgiven.
+	if _, err := DecodeLink(link[:20] + "'" + link[20:]); err == nil {
+		t.Error("a link with a quotation mark inside it was decoded")
+	}
+}

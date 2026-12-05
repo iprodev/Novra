@@ -21,6 +21,7 @@ import (
 
 	"github.com/iprodev/novra/internal/builtin"
 	"github.com/iprodev/novra/internal/chain"
+	"github.com/iprodev/novra/internal/cli"
 	"github.com/iprodev/novra/internal/config"
 	"github.com/iprodev/novra/internal/hostdns"
 	"github.com/iprodev/novra/internal/socks5"
@@ -78,8 +79,9 @@ profile or -fingerprint says firefox, safari, or go for Go's own.
 // buildTimeout bounds connecting one chain.
 const buildTimeout = 60 * time.Second
 
-// errUsage marks errors caused by wrong arguments; they exit with status 2.
-var errUsage = errors.New("usage")
+// errUsage marks errors caused by wrong arguments; they exit with status 2,
+// after the part of the usage text they are about and the reason.
+var errUsage = cli.ErrUsage
 
 func main() {
 	hostdns.Install()
@@ -95,7 +97,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	case err == nil:
 		return 0
 	case errors.Is(err, errUsage):
-		fmt.Fprint(stderr, usage)
+		cli.Report(stderr, "novra", usage, args, err)
 		return 2
 	default:
 		fmt.Fprintln(stderr, "novra:", err)
@@ -123,7 +125,7 @@ func dispatch(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		_, err := fmt.Fprint(stdout, usage)
 		return err
 	default:
-		return errUsage
+		return cli.Bad("there is no command %q", args[0])
 	}
 }
 
@@ -133,8 +135,8 @@ func connect(ctx context.Context, args []string, stdin io.Reader, stderr io.Writ
 	listen := fs.String("listen", "127.0.0.1:1080", "")
 	auth := fs.String("auth", "", "")
 	verbose := fs.Bool("v", false, "")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 1 {
-		return errUsage
+	if err := cli.Parse(fs, args, 1, 1, "the link"); err != nil {
+		return err
 	}
 	username, password, err := parseAuth(*auth)
 	if err != nil {
@@ -234,7 +236,7 @@ func parseAuth(s string) (username, password string, err error) {
 
 // loadProfile reads a novra:// link, a profile JSON file, or JSON on stdin.
 func loadProfile(arg string, stdin io.Reader) (config.Profile, error) {
-	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(arg)), config.LinkScheme) {
+	if config.IsLink(arg) {
 		return config.DecodeLink(arg)
 	}
 	raw, err := readInput(arg, stdin)
@@ -249,8 +251,15 @@ func loadProfile(arg string, stdin io.Reader) (config.Profile, error) {
 }
 
 func link(args []string, stdin io.Reader, stdout io.Writer) error {
-	if len(args) != 2 {
-		return errUsage
+	switch {
+	case len(args) == 0:
+		return cli.Bad("say decode or encode")
+	case args[0] != "decode" && args[0] != "encode":
+		return cli.Bad("there is no command %q", "link "+args[0])
+	case len(args) == 1:
+		return cli.Bad("what to %s is missing", args[0])
+	case len(args) > 2:
+		return cli.Bad("unexpected argument %q", args[2])
 	}
 	switch args[0] {
 	case "decode":
@@ -277,10 +286,8 @@ func link(args []string, stdin io.Reader, stdout io.Writer) error {
 		}
 		_, err = fmt.Fprintln(stdout, l)
 		return err
-
-	default:
-		return errUsage
 	}
+	return nil
 }
 
 // readInput reads a file, or stdin when path is "-".
