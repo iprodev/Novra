@@ -1,0 +1,395 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package exit
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/netip"
+	"sync"
+	"time"
+
+	"golang.zx2c4.com/wireguard/tun"
+	"golang.zx2c4.com/wireguard/tun/netstack"
+
+	"github.com/iprodev/novra/internal/masque"
+	"github.com/iprodev/novra/internal/transport"
+)
+
+// WarpMASQUEName is the name of the MASQUE exit in profiles.
+const WarpMASQUEName = "warp-masque"
+
+// WarpMASQUESpec registers the MASQUE exit: IP packets to a Cloudflare WARP
+// endpoint as HTTP datagrams beside one HTTP/3 request, the way WARP's
+// newer clients tunnel. Like the WireGuard exit it needs only datagrams to
+// the endpoint from the stage below, and a network stack in user space
+// turns the packets back into streams and datagrams.
+//
+// docs/protocols/warp.md has what is known of the protocol. It has been
+// tested against stand-ins built from that, not against Cloudflare.
+var WarpMASQUESpec = transport.Spec{
+	Kind:     transport.KindExit,
+	Name:     WarpMASQUEName,
+	Requires: transport.CapDatagram,
+	Provides: transport.CapStream | transport.CapDatagram,
+	New:      newMASQUE,
+}
+
+const (
+	// masqueOpenTimeout bounds one attempt to open a tunnel, and
+	// masqueAttempts how many are made at first when the endpoint cuts
+	// one short for no reason of this end's.
+	masqueOpenTimeout = 20 * time.Second
+	masqueAttempts    = 3
+	// A lost tunnel is opened again after masqueRetry, and after twice
+	// as long each time that fails, up to masqueRetryMax.
+	masqueRetry    = time.Second
+	masqueRetryMax = 30 * time.Second
+	// Warm asks a resolver inside the tunnel a question every
+	// masqueProbeInterval, and gives up after masqueProbeTimeout.
+	masqueProbeInterval = 700 * time.Millisecond
+	masqueProbeTimeout  = 10 * time.Second
+)
+
+// masquePins are the keys WARP's MASQUE endpoints are known to present, by
+// the SHA-256 of their SubjectPublicKeyInfo.
+var masquePins = []string{
+	"eb591b36ab26ba617e98371918c10bcdeae3742db6e76543f94be524dce1d555",
+	"2a38b69b256696c09a11fbf1474fe3902363633ab00dd9c297b2de649b72d72e",
+}
+
+type masqueOptions struct {
+	// PrivateKey is the device's MASQUE key: ECDSA P-256, PKCS #8, in
+	// base64.
+	PrivateKey string `json:"private_key"`
+	// Endpoint is the MASQUE endpoint's host:port.
+	Endpoint string `json:"endpoint"`
+	// Addresses are this device's addresses inside the tunnel.
+	Addresses []string `json:"addresses"`
+	// SNI is the server name sent in the handshake (default: the one
+	// WARP's client sends).
+	SNI string `json:"sni"`
+	// Pins are keys the endpoint may present besides the ones built in,
+	// each the SHA-256 of a SubjectPublicKeyInfo in hex. Registration
+	// gives the key of the endpoints of the day.
+	Pins []string `json:"pins"`
+	// DNS are the resolvers used inside the tunnel (default
+	// Cloudflare's).
+	DNS []string `json:"dns"`
+}
+
+// warpMASQUE is the MASQUE exit stage.
+type warpMASQUE struct {
+	dialer    transport.PacketDialer
+	endpoint  transport.Address
+	config    masque.Config
+	addresses []netip.Addr
+	resolvers []netip.Addr
+	log       *slog.Logger
+
+	tun tun.Device
+	net *netstack.Net
+
+	ctx    context.Context // done when the stage is closed
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
+
+	mu     sync.Mutex
+	tunnel *masque.Tunnel // nil while there is none
+}
+
+func newMASQUE(ctx context.Context, env transport.Env, below transport.Stage, raw json.RawMessage) (transport.Stage, error) {
+	dialer, ok := below.(transport.PacketDialer)
+	if !ok || !below.Capabilities().Has(transport.CapDatagram) {
+		return nil, fmt.Errorf("exit %s: stage below (%T) carries no datagrams", WarpMASQUEName, below)
+	}
+	var opts masqueOptions
+	if err := transport.DecodeOptions(raw, &opts); err != nil {
+		return nil, err
+	}
+	bad := func(format string, args ...any) error {
+		return fmt.Errorf("%w: exit %s: %s", transport.ErrBadOptions, WarpMASQUEName, fmt.Sprintf(format, args...))
+	}
+
+	der, err := base64.StdEncoding.DecodeString(opts.PrivateKey)
+	if err != nil {
+		return nil, bad("private_key: not base64")
+	}
+	parsed, err := x509.ParsePKCS8PrivateKey(der)
+	key, isECDSA := parsed.(*ecdsa.PrivateKey)
+	if err != nil || !isECDSA || key.Curve != elliptic.P256() {
+		return nil, bad("private_key: want an ECDSA P-256 key in PKCS #8")
+	}
+	endpoint, err := transport.ParseAddress(opts.Endpoint)
+	if err != nil {
+		return nil, bad("endpoint: %v", err)
+	}
+	addresses, err := parseIPs(opts.Addresses)
+	if err != nil || len(addresses) == 0 {
+		return nil, bad("addresses: want at least one IP address")
+	}
+	dns := opts.DNS
+	if len(dns) == 0 {
+		dns = defaultWireGuardDNS
+	}
+	resolvers, err := parseIPs(dns)
+	if err != nil {
+		return nil, bad("dns: %v", err)
+	}
+	var pins []masque.Pin
+	for _, p := range append(append([]string(nil), masquePins...), opts.Pins...) {
+		b, err := hex.DecodeString(p)
+		if err != nil || len(b) != len(masque.Pin{}) {
+			return nil, bad("pins: want SHA-256 hashes in hex")
+		}
+		pins = append(pins, masque.Pin(b))
+	}
+
+	log := env.Logger
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	log = log.With("component", WarpMASQUEName)
+	device, stack, err := netstack.CreateNetTUN(addresses, resolvers, masque.MTU)
+	if err != nil {
+		return nil, fmt.Errorf("exit %s: %w", WarpMASQUEName, err)
+	}
+	m := &warpMASQUE{
+		dialer: dialer, endpoint: endpoint, addresses: addresses, resolvers: resolvers,
+		log: log, tun: device, net: stack,
+	}
+	m.config = masque.Config{Key: key, ServerName: opts.SNI, Pins: pins, Assigned: m.assigned, Logger: log}
+	m.ctx, m.cancel = context.WithCancel(context.Background())
+
+	// The first tunnel is opened here, so that one that cannot be opened
+	// is reported when the stage is set up.
+	first, err := m.openFirst(ctx)
+	if err != nil {
+		m.cancel()
+		device.Close()
+		return nil, fmt.Errorf("exit %s: %s: %w", WarpMASQUEName, endpoint, err)
+	}
+	m.tunnel = first
+	m.wg.Add(2)
+	go m.outbound()
+	go m.inbound()
+	return m, nil
+}
+
+// open makes one attempt to open a tunnel: a path to the endpoint from the
+// stage below, and the tunnel on it.
+func (m *warpMASQUE) open(ctx context.Context) (*masque.Tunnel, error) {
+	ctx, cancel := context.WithTimeout(ctx, masqueOpenTimeout)
+	defer cancel()
+	link, err := m.dialer.DialPacket(ctx, m.endpoint)
+	if err != nil {
+		return nil, err
+	}
+	return masque.Open(ctx, link, m.config)
+}
+
+// openFirst opens the first tunnel, and tries again when the endpoint cut
+// the attempt short without a verdict on it.
+func (m *warpMASQUE) openFirst(ctx context.Context) (*masque.Tunnel, error) {
+	for attempt := 1; ; attempt++ {
+		t, err := m.open(ctx)
+		if err == nil || attempt == masqueAttempts || !masque.Transient(err) {
+			return t, err
+		}
+		m.log.Debug("the endpoint cut the attempt short; trying again", "endpoint", m.endpoint, "err", err)
+		select {
+		case <-time.After(masqueRetry):
+		case <-ctx.Done():
+			return nil, err
+		}
+	}
+}
+
+// assigned is told the addresses the endpoint assigns. The stage uses the
+// ones it was given, which came from registration; an endpoint that says
+// otherwise is worth a line.
+func (m *warpMASQUE) assigned(prefixes []netip.Prefix) {
+	for _, p := range prefixes {
+		for _, a := range m.addresses {
+			if p.Addr() == a {
+				m.log.Debug("the endpoint assigned addresses", "assigned", prefixes)
+				return
+			}
+		}
+	}
+	m.log.Warn("the endpoint assigned addresses this device does not use", "assigned", prefixes, "used", m.addresses)
+}
+
+// current returns the open tunnel, or nil.
+func (m *warpMASQUE) current() *masque.Tunnel {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.tunnel
+}
+
+// outbound sends the packets of the network stack into the tunnel. While
+// there is no tunnel they are lost, like any packet; what was sending them
+// sends again.
+func (m *warpMASQUE) outbound() {
+	defer m.wg.Done()
+	bufs := [][]byte{make([]byte, masque.MTU)}
+	sizes := make([]int, 1)
+	for {
+		n, err := m.tun.Read(bufs, sizes, 0)
+		if err != nil {
+			return // the stage is closed
+		}
+		if t := m.current(); t != nil && n == 1 {
+			t.Send(bufs[0][:sizes[0]])
+		}
+	}
+}
+
+// inbound hands the packets of the tunnel to the network stack, and opens
+// the tunnel again whenever it is lost, until the stage is closed.
+func (m *warpMASQUE) inbound() {
+	defer m.wg.Done()
+	retry := masqueRetry
+	for {
+		t := m.current()
+		if t == nil {
+			select {
+			case <-time.After(retry):
+			case <-m.ctx.Done():
+				return
+			}
+			next, err := m.open(m.ctx)
+			if err != nil {
+				m.log.Debug("the tunnel was not opened again", "endpoint", m.endpoint, "err", err)
+				retry = min(2*retry, masqueRetryMax)
+				continue
+			}
+			m.mu.Lock()
+			if m.ctx.Err() != nil {
+				m.mu.Unlock()
+				next.Close()
+				return
+			}
+			m.tunnel = next
+			m.mu.Unlock()
+			retry = masqueRetry
+			m.log.Info("tunnel open again", "endpoint", m.endpoint)
+			continue
+		}
+		packet, err := t.Receive(m.ctx)
+		if err != nil {
+			if m.ctx.Err() != nil {
+				return
+			}
+			m.log.Info("tunnel lost", "endpoint", m.endpoint, "err", err)
+			m.mu.Lock()
+			m.tunnel = nil
+			m.mu.Unlock()
+			t.Close()
+			continue
+		}
+		m.tun.Write([][]byte{packet}, 0)
+	}
+}
+
+// Warm asks a resolver inside the tunnel a question and waits for an
+// answer, any answer. An endpoint can accept a tunnel and then carry
+// nothing through it; this is where that shows.
+func (m *warpMASQUE) Warm(ctx context.Context) error {
+	resolver, ok := m.probeResolver()
+	if !ok {
+		return nil // no resolver the device has an address to reach
+	}
+	ctx, cancel := context.WithTimeout(ctx, masqueProbeTimeout)
+	defer cancel()
+	conn, err := m.net.DialUDPAddrPort(netip.AddrPort{}, netip.AddrPortFrom(resolver, 53))
+	if err != nil {
+		return fmt.Errorf("exit %s: %w", WarpMASQUEName, err)
+	}
+	defer conn.Close()
+	stop := context.AfterFunc(ctx, func() { conn.SetDeadline(time.Now()) })
+	defer stop()
+
+	// cloudflare.com, type A, recursion desired; the ID is random.
+	query := []byte{0, 0, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0,
+		10, 'c', 'l', 'o', 'u', 'd', 'f', 'l', 'a', 'r', 'e', 3, 'c', 'o', 'm', 0, 0, 1, 0, 1}
+	rand.Read(query[:2])
+	answer := make([]byte, 512)
+	for ctx.Err() == nil {
+		if _, err := conn.Write(query); err != nil {
+			break
+		}
+		conn.SetReadDeadline(time.Now().Add(masqueProbeInterval))
+		if _, err := conn.Read(answer); err == nil {
+			return nil
+		} else if !errors.Is(err, context.DeadlineExceeded) && !isTimeout(err) {
+			break
+		}
+	}
+	return fmt.Errorf("exit %s: %s accepted the tunnel, but nothing came back through it: no answer from %s inside it in %s",
+		WarpMASQUEName, m.endpoint, resolver, masqueProbeTimeout)
+}
+
+// probeResolver picks the resolver Warm asks: the first of a family the
+// device has an address in.
+func (m *warpMASQUE) probeResolver() (netip.Addr, bool) {
+	for _, r := range m.resolvers {
+		for _, a := range m.addresses {
+			if r.Is4() == a.Is4() {
+				return r, true
+			}
+		}
+	}
+	return netip.Addr{}, false
+}
+
+func isTimeout(err error) bool {
+	var ne net.Error
+	return errors.As(err, &ne) && ne.Timeout()
+}
+
+func (m *warpMASQUE) Name() string { return WarpMASQUEName }
+
+func (m *warpMASQUE) Capabilities() transport.Capability {
+	return transport.CapStream | transport.CapDatagram
+}
+
+// Close ends the tunnel and everything dialled through it.
+func (m *warpMASQUE) Close() error {
+	m.cancel()
+	m.tun.Close()
+	m.mu.Lock()
+	t := m.tunnel
+	m.tunnel = nil
+	m.mu.Unlock()
+	if t != nil {
+		t.Close()
+	}
+	m.wg.Wait()
+	return nil
+}
+
+// DialStream connects to dst over TCP from inside the tunnel. A name is
+// looked up inside the tunnel too.
+func (m *warpMASQUE) DialStream(ctx context.Context, dst transport.Address) (net.Conn, error) {
+	return m.net.DialContext(ctx, "tcp", dst.String())
+}
+
+// DialPacket opens a UDP socket inside the tunnel, connected to dst.
+func (m *warpMASQUE) DialPacket(ctx context.Context, dst transport.Address) (net.PacketConn, error) {
+	conn, err := m.net.DialContext(ctx, "udp", dst.String())
+	if err != nil {
+		return nil, err
+	}
+	return transport.ConnectedPacketConn(conn), nil
+}

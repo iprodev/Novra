@@ -7,7 +7,11 @@ package e2e
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	crand "crypto/rand"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -483,5 +487,71 @@ func TestWireGuardThroughTheTunnel(t *testing.T) {
 	t.Logf("%d KiB through WireGuard over DNS in %v", len(got)>>10, time.Since(start).Round(time.Millisecond))
 	if n := peer.WrongReserved(); n != 0 {
 		t.Errorf("%d messages reached the peer without the reserved bytes", n)
+	}
+}
+
+// TestMASQUEThroughTheTunnel is the same with WARP's other protocol: QUIC to
+// the endpoint as datagrams through the relay, on a lossy DNS path.
+func TestMASQUEThroughTheTunnel(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	key, err := ecdsa.GenerateKey(elliptic.P256(), crand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	private, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peer := testpeer.StartMASQUE(t, &key.PublicKey)
+
+	udp, _, pub := startServer(t, ctx, "novra", server.ModeRelay, "")
+	lossy := newImpairedPath(t, udp, 0.05, 30*time.Millisecond).String()
+	p, err := server.ClientProfile(server.LinkOptions{Zone: zone, PublicKey: pub, Resolvers: []string{lossy}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := p.Chains[0]
+	options, err := json.Marshal(map[string]any{
+		"private_key": base64.StdEncoding.EncodeToString(private),
+		"endpoint":    peer.Endpoint,
+		"addresses":   []string{"10.9.0.2"},
+		"pins":        []string{peer.Pin},
+		"dns":         []string{"10.9.0.1"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Via = []config.Stage{c.Exit}
+	c.Exit = config.Stage{Type: "warp-masque", Options: options}
+	p.Chains[0] = c
+	link, err := config.EncodeLink(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, err = config.DecodeLink(link); err != nil {
+		t.Fatal(err)
+	}
+
+	ch, err := chain.Build(ctx, builtin.Registry(), transport.Env{}, p.Chains[0])
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	defer ch.Close()
+	if got := ch.String(); got != "warp-masque > relay > noise-kcp > dns > dns" {
+		t.Errorf("chain %q", got)
+	}
+	dialer, _ := ch.Dialer()
+	proxy := startSOCKS5WithDialer(t, ctx, dialer)
+
+	start := time.Now()
+	got := fetchThroughSOCKS5(t, ctx, proxy, "http://10.9.0.1/")
+	if string(got) != testpeer.Body {
+		t.Fatalf("body differs: got %d bytes, want %d", len(got), len(testpeer.Body))
+	}
+	t.Logf("%d KiB through MASQUE over DNS in %v", len(got)>>10, time.Since(start).Round(time.Millisecond))
+	if wrong := peer.Wrong(); len(wrong) != 0 {
+		t.Errorf("the endpoint objected: %v", wrong)
 	}
 }

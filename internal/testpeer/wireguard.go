@@ -6,15 +6,11 @@
 package testpeer
 
 import (
-	"bytes"
 	"crypto/ecdh"
 	"crypto/rand"
 	"fmt"
-	"io"
 	"net"
-	"net/http"
 	"net/netip"
-	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -71,12 +67,9 @@ func (b *reservedBind) Send(bufs [][]byte, ep conn.Endpoint) error {
 	return b.Bind.Send(bufs, ep)
 }
 
-// Body is what the peer's HTTP server answers every request with.
-var Body = strings.Repeat("through the tunnel ", 2000)
-
 // WireGuard is the far end of a tunnel: a WireGuard device at 10.9.0.1
-// that serves Body over HTTP on port 80 and echoes UDP on port 7, in upper
-// case. Its one client has the address 10.9.0.2.
+// with the services of inside.go behind it. Its one client has the address
+// 10.9.0.2.
 type WireGuard struct {
 	// Endpoint is the UDP address the peer listens on.
 	Endpoint string
@@ -116,26 +109,6 @@ func StartWireGuard(t testing.TB, clientPublic []byte, reserved [3]byte) *WireGu
 		t.Fatal(err)
 	}
 
-	ln, err := stack.ListenTCPAddrPort(netip.MustParseAddrPort("10.9.0.1:80"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	go http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		io.WriteString(w, Body)
-	}))
-	echo, err := stack.ListenUDPAddrPort(netip.MustParseAddrPort("10.9.0.1:7"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	go func() {
-		buf := make([]byte, 2048)
-		for {
-			n, from, err := echo.ReadFrom(buf)
-			if err != nil {
-				return
-			}
-			echo.WriteTo(bytes.ToUpper(buf[:n]), from)
-		}
-	}()
+	serveInside(t, stack)
 	return &WireGuard{Endpoint: fmt.Sprintf("127.0.0.1:%d", port), Public: public, bind: bind}
 }
