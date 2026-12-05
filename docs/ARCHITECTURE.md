@@ -219,7 +219,9 @@ sites that refuse foreign IPs keep working.
 
 ### 6.1 `direct`
 
-Plain UDP and TCP sockets. Loop prevention:
+Plain UDP and TCP sockets (implemented): streams, and datagram sockets
+connected to one destination. Loop prevention, needed once a TUN interface
+exists (planned):
 
 - Android: the app excludes itself from its own VPN
   (`addDisallowedApplication`), so the engine's sockets bypass the tunnel
@@ -497,9 +499,10 @@ over that virtual connection.
 
 ### 8.4 WARP exits
 
-- **Registration.** Creates and stores a device identity with the WARP API.
-  The identity is persisted so restarts never re-register (registration is
-  rate limited).
+- **Registration** (implemented). `novra warp register` creates a device
+  with the WARP API and prints a link that holds it, so it is registered once
+  (registration is rate limited). With `-over LINK` the registration goes
+  through the tunnel of another link and the new link puts WARP on top of it.
 - **`warp-masque`.** CONNECT-IP (RFC 9484) to the Cloudflare edge.
   - over HTTP/3 (RFC 9114) with HTTP Datagrams (RFC 9297), when the chain below
     offers `CapDatagram`;
@@ -507,13 +510,22 @@ over that virtual connection.
     (RFC 9297), when it offers only `CapStream` (e.g. any DNS tunnel).
   - TLS options: SNI choice, ECH where available, ClientHello fragmentation,
     browser fingerprints via uTLS.
-- **`warp-wg`.** WireGuard (wireguard-go) in user space with optional handshake
-  obfuscation.
-- A user-space netstack inside the exit turns CONNECT-IP/WireGuard packets back
-  into the streams and datagrams the router asked for.
+- **`warp-wg`** (implemented). WireGuard (wireguard-go) in user space. It
+  needs only datagrams to the peer from the stage below: a UDP socket over
+  the `direct` carrier, or a stream through the relay exit, which makes WARP
+  reachable where only DNS gets out. WireGuard's messages go through a bind
+  of Novra's own, which opens the path when the tunnel is set up, reopens it
+  when it is lost, and keeps WARP's three reserved bytes. Handshake
+  obfuscation is planned.
+- A user-space netstack (gVisor) inside the exit turns WireGuard's packets
+  back into the streams and datagrams asked for; names are looked up inside
+  the tunnel.
+- **Exits on exits.** A chain may name further exits below the top one with
+  `"via"`, top down: `warp-wg` via `relay` is WireGuard through the relay.
 
-Exact WARP API and MASQUE authentication details are confirmed and documented
-in `docs/protocols/warp.md` during milestone M3.
+What is known about the WARP API and tunnel, and how sure each part is, is in
+[`docs/protocols/warp.md`](protocols/warp.md). None of it has been run against
+Cloudflare from the build environment.
 
 ---
 
@@ -751,6 +763,8 @@ In use:
 | `github.com/flynn/noise`                | Noise protocol            | BSD-3      |
 | `golang.org/x/net` (`dns/dnsmessage`, `http2`) | DNS messages, HTTP/2 | BSD-3    |
 | `github.com/refraction-networking/utls` **v1.8.2** | browser TLS handshakes | BSD-3 |
+| `golang.zx2c4.com/wireguard`            | WireGuard                 | MIT        |
+| `gvisor.dev/gvisor`                     | user-space TCP/IP         | Apache-2.0 |
 
 kcp-go is held at v5.7.3: from v5.7.4 it depends on `juju/ratelimit`, which is
 LGPL-3.0. Its own dependencies (`reedsolomon`, `cpuid`, `tjfoc/gmsm`,
@@ -765,8 +779,6 @@ Planned:
 | Module                                  | Use                       | Licence    |
 |-----------------------------------------|---------------------------|------------|
 | `github.com/quic-go/quic-go`            | QUIC, HTTP/3              | MIT        |
-| `golang.zx2c4.com/wireguard`            | WireGuard                 | MIT        |
-| `gvisor.dev/gvisor`                     | user-space TCP/IP         | Apache-2.0 |
 
 ### 16.2 Specifications implemented
 
@@ -846,7 +858,8 @@ Novra is licensed under **AGPL-3.0-or-later**.
 | **M2b**   | Resolvers over TCP, DoT and DoH; pool exploration; server on TCP/53, with truncation so that requesters with small UDP sizes come back over TCP. | done |
 | **M2c**   | Browser TLS handshake towards TLS and HTTPS resolvers (uTLS); stealth query names; cover traffic; per-resolver rate limit. | done |
 | **M2d**   | Answers in AAAA records; UDP over the tunnel (relay command, datagram capability, SOCKS5 `UDP ASSOCIATE`); SOCKS5 username and password for LAN sharing. | done |
-| **M3**    | WARP registration; `warp-masque` over HTTP/3 and HTTP/2; `warp-wg`; WARP over DNS.      |        |
+| **M3a**   | `direct` carrier; `warp-wg` exit (WireGuard in user space, also through the relay over a DNS tunnel); exits on exits (`via`); WARP registration and `novra warp register`. | done |
+| **M3b**   | `warp-masque` over HTTP/3 and HTTP/2; WARP endpoint scanner.                            |        |
 | **M4**    | `novrad` service; control API; TUN ingress with netstack; router with domestic bypass.  |        |
 | **M5**    | Android: Kotlin shim, gomobile bindings, Flutter UI (Persian and English, RTL).         |        |
 | **M6**    | `quic` session; connection ladder; desktop UI; OpenWrt packaging; installer script.     |        |

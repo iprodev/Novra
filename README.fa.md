@@ -34,7 +34,14 @@ your apps
 امتیاز می‌گیرند، و resolverهای از کار افتاده خودکار کنار گذاشته می‌شوند؛
 `novra scan` هم resolverهای کارا را پیدا می‌کند. کلاینت یک پراکسی SOCKS5 برای TCP و
 UDP در اختیار برنامه‌ها می‌گذارد که با رمز می‌شود آن را با دستگاه‌های دیگر شریک شد. Novra قالب سیم dnstt را هم پشتیبانی می‌کند و در هر دو جهت با
-کلاینت و سرور اصلی dnstt کار می‌کند. مرحله‌ی بعد: WARP به‌عنوان خروجی (M3). [نقشه‌ی راه](docs/ARCHITECTURE.md#19-roadmap) را ببینید.
+کلاینت و سرور اصلی dnstt کار می‌کند.
+
+**مرحله‌ی M3a — WARP روی WireGuard.** دستور `novra warp register` یک دستگاه
+Cloudflare WARP می‌سازد و لینکی می‌دهد که از WARP خارج می‌شود؛ مستقیم، یا روی یک
+تونل DNS. در این حالت آدرسی که دنیا می‌بیند مال Cloudflare است و سرور تونل فقط
+WireGuard می‌بیند. این بخش با یک peer واقعی WireGuard تست شده ولی هنوز با خود
+Cloudflare نه؛ [دانسته‌ها درباره‌ی WARP](docs/protocols/warp.md) را ببینید. مرحله‌ی
+بعد: MASQUE (M3b). [نقشه‌ی راه](docs/ARCHITECTURE.md#19-roadmap) را ببینید.
 
 ## دانلود
 
@@ -130,6 +137,19 @@ novra connect -listen 0.0.0.0:1080 -auth USER:PASSWORD 'novra://…'
 
 برای استفاده از یک سرور dnstt موجود که به یک پراکسی SOCKS5 وصل است، لینک را با
 `-protocol dnstt -exit socks5 -pubkey <کلید عمومی آن سرور>` بسازید.
+
+**خروج از Cloudflare WARP.** یک بار دستگاه ثبت کنید و لینکی را که چاپ می‌شود نگه
+دارید. این لینک کلید خصوصی دستگاه را دارد و فقط مال شماست:
+
+</div>
+
+```sh
+novra warp register                      # WARP مستقیم از همین شبکه
+novra warp register -over 'novra://…'    # WARP روی یک تونل DNS
+novra connect 'novra://…لینک تازه…'
+```
+
+<div dir="rtl">
 
 **پیدا کردن resolverهای کارا.** resolverهای پیشنهادی را در یک فایل بنویسید، در هر
 خط یک یا چند مورد (هر کدام از شکل‌های بالا، یا بازه‌ی CIDR مثل `192.0.2.0/24` و
