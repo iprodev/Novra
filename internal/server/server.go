@@ -207,6 +207,9 @@ type LinkOptions struct {
 	Exit string
 	// Resolvers are given in any form carrier.ParseResolver reads.
 	Resolvers []string
+	// Stealth makes the client's query names shorter and less regular,
+	// at the cost of most of its upstream capacity.
+	Stealth bool
 }
 
 // ClientProfile returns the profile a client needs to reach this server.
@@ -261,7 +264,11 @@ func ClientProfile(o LinkOptions) (config.Profile, error) {
 	if err != nil {
 		return config.Profile{}, err
 	}
-	wireStage, err := stage(map[string]any{"type": "dns", "zone": zone.String(), "profile": profile.Name()})
+	wire := map[string]any{"type": "dns", "zone": zone.String(), "profile": profile.Name()}
+	if o.Stealth {
+		wire["stealth"] = true
+	}
+	wireStage, err := stage(wire)
 	if err != nil {
 		return config.Profile{}, err
 	}

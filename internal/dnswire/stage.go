@@ -29,6 +29,9 @@ var StageSpec = transport.Spec{
 type stageOptions struct {
 	Profile string `json:"profile"`
 	Zone    string `json:"zone"`
+	// Stealth makes query names shorter and their labels irregular, at
+	// the cost of most of the upstream capacity.
+	Stealth bool `json:"stealth"`
 	// Record is the downstream record type. Only TXT exists in this
 	// version; the field is accepted so profiles can name it.
 	Record string `json:"record"`
@@ -63,7 +66,7 @@ func newStage(_ context.Context, env transport.Env, below transport.Stage, raw j
 	if logger != nil {
 		logger = logger.With("component", "dnswire", "zone", zone.String())
 	}
-	return &stage{below: linker, cfg: ClientConfig{Zone: zone, Profile: profile, Logger: logger}}, nil
+	return &stage{below: linker, cfg: ClientConfig{Zone: zone, Profile: profile, Stealth: opts.Stealth, Logger: logger}}, nil
 }
 
 func (s *stage) Name() string                       { return StageName }

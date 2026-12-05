@@ -4,6 +4,7 @@ package dnswire
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"os"
@@ -37,6 +38,10 @@ const (
 type ClientConfig struct {
 	Zone    Zone
 	Profile Profile
+	// Stealth trades most of the upstream capacity for query names that
+	// look less like a tunnel's: about half as long, in labels of no
+	// fixed length. The server needs no setting for it.
+	Stealth bool
 	Logger  *slog.Logger
 }
 
@@ -44,10 +49,11 @@ type ClientConfig struct {
 // inside DNS queries and responses sent over link. The address passed to
 // WriteTo is ignored; ReadFrom reports transport.PeerAddr.
 type ClientConn struct {
-	cfg  ClientConfig
-	link net.PacketConn
-	id   ClientID
-	mtu  int
+	cfg   ClientConfig
+	link  net.PacketConn
+	id    ClientID
+	shape shape
+	mtu   int
 
 	out  chan []byte
 	in   chan []byte
@@ -72,11 +78,18 @@ func NewClientConn(link net.PacketConn, cfg ClientConfig) (*ClientConn, error) {
 	if cfg.Logger == nil {
 		cfg.Logger = slog.New(slog.DiscardHandler)
 	}
+	names := shapeFor(cfg.Stealth)
+	mtu := upstreamMTU(cfg.Profile, names, cfg.Zone)
+	if mtu < minUpstreamPacket {
+		return nil, fmt.Errorf("dnswire: zone %s leaves room for packets of only %d bytes, less than the %d needed",
+			cfg.Zone, mtu, minUpstreamPacket)
+	}
 	c := &ClientConn{
 		cfg:          cfg,
 		link:         link,
 		id:           NewClientID(),
-		mtu:          upstreamMTU(cfg.Profile, cfg.Zone),
+		shape:        names,
+		mtu:          mtu,
 		out:          make(chan []byte, queueSize),
 		in:           make(chan []byte, queueSize),
 		poll:         make(chan struct{}, pollBurst),
@@ -159,7 +172,7 @@ func (c *ClientConn) SetWriteDeadline(time.Time) error { return nil }
 func (c *ClientConn) sendLoop() {
 	defer c.wg.Done()
 
-	capacity := maxUpstreamPayload(c.cfg.Zone)
+	capacity := c.shape.capacity(c.cfg.Zone)
 	pollDelay := initPollDelay
 	timer := time.NewTimer(pollDelay)
 	defer timer.Stop()
@@ -236,7 +249,7 @@ func (c *ClientConn) sendLoop() {
 
 func (c *ClientConn) send(packets [][]byte) error {
 	payload := c.cfg.Profile.AppendUpstream(nil, c.id, packets)
-	name, err := encodeName(payload, c.cfg.Zone)
+	name, err := c.shape.encode(payload, c.cfg.Zone)
 	if err != nil {
 		return err
 	}

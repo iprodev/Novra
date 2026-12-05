@@ -9,8 +9,9 @@
 //  1. reach: an A query for a random name in the zone must come back
 //     NOERROR. Only the tunnel server answers that way, so this proves the
 //     resolver reaches it.
-//  2. long names: the same with a name of the full 253 characters, as the
-//     tunnel uses; some resolvers refuse long names.
+//  2. long names: the same with the longest name the tunnel will send:
+//     the full 253 characters, or about half of that in stealth. Some
+//     resolvers refuse long names.
 //  3. tunnel: a real tunnel poll must come back with a TXT answer, which
 //     proves that responses of the tunnel's size and type get through.
 //  4. hijacking: a name under .invalid cannot exist. Resolvers that answer it
@@ -36,7 +37,6 @@ import (
 const (
 	defaultTimeout     = 4 * time.Second
 	defaultConcurrency = 64
-	maxNameLen         = 253
 )
 
 // Options configure a scan.
@@ -50,6 +50,9 @@ type Options struct {
 	// Fingerprint is the TLS client imitated towards TLS and HTTPS
 	// resolvers; it should be the one the tunnel will use.
 	Fingerprint carrier.Fingerprint
+	// Stealth probes with the shorter names of a stealth tunnel, which
+	// more resolvers accept.
+	Stealth bool
 }
 
 // Result is what a scan learned about one resolver.
@@ -73,7 +76,7 @@ func (r Result) Usable() bool { return r.Reachable && r.LongNames && r.Tunnel }
 // Errors describing failed probes.
 var (
 	ErrUnreachable = errors.New("does not reach the tunnel server")
-	ErrLongNames   = errors.New("refuses full-length names")
+	ErrLongNames   = errors.New("refuses names as long as the tunnel's")
 	ErrTunnel      = errors.New("does not return tunnel answers")
 )
 
@@ -148,8 +151,12 @@ func probe(ctx context.Context, r carrier.Endpoint, opts Options) Result {
 	res.Reachable, res.RTT = true, rtt
 
 	// 2. Full-length names.
-	q, err = addressQuery(longName(opts.Zone))
+	long, err := dnswire.LongestQueryName(opts.Zone, opts.Stealth)
 	if err != nil {
+		res.Err = err
+		return res
+	}
+	if q, err = addressQuery(long); err != nil {
 		res.Err = err
 		return res
 	}
@@ -220,20 +227,6 @@ func randomLabel(n int) string {
 	b := make([]byte, n)
 	rand.Read(b)
 	return strings.ToLower(labelEncoding.EncodeToString(b))[:n]
-}
-
-// longName returns a random name in z of exactly maxNameLen characters
-// (without the final dot), in labels of up to 63, like a full tunnel query.
-func longName(z dnswire.Zone) string {
-	room := maxNameLen - len(z.String())
-	var b strings.Builder
-	for room > 1 {
-		n := min(63, room-1) // each label is followed by a dot
-		b.WriteString(randomLabel(n))
-		b.WriteByte('.')
-		room -= n + 1
-	}
-	return b.String() + z.String() + "."
 }
 
 func rcode(resp []byte) dnsmessage.RCode {

@@ -123,7 +123,7 @@ func TestScan(t *testing.T) {
 
 	good := fakeResolver(t, forwarder(server))
 	shortOnly := fakeResolver(t, func(q []byte) []byte {
-		if len(queryName(q)) > 120 {
+		if len(queryName(q)) > 150 {
 			return reply(q, dnsmessage.RCodeFormatError, netip.Addr{})
 		}
 		return forwarder(server)(q)
@@ -165,6 +165,14 @@ func TestScan(t *testing.T) {
 	if r := got[shortOnly]; r.Usable() || !r.Reachable || !errors.Is(r.Err, ErrLongNames) {
 		t.Errorf("short-name resolver: %+v", r)
 	}
+	// The same resolver carries a stealth tunnel, whose names are shorter.
+	Scan(context.Background(), []carrier.Endpoint{shortOnly},
+		Options{Zone: zone, Profile: dnswire.Native, Timeout: 500 * time.Millisecond, Stealth: true},
+		func(r Result) {
+			if !r.Usable() {
+				t.Errorf("short-name resolver, stealth: %+v", r)
+			}
+		})
 	if r := got[hijacker]; r.Usable() || !errors.Is(r.Err, ErrTunnel) || !r.Reachable {
 		t.Errorf("hijacking resolver: %+v", r)
 	}
@@ -176,19 +184,6 @@ func TestScan(t *testing.T) {
 	}
 	if r := got[elsewhere]; r.Reachable || !strings.Contains(r.Err.Error(), "NameError") {
 		t.Errorf("resolver that cannot reach the zone: %+v", r)
-	}
-}
-
-func TestLongNameIsFullLength(t *testing.T) {
-	for _, z := range []string{"t.example.com", "a.b", "tunnel.some-long-domain-name.example.org"} {
-		zone, _ := dnswire.ParseZone(z)
-		name := longName(zone)
-		if l := len(strings.TrimSuffix(name, ".")); l < maxNameLen-1 || l > maxNameLen {
-			t.Errorf("%s: long name has %d characters", z, l)
-		}
-		if _, err := dnsmessage.NewName(name); err != nil {
-			t.Errorf("%s: %v", z, err)
-		}
 	}
 }
 
