@@ -14,6 +14,7 @@ import (
 // Specs lists the built-in stages.
 var Specs = []transport.Spec{
 	carrier.DNSSpec,
+	carrier.DirectSpec,
 	dnswire.StageSpec,
 	session.NoiseKCPSpec,
 	exit.RelaySpec,
