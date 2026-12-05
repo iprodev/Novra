@@ -115,7 +115,7 @@ stage below it.
 | Stage       | Question it answers                         | Implemented (M1)   | Planned                                    |
 |-------------|---------------------------------------------|--------------------|--------------------------------------------|
 | **Carrier** | How do bytes physically leave the device?   | `dns` (UDP)        | `direct`; `dns` over TCP, DoT, DoH         |
-| **Wire**    | How are datagrams encoded on that carrier?  | `dns` (`native`, `compat`) | `stealth` profile, more record types |
+| **Wire**    | How are datagrams encoded on that carrier?  | `dns` (`native`, `compat`, stealth names) | more record types |
 | **Session** | Reliability, encryption, multiplexing       | `noise-kcp`        | `quic`                                     |
 | **Exit**    | Who finally talks to the internet?          | `relay`, `socks5`  | `warp-masque`, `warp-wg`, `direct`         |
 
@@ -266,6 +266,14 @@ Implemented:
   connection that went quiet for 10 s is checked with a ping.
 - **Certificates** are verified against the resolver's name, or its IP address
   when it has no name, with the system's root certificates.
+- **A browser's TLS handshake.** A censor that cannot read a TLS connection can
+  still tell clients apart by the ClientHello, and Go's own is rare enough to
+  be singled out. Connections to `tls://` and `https://` resolvers imitate
+  Chrome's handshake, or with `"fingerprint"` set, `firefox`, `safari`, or
+  `go` for Go's own. Over HTTPS the browser's ALPN list is kept and HTTP/2 is
+  required; over TLS only the ALPN list is changed, to `dot`, so that
+  resolvers which insist on it keep working. What is inside the connection,
+  such as HTTP/2 settings, is not imitated: only the resolver sees it.
 - **Health scoring.** Each resolver keeps a smoothed RTT and a smoothed loss
   rate; its score is `rtt × (1 + 4 × loss)`. Each query goes to the better of
   two randomly chosen usable resolvers ("power of two choices"), which favours
@@ -283,14 +291,24 @@ Implemented:
   Duplicates are harmless because KCP drops them; the fastest answer wins.
 - At most 256 queries are in flight; beyond that, queries are dropped like
   packets on a full link and KCP retransmits.
+- **Rate limit** (optional). `"rate_limit": N` sends no resolver more than N
+  queries a second, with bursts of up to a second's worth; the rest is dropped
+  in the same way. Resolvers throttle or ban clients that ask too much.
+- **Cover traffic** (optional). `"cover": {"every_ms": 5000, "names": [...]}`
+  sends ordinary lookups (`A`, `AAAA` or `HTTPS`) of common names at random
+  intervals to the resolvers in use, so that tunnel queries are not all they,
+  and anyone watching, see from the device. Without `names`, a built-in list
+  of connectivity checks and large services is used; a profile for one
+  country does better with names popular there. Cover lookups are shaped like
+  tunnel queries, count against the rate limit, and their answers are thrown
+  away without touching the score. This thins the tunnel's share of the
+  traffic; it does not hide a tunnel from someone counting unique names under
+  one zone.
 
 Planned:
 
-- A TLS fingerprint that matches a common browser (uTLS). Go's own handshake
-  is recognisable to a censor that looks for it.
-- Optional per-resolver rate limit (token bucket) for resolvers that throttle.
-- Optional **cover traffic**: ordinary lookups of popular domains at random
-  intervals, so tunnel queries are a smaller share of what each resolver sees.
+- A private certificate authority or a pinned key for self-hosted TLS and
+  HTTPS fronts.
 
 Spreading load here, below the session, replaces multipath QUIC and works the
 same for both session types.
@@ -319,7 +337,23 @@ All profiles share the same skeleton:
 |-----------|-------------------------------------------------------------------------|
 | `compat`  | Byte-compatible with stock dnstt clients and servers (dnstt is public domain). Fixed 63-character labels, TXT answers. |
 | `native`  | Novra's own leaner format (below). Default.                              |
-| `stealth` | `native` with randomised label lengths and optional cover traffic, to break the fixed-length-label fingerprint of tunnels. |
+
+**Stealth names.** The server joins the labels of a name before decoding, so
+how data is laid out in a name is the client's choice alone. With
+`"stealth": true` on the wire stage, either profile uses that freedom to look
+less like a tunnel:
+
+| Names         | Bytes per query | Longest name under `t.example.com` | Labels                    | Upstream packet (`native` / `compat`) |
+|---------------|-----------------|------------------------------------|---------------------------|---------------------------------------|
+| full          | 147             | 253                                | 63 characters             | 140 / 133                             |
+| stealth       | 64              | 127                                | 10 to 30, new for each    | 57 / 50                               |
+
+Fixed 63-character labels and names of the full length are what rules against
+DNS tunnels look for first. The price is upstream capacity: downloads are
+hardly affected, uploads are several times slower. The server needs no setting
+and no update, and a stock dnstt server works too. More resolvers accept the
+shorter names, and the scanner probes with the longest name of the shape in
+use (§9.1).
 
 ### 7.2 `native` framing
 
@@ -342,7 +376,7 @@ Downstream payload: repeated `{ uvarint length, bytes }`.
 - The nonce makes every QNAME unique so recursive resolvers never answer from
   cache.
 - A query carries as many waiting packets as fit, not just one.
-- Labels are 63 characters; the `stealth` profile (planned) randomises them.
+- Labels are 63 characters, or irregular with stealth names (§7.1).
 - With a zone like `t.example.com` a query carries 147 bytes, so the upstream
   packet size is 140 (`native`) or 133 (`compat`, the same as dnstt). A
   response carries up to 932 bytes of downstream packets.
@@ -463,7 +497,7 @@ probes, stopping at the first that fails:
 | Probe        | Passes when                                                                    |
 |--------------|--------------------------------------------------------------------------------|
 | reach        | an `A` query for a random name in the zone comes back `NOERROR`; only the tunnel server answers that way (§7.3), so the resolver reaches it |
-| long names   | the same with a 253-character name, as tunnel queries use                     |
+| long names   | the same with the longest name the tunnel will send: 253 characters, or about half with stealth names |
 | tunnel       | a real tunnel poll comes back with a TXT answer, so answers of the tunnel's type and size get through |
 | hijacking    | informational: whether a name under `.invalid` gets invented records           |
 
@@ -555,10 +589,13 @@ stage down:
       "exit":    { "type": "relay" },
       "session": { "type": "noise-kcp", "protocol": "novra",
                    "server_key": "<64 hex digits>" },
-      "wire":    { "type": "dns", "profile": "native", "zone": "t.example.com" },
+      "wire":    { "type": "dns", "profile": "native", "zone": "t.example.com",
+                   "stealth": true },
       "carrier": { "type": "dns",
                    "resolvers": ["10.0.0.1", "tcp://10.0.0.2",
-                                 "https://dns.example/dns-query#192.0.2.1"] }
+                                 "https://dns.example/dns-query#192.0.2.1"],
+                   "fingerprint": "chrome", "rate_limit": 50,
+                   "cover": { "every_ms": 5000 } }
     }
   ]
 }
@@ -682,11 +719,16 @@ In use:
 | `github.com/xtaci/kcp-go/v5` **v5.7.3** | KCP                       | MIT        |
 | `github.com/xtaci/smux`                 | stream multiplexing       | MIT        |
 | `github.com/flynn/noise`                | Noise protocol            | BSD-3      |
-| `golang.org/x/net` (`dns/dnsmessage`)   | DNS messages              | BSD-3      |
+| `golang.org/x/net` (`dns/dnsmessage`, `http2`) | DNS messages, HTTP/2 | BSD-3    |
+| `github.com/refraction-networking/utls` **v1.8.2** | browser TLS handshakes | BSD-3 |
 
 kcp-go is held at v5.7.3: from v5.7.4 it depends on `juju/ratelimit`, which is
 LGPL-3.0. Its own dependencies (`reedsolomon`, `cpuid`, `tjfoc/gmsm`,
 `pkg/errors`, `x/crypto`, `x/sys`, `x/time`) are MIT, Apache-2.0 or BSD.
+
+uTLS is taken at v1.8.2 or later: earlier releases have published advisories
+about handshakes that could be told from the browser's. It brings
+`andybalholm/brotli` (MIT) and `klauspost/compress` (BSD-3, Apache-2.0, MIT).
 
 Planned:
 
@@ -695,7 +737,6 @@ Planned:
 | `github.com/quic-go/quic-go`            | QUIC, HTTP/3              | MIT        |
 | `golang.zx2c4.com/wireguard`            | WireGuard                 | MIT        |
 | `gvisor.dev/gvisor`                     | user-space TCP/IP         | Apache-2.0 |
-| `github.com/refraction-networking/utls` | TLS fingerprints          | BSD-3      |
 
 ### 16.2 Specifications implemented
 
@@ -773,8 +814,8 @@ Novra is licensed under **AGPL-3.0-or-later**.
 | **M1**    | DNS wire (`native`, `compat`) with fuzzing; DNS carrier over UDP with round-robin resolvers; `noise-kcp` session; `relay` and `socks5` exits; chain builder; `novra connect` (SOCKS5) and `novra-server` (`relay`, `pipe`); end-to-end tests over a lossy network; interop with stock dnstt. | done |
 | **M2a**   | Resolver pool with health scoring, setting aside, probing and fan-out; resolver scanner and `novra scan`; release workflow. | done |
 | **M2b**   | Resolvers over TCP, DoT and DoH; pool exploration; server on TCP/53, with truncation so that requesters with small UDP sizes come back over TCP. | done |
-| **M2c**   | Browser TLS fingerprint (uTLS); `stealth` profile and cover traffic; more record types; per-resolver rate limits. |        |
-| **M2d**   | UDP over the tunnel; SOCKS5 authentication for LAN sharing.                             |        |
+| **M2c**   | Browser TLS handshake towards TLS and HTTPS resolvers (uTLS); stealth query names; cover traffic; per-resolver rate limit. | done |
+| **M2d**   | More record types for answers; UDP over the tunnel; SOCKS5 authentication for LAN sharing. |        |
 | **M3**    | WARP registration; `warp-masque` over HTTP/3 and HTTP/2; `warp-wg`; WARP over DNS.      |        |
 | **M4**    | `novrad` service; control API; TUN ingress with netstack; router with domestic bypass.  |        |
 | **M5**    | Android: Kotlin shim, gomobile bindings, Flutter UI (Persian and English, RTL).         |        |
