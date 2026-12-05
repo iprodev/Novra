@@ -21,15 +21,16 @@ your apps
 
 ## Status
 
-**Milestones M1, M2a and M2b — DNS tunnel, resolver pool, scanner and
-encrypted resolvers.** A client and server tunnel TCP through DNS queries sent
+**Milestones M1 and M2a–M2c — DNS tunnel, resolver pool, scanner, encrypted
+resolvers and harder-to-spot traffic.** A client and server tunnel TCP through DNS queries sent
 via ordinary recursive resolvers, encrypted with Noise and made reliable with
-KCP. Resolvers are reached over UDP, TCP, DNS over TLS or DNS over HTTPS.
+KCP. Resolvers are reached over UDP, TCP, DNS over TLS or DNS over HTTPS, the
+last two with the TLS handshake of a browser.
 Queries are spread over a pool of resolvers that are scored by speed and loss,
 and dead ones are set aside on their own; `novra scan` finds resolvers that
 work. The client offers a SOCKS5 proxy. Novra also speaks dnstt's wire format
 and works with stock dnstt clients and servers in both directions. Next up:
-harder-to-spot traffic (M2c), then WARP (M3). See the
+more record types and UDP through the tunnel (M2d), then WARP (M3). See the
 [roadmap](docs/ARCHITECTURE.md#19-roadmap).
 
 ## Download
@@ -78,6 +79,16 @@ whichever answer best:
 
 A resolver given by name needs its IP address after `#`: Novra never looks
 names up through the system, where the answer may be forged.
+
+**Looking less like a tunnel.** Add `-stealth` when making the link, and the
+client's queries get names about half as long, in labels of no fixed length.
+Downloads are hardly affected; uploads are several times slower. The server
+needs no setting for it. More can be set in the profile itself
+(`novra link decode`, edit, `novra link encode`): which browser's TLS
+handshake TLS and HTTPS resolvers see (`fingerprint`, Chrome by default), a
+limit on queries per second to each resolver (`rate_limit`), and ordinary
+lookups mixed in at random intervals (`cover`). See
+[the architecture](docs/ARCHITECTURE.md#62-dns).
 
 **Client.** Connect with the link and point applications at the SOCKS5 proxy
 on `127.0.0.1:1080`:
