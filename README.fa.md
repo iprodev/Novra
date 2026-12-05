@@ -26,9 +26,51 @@ your apps
 
 ## وضعیت
 
-**مرحله‌ی M0 — پایه‌ها.** معماری، interfaceهای اصلی، state machine اتصال، ساختار
-پروفایل و لینک‌های اشتراک `novra://` همراه با تست و CI آماده است. هنوز هیچ
-اتصالی برقرار نمی‌شود؛ [نقشه‌ی راه](docs/ARCHITECTURE.md#19-roadmap) را ببینید.
+**مرحله‌ی M1 — تونل DNS.** کلاینت و سرور، اتصال‌های TCP را از طریق کوئری‌های DNS
+که از resolverهای معمولی عبور می‌کنند تونل می‌کنند. داده با Noise رمز می‌شود و KCP
+تحویل مطمئن آن را تضمین می‌کند. کلاینت یک پراکسی SOCKS5 در اختیار برنامه‌ها می‌گذارد.
+Novra قالب سیم dnstt را هم پشتیبانی می‌کند و در هر دو جهت با کلاینت و سرور اصلی
+dnstt کار می‌کند. مرحله‌ی بعد: استفاده‌ی هم‌زمان از چند resolver، DoH و DoT و اسکنر
+resolver (M2)، و بعد WARP (M3). [نقشه‌ی راه](docs/ARCHITECTURE.md#19-roadmap) را ببینید.
+
+## شروع سریع
+
+**سرور** (یک VPS بیرون از شبکه‌ی سانسورشده). یک رکورد `NS` برای zone تونل، مثلاً
+`t.example.com`، بسازید که به نامی اشاره کند که به IP سرور می‌رسد. پورت UDP 53 را باز
+کنید و بعد:
+
+</div>
+
+```sh
+novra-server keygen -key server.key
+novra-server run -zone t.example.com -key server.key
+```
+
+<div dir="rtl">
+
+برای کلاینت‌ها لینک بسازید و resolverهایی را که باید استفاده کنند بنویسید:
+
+</div>
+
+```sh
+novra-server link -zone t.example.com -key server.key -resolver 8.8.8.8 -resolver 1.1.1.1
+```
+
+<div dir="rtl">
+
+**کلاینت.** با لینک وصل شوید و برنامه‌ها را روی پراکسی SOCKS5 در
+`127.0.0.1:1080` تنظیم کنید:
+
+</div>
+
+```sh
+novra connect 'novra://…'
+```
+
+<div dir="rtl">
+
+برای استفاده از یک سرور dnstt موجود که به یک پراکسی SOCKS5 وصل است، لینک را با
+`-protocol dnstt -exit socks5 -pubkey <کلید عمومی آن سرور>` بسازید.
 
 ## مستندات
 
@@ -41,8 +83,9 @@ your apps
 </div>
 
 ```sh
-make            # gofmt check, vet, tests, build into ./bin
+make            # checks, tests, and a build into ./bin
 make race       # tests with the race detector
+make fuzz       # fuzz the link and DNS decoders
 make cross      # static binaries for every release target into ./dist
 ```
 
