@@ -163,6 +163,32 @@ func TestPoolSetsDeadResolversAsideAndPrefersFastOnes(t *testing.T) {
 	}
 }
 
+// A resolver that looked bad once is not written off: the pool keeps
+// trying it now and then, and moves to it when it turns out better.
+func TestPoolExploresAndFindsTheBetterResolver(t *testing.T) {
+	slow := newFakeResolver(t, 20*time.Millisecond)
+	fast := newFakeResolver(t, time.Millisecond)
+	fast.silent.Store(true)
+	p := testPool([]Endpoint{slow.addr(), fast.addr()}, 1)
+	p.explore = 4
+	defer p.Close()
+
+	// Until the fast one has failed and the slow one has answered, so
+	// that the scores clearly favour the slow one.
+	for statsOf(p, fast.addr()).Loss == 0 || statsOf(p, slow.addr()).Answered == 0 {
+		roundTrip(t, p)
+	}
+	fast.silent.Store(false)
+	before := statsOf(p, slow.addr()).Answered
+	for i := 0; i < 200; i++ {
+		roundTrip(t, p)
+	}
+	f, s := statsOf(p, fast.addr()), statsOf(p, slow.addr())
+	if f.Answered < 100 || f.Answered <= s.Answered-before {
+		t.Errorf("of 200 queries the fast resolver answered %d and the slow one %d", f.Answered, s.Answered-before)
+	}
+}
+
 func TestPoolProbesAndRevivesAResolver(t *testing.T) {
 	r := newFakeResolver(t, 0)
 	r.silent.Store(true)
