@@ -44,6 +44,13 @@ const usage = `usage:
                                     with the N fastest of them.
   novra link decode <link>          print the profile inside a novra:// link
   novra link encode <file|->        print the novra:// link for a profile JSON file
+  novra warp register [-over LINK] [-endpoint HOST:PORT]
+                                    register a new Cloudflare WARP device and
+                                    print a link that exits through WARP over
+                                    WireGuard: straight from this network, or
+                                    with -over through the tunnel of LINK,
+                                    which must end in the relay exit. The
+                                    link holds the device's private key.
 
 resolvers:
   192.0.2.1  192.0.2.1:5353         DNS over UDP
@@ -98,6 +105,8 @@ func dispatch(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		return scanCmd(ctx, args[1:], stdin, stdout, stderr)
 	case "link":
 		return link(args[1:], stdin, stdout)
+	case "warp":
+		return warpCmd(ctx, args[1:], stdin, stdout, stderr)
 	case "help", "-h", "--help":
 		_, err := fmt.Fprint(stdout, usage)
 		return err
