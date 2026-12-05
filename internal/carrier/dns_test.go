@@ -4,8 +4,8 @@ package carrier
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
-	"net"
 	"testing"
 	"time"
 
@@ -20,75 +20,36 @@ func TestParseResolver(t *testing.T) {
 		"2001:db8::1":        "[2001:db8::1]:53",
 	}
 	for in, want := range good {
-		got, err := parseResolver(in)
+		got, err := ParseResolver(in)
 		if err != nil || got.String() != want {
-			t.Errorf("parseResolver(%q) = %v, %v; want %s", in, got, err, want)
+			t.Errorf("ParseResolver(%q) = %v, %v; want %s", in, got, err, want)
 		}
 	}
 	for _, bad := range []string{"", "dns.google", "doh://x/dns-query", "1.2.3.4:0", "udp://"} {
-		if _, err := parseResolver(bad); !errors.Is(err, ErrBadResolver) {
-			t.Errorf("parseResolver(%q) error = %v, want ErrBadResolver", bad, err)
+		if _, err := ParseResolver(bad); !errors.Is(err, ErrBadResolver) {
+			t.Errorf("ParseResolver(%q) error = %v, want ErrBadResolver", bad, err)
 		}
 	}
 }
 
-// echoResolver answers every datagram with the same bytes.
-func echoResolver(t *testing.T) *net.UDPConn {
-	t.Helper()
-	c, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+func TestDNSStageOptions(t *testing.T) {
+	ctx := context.Background()
+	st, err := DNSSpec.New(ctx, transport.Env{}, nil,
+		json.RawMessage(`{"type":"dns","resolvers":["8.8.8.8","udp://8.8.8.8:53","1.1.1.1"],"fanout":2,"timeout_ms":1500}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	go func() {
-		buf := make([]byte, 2048)
-		for {
-			n, from, err := c.ReadFrom(buf)
-			if err != nil {
-				return
-			}
-			c.WriteTo(buf[:n], from)
-		}
-	}()
-	t.Cleanup(func() { c.Close() })
-	return c
-}
-
-func TestLinkRoundRobinAndFiltering(t *testing.T) {
-	a, b := echoResolver(t), echoResolver(t)
-	d, err := NewDNS([]string{a.LocalAddr().String(), "udp://" + b.LocalAddr().String()})
-	if err != nil {
-		t.Fatal(err)
+	d := st.(*DNS)
+	if len(d.resolvers) != 2 || d.fanout != 2 || d.timeout != 1500*time.Millisecond {
+		t.Errorf("parsed %+v", d)
 	}
-	link, err := d.OpenLink(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer link.Close()
-
-	// A stranger's datagram must not reach the reader.
-	stranger, _ := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-	defer stranger.Close()
-	stranger.WriteTo([]byte("spoof"), link.LocalAddr())
-
-	for _, msg := range []string{"one", "two"} {
-		if _, err := link.WriteTo([]byte(msg), nil); err != nil {
-			t.Fatal(err)
+	for _, bad := range []string{
+		`{"resolvers":[]}`,
+		`{"resolvers":["8.8.8.8"],"fanout":-1}`,
+		`{"resolvers":["8.8.8.8"],"retries":3}`,
+	} {
+		if _, err := DNSSpec.New(ctx, transport.Env{}, nil, json.RawMessage(bad)); err == nil {
+			t.Errorf("accepted %s", bad)
 		}
-	}
-	link.SetReadDeadline(time.Now().Add(2 * time.Second))
-	got := map[string]bool{}
-	buf := make([]byte, 64)
-	for len(got) < 2 {
-		n, from, err := link.ReadFrom(buf)
-		if err != nil {
-			t.Fatalf("read: %v (got %v)", err, got)
-		}
-		if _, ok := from.(transport.PeerAddr); !ok {
-			t.Errorf("from = %v, want PeerAddr", from)
-		}
-		if string(buf[:n]) == "spoof" {
-			t.Fatal("datagram from a non-resolver was delivered")
-		}
-		got[string(buf[:n])] = true
 	}
 }

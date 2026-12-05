@@ -9,10 +9,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/netip"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/iprodev/novra/internal/transport"
@@ -35,41 +35,71 @@ var ErrBadResolver = errors.New("carrier: invalid resolver")
 
 type dnsOptions struct {
 	Resolvers []string `json:"resolvers"`
+	// Fanout sends every query to this many resolvers at once (default 1).
+	// More costs bandwidth but rides out lossy or flaky resolvers.
+	Fanout int `json:"fanout"`
+	// TimeoutMS is how long a query waits for its answer (default 5000).
+	TimeoutMS int `json:"timeout_ms"`
 }
 
 // DNS is the DNS carrier stage.
 type DNS struct {
 	resolvers []netip.AddrPort
+	fanout    int
+	timeout   time.Duration
+	log       *slog.Logger
 }
 
-func newDNS(_ context.Context, _ transport.Env, _ transport.Stage, raw json.RawMessage) (transport.Stage, error) {
+func newDNS(_ context.Context, env transport.Env, _ transport.Stage, raw json.RawMessage) (transport.Stage, error) {
 	var opts dnsOptions
 	if err := transport.DecodeOptions(raw, &opts); err != nil {
 		return nil, err
 	}
-	return NewDNS(opts.Resolvers)
-}
-
-// NewDNS returns a DNS carrier for resolvers given as "udp://IP:port",
-// "IP:port" or a bare IP (port 53).
-func NewDNS(resolvers []string) (*DNS, error) {
-	if len(resolvers) == 0 {
-		return nil, fmt.Errorf("%w: no resolvers", ErrBadResolver)
+	d, err := NewDNS(opts.Resolvers)
+	if err != nil {
+		return nil, err
 	}
-	d := &DNS{}
-	for _, r := range resolvers {
-		ap, err := parseResolver(r)
-		if err != nil {
-			return nil, err
-		}
-		d.resolvers = append(d.resolvers, ap)
+	if opts.Fanout < 0 || opts.TimeoutMS < 0 {
+		return nil, fmt.Errorf("%w: fanout and timeout_ms must not be negative", transport.ErrBadOptions)
+	}
+	if opts.Fanout > 0 {
+		d.fanout = opts.Fanout
+	}
+	if opts.TimeoutMS > 0 {
+		d.timeout = time.Duration(opts.TimeoutMS) * time.Millisecond
+	}
+	if env.Logger != nil {
+		d.log = env.Logger.With("component", "carrier")
 	}
 	return d, nil
 }
 
-func parseResolver(s string) (netip.AddrPort, error) {
-	rest := s
-	if scheme, after, ok := strings.Cut(s, "://"); ok {
+// NewDNS returns a DNS carrier for resolvers given as "udp://IP:port",
+// "IP:port" or a bare IP (port 53). Duplicates are removed.
+func NewDNS(resolvers []string) (*DNS, error) {
+	if len(resolvers) == 0 {
+		return nil, fmt.Errorf("%w: no resolvers", ErrBadResolver)
+	}
+	d := &DNS{fanout: 1, timeout: defaultQueryTimeout, log: slog.New(slog.DiscardHandler)}
+	seen := make(map[netip.AddrPort]bool)
+	for _, r := range resolvers {
+		ap, err := ParseResolver(r)
+		if err != nil {
+			return nil, err
+		}
+		if !seen[ap] {
+			seen[ap] = true
+			d.resolvers = append(d.resolvers, ap)
+		}
+	}
+	return d, nil
+}
+
+// ParseResolver parses a resolver address: "udp://IP:port", "IP:port" or a
+// bare IP, which means port 53.
+func ParseResolver(s string) (netip.AddrPort, error) {
+	rest := strings.TrimSpace(s)
+	if scheme, after, ok := strings.Cut(rest, "://"); ok {
 		if scheme != "udp" {
 			return netip.AddrPort{}, fmt.Errorf("%w: %q: only udp:// resolvers are supported in this version", ErrBadResolver, s)
 		}
@@ -89,48 +119,10 @@ func (d *DNS) Name() string                       { return DNSName }
 func (d *DNS) Capabilities() transport.Capability { return transport.CapLink }
 func (d *DNS) Close() error                       { return nil }
 
-// OpenLink opens a UDP socket that sends each written message to the next
-// resolver in turn and returns responses from any of them. Datagrams from
-// other sources are ignored.
+// OpenLink returns a link that sends each query to the healthiest
+// resolvers, every query from its own UDP socket, and accepts only the
+// answers that match. Resolvers that stop answering are set aside and
+// probed again later.
 func (d *DNS) OpenLink(_ context.Context) (net.PacketConn, error) {
-	conn, err := net.ListenUDP("udp", nil)
-	if err != nil {
-		return nil, err
-	}
-	allowed := make(map[netip.AddrPort]bool, len(d.resolvers))
-	for _, r := range d.resolvers {
-		allowed[r] = true
-	}
-	return &resolverLink{conn: conn, resolvers: d.resolvers, allowed: allowed}, nil
+	return newPool(d.resolvers, d.fanout, d.timeout, d.log), nil
 }
-
-// resolverLink is the link returned by DNS.OpenLink.
-type resolverLink struct {
-	conn      *net.UDPConn
-	resolvers []netip.AddrPort
-	allowed   map[netip.AddrPort]bool
-	next      atomic.Uint32
-}
-
-func (l *resolverLink) WriteTo(p []byte, _ net.Addr) (int, error) {
-	i := l.next.Add(1) - 1
-	return l.conn.WriteToUDPAddrPort(p, l.resolvers[int(i)%len(l.resolvers)])
-}
-
-func (l *resolverLink) ReadFrom(p []byte) (int, net.Addr, error) {
-	for {
-		n, from, err := l.conn.ReadFromUDPAddrPort(p)
-		if err != nil {
-			return 0, nil, err
-		}
-		if l.allowed[netip.AddrPortFrom(from.Addr().Unmap(), from.Port())] {
-			return n, transport.PeerAddr{}, nil
-		}
-	}
-}
-
-func (l *resolverLink) Close() error                       { return l.conn.Close() }
-func (l *resolverLink) LocalAddr() net.Addr                { return l.conn.LocalAddr() }
-func (l *resolverLink) SetDeadline(t time.Time) error      { return l.conn.SetDeadline(t) }
-func (l *resolverLink) SetReadDeadline(t time.Time) error  { return l.conn.SetReadDeadline(t) }
-func (l *resolverLink) SetWriteDeadline(t time.Time) error { return l.conn.SetWriteDeadline(t) }
