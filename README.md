@@ -32,12 +32,16 @@ work. The client offers a SOCKS5 proxy for TCP and UDP, which can be shared
 with other devices behind a password. Novra also speaks dnstt's wire format
 and works with stock dnstt clients and servers in both directions.
 
-**Milestone M3a — WARP over WireGuard.** `novra warp register` creates a
-Cloudflare WARP device and gives a link that exits through WARP, directly or
-on top of a DNS tunnel, so the address the world sees is Cloudflare's and the
-tunnel server sees only WireGuard. This part has been tested against a real
-WireGuard peer but not yet against Cloudflare itself; see
-[what is known about WARP](docs/protocols/warp.md). Next up: MASQUE (M3c).
+**Milestone M3 — exiting through Cloudflare WARP.** `novra warp register`
+creates a Cloudflare WARP device and gives a link that exits through WARP,
+directly or on top of a DNS tunnel, so the address the world sees is
+Cloudflare's and the tunnel server sees only an encrypted tunnel. WARP is
+reached over WireGuard or, with `-masque`, over MASQUE (HTTP/3 on UDP 443),
+the protocol of WARP's newer clients. Both have been tested against stand-ins
+built from what is known of WARP — a real WireGuard peer, a real HTTP/3
+server — but not yet against Cloudflare itself; see
+[what is known about WARP](docs/protocols/warp.md). Next up: MASQUE over
+HTTP/2 (M3d), then the service and TUN mode (M4).
 See the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
 
 ## Download
@@ -122,12 +126,18 @@ it prints; it holds the device's private key, so it is yours alone:
 
 ```sh
 novra warp register                      # WARP straight from this network
+novra warp register -masque              # the same over MASQUE instead of WireGuard
 novra warp register -over 'novra://…'    # WARP on top of a DNS tunnel
 novra connect 'novra://…the new link…'
 ```
 
-Where the endpoint in the link is blocked, `novra warp scan` finds ones that
-answer, and with `-set` prints the link again with the fastest:
+WireGuard and MASQUE look different on the wire — WireGuard on its own UDP
+ports, MASQUE as QUIC on port 443 — so where one is blocked the other may
+pass. If a link does not connect, `novra connect -v` says what the endpoint
+did.
+
+Where the endpoint in a WireGuard link is blocked, `novra warp scan` finds
+ones that answer, and with `-set` prints the link again with the fastest:
 
 ```sh
 novra warp scan -set 'novra://…your WARP link…'

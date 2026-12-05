@@ -112,12 +112,12 @@ Binaries:
 Every outbound connection is a **chain** of stages. Each stage is built on the
 stage below it.
 
-| Stage       | Question it answers                         | Implemented (M1)   | Planned                                    |
+| Stage       | Question it answers                         | Implemented        | Planned                                    |
 |-------------|---------------------------------------------|--------------------|--------------------------------------------|
-| **Carrier** | How do bytes physically leave the device?   | `dns` (UDP)        | `direct`; `dns` over TCP, DoT, DoH         |
+| **Carrier** | How do bytes physically leave the device?   | `dns` (UDP, TCP, TLS, HTTPS), `direct` |                        |
 | **Wire**    | How are datagrams encoded on that carrier?  | `dns` (`native`, `compat`, stealth names, TXT or AAAA answers) | further record types |
 | **Session** | Reliability, encryption, multiplexing       | `noise-kcp`        | `quic`                                     |
-| **Exit**    | Who finally talks to the internet?          | `relay`, `socks5`  | `warp-masque`, `warp-wg`, `direct`         |
+| **Exit**    | Who finally talks to the internet?          | `relay`, `socks5`, `warp-wg`, `warp-masque` (HTTP/3) | `warp-masque` over HTTP/2 |
 
 Not every chain needs every stage. Valid shapes:
 
@@ -142,8 +142,8 @@ is a pure function over capabilities, done before any socket is opened.
 The DNS carrier offers a link to a resolver pool; the DNS wire turns it into a
 link to the tunnel server; `noise-kcp` turns that link into a tunnel; and an
 exit (`relay`, `socks5`) turns the tunnel into streams to any destination.
-MASQUE over HTTP/3 will need `CapDatagram` below it, and MASQUE over HTTP/2
-`CapStream` — so WARP over DNS is `warp-masque ─ relay ─ noise-kcp ─ dns ─ dns`.
+MASQUE over HTTP/3 needs `CapDatagram` below it, and MASQUE over HTTP/2 will
+need `CapStream` — so WARP over DNS is `warp-masque ─ relay ─ noise-kcp ─ dns ─ dns`.
 
 ### 4.2 Interfaces
 
@@ -503,13 +503,23 @@ over that virtual connection.
   with the WARP API and prints a link that holds it, so it is registered once
   (registration is rate limited). With `-over LINK` the registration goes
   through the tunnel of another link and the new link puts WARP on top of it.
-- **`warp-masque`.** CONNECT-IP (RFC 9484) to the Cloudflare edge.
-  - over HTTP/3 (RFC 9114) with HTTP Datagrams (RFC 9297), when the chain below
-    offers `CapDatagram`;
+  With `-masque` it also enrols the second key MASQUE needs, and the link
+  exits through `warp-masque`.
+- **`warp-masque`.** WARP's variant of CONNECT-IP (RFC 9484) to the
+  Cloudflare edge.
+  - over HTTP/3 with HTTP Datagrams (RFC 9297) (implemented, and not yet run
+    against Cloudflare), when the chain below offers `CapDatagram`. QUIC is
+    quic-go's. The HTTP/3 on top is Novra's own (`internal/masque`): one
+    control stream, one request, its answer and the capsules after it. An
+    HTTP/3 client cannot be used, because WARP's endpoints do not announce
+    extended CONNECT and such a client then refuses to ask. The endpoint is
+    known by its key, which is pinned; a lost tunnel is opened again; and
+    setting the exit up ends with a question to a resolver inside the
+    tunnel, because an endpoint can accept a tunnel and carry nothing.
   - over HTTP/2 with Extended CONNECT (RFC 8441) and the Capsule Protocol
-    (RFC 9297), when it offers only `CapStream` (e.g. any DNS tunnel).
-  - TLS options: SNI choice, ECH where available, ClientHello fragmentation,
-    browser fingerprints via uTLS.
+    (RFC 9297) (planned), when it offers only `CapStream`.
+  - TLS options: the `sni` option (implemented); ECH where available,
+    ClientHello fragmentation (planned).
 - **`warp-wg`** (implemented). WireGuard (wireguard-go) in user space. It
   needs only datagrams to the peer from the stage below: a UDP socket over
   the `direct` carrier, or a stream through the relay exit, which makes WARP
@@ -517,11 +527,12 @@ over that virtual connection.
   of Novra's own, which opens the path when the tunnel is set up, reopens it
   when it is lost, and keeps WARP's three reserved bytes. Handshake
   obfuscation is planned.
-- A user-space netstack (gVisor) inside the exit turns WireGuard's packets
-  back into the streams and datagrams asked for; names are looked up inside
-  the tunnel.
+- A user-space netstack (gVisor) inside either exit turns the tunnel's
+  packets back into the streams and datagrams asked for; names are looked up
+  inside the tunnel.
 - **Exits on exits.** A chain may name further exits below the top one with
-  `"via"`, top down: `warp-wg` via `relay` is WireGuard through the relay.
+  `"via"`, top down: `warp-wg` via `relay` is WireGuard through the relay,
+  and `warp-masque` via `relay` is QUIC through it.
 
 What is known about the WARP API and tunnel, and how sure each part is, is in
 [`docs/protocols/warp.md`](protocols/warp.md). None of it has been run against
@@ -734,7 +745,9 @@ internal/
   relay/            relay protocol and its server side (relay and pipe)
   socks5/           SOCKS5 server and client handshake
   e2e/              client↔server tests over an impaired network
-  warp/             WARP registration and identity storage
+  warp/             WARP registration, handshake probe and endpoint scan
+  masque/           WARP's MASQUE tunnel: QUIC, and the HTTP/3 it needs
+  hostdns/          host name lookups on Android, where Go finds no resolver
   netstack/         gVisor glue, TUN abstraction
   ingress/          tun, socks5, httpproxy
   router/           rules and decisions
@@ -775,6 +788,8 @@ In use:
 | `github.com/refraction-networking/utls` **v1.8.2** | browser TLS handshakes | BSD-3 |
 | `golang.zx2c4.com/wireguard`            | WireGuard                 | MIT        |
 | `gvisor.dev/gvisor`                     | user-space TCP/IP         | Apache-2.0 |
+| `github.com/quic-go/quic-go`            | QUIC                      | MIT        |
+| `github.com/quic-go/qpack`              | HTTP/3 header compression | MIT        |
 
 kcp-go is held at v5.7.3: from v5.7.4 it depends on `juju/ratelimit`, which is
 LGPL-3.0. Its own dependencies (`reedsolomon`, `cpuid`, `tjfoc/gmsm`,
@@ -784,11 +799,8 @@ uTLS is taken at v1.8.2 or later: earlier releases have published advisories
 about handshakes that could be told from the browser's. It brings
 `andybalholm/brotli` (MIT) and `klauspost/compress` (BSD-3, Apache-2.0, MIT).
 
-Planned:
-
-| Module                                  | Use                       | Licence    |
-|-----------------------------------------|---------------------------|------------|
-| `github.com/quic-go/quic-go`            | QUIC, HTTP/3              | MIT        |
+Of quic-go only QUIC itself is linked into Novra. Its HTTP/3 package is used
+in tests alone, as the server the MASQUE client is tested against.
 
 ### 16.2 Specifications implemented
 
@@ -870,7 +882,8 @@ Novra is licensed under **AGPL-3.0-or-later**.
 | **M2d**   | Answers in AAAA records; UDP over the tunnel (relay command, datagram capability, SOCKS5 `UDP ASSOCIATE`); SOCKS5 username and password for LAN sharing. | done |
 | **M3a**   | `direct` carrier; `warp-wg` exit (WireGuard in user space, also through the relay over a DNS tunnel); exits on exits (`via`); WARP registration and `novra warp register`. | done |
 | **M3b**   | WARP endpoint scanner (`novra warp scan`): a WireGuard handshake probe, paced, over the documented ranges and ports. | done |
-| **M3c**   | `warp-masque` over HTTP/3 and HTTP/2.                                                    |        |
+| **M3c**   | `warp-masque` exit over HTTP/3 (QUIC, with the HTTP/3 it needs written out; pinned endpoint key; reopening; a check that the tunnel carries data); MASQUE key enrolment and `novra warp register -masque`. Tested against stand-ins, not yet against Cloudflare. | done |
+| **M3d**   | `warp-masque` over HTTP/2; a scan for MASQUE endpoints.                                  |        |
 | **M4**    | `novrad` service; control API; TUN ingress with netstack; router with domestic bypass.  |        |
 | **M5**    | Android: Kotlin shim, gomobile bindings, Flutter UI (Persian and English, RTL).         |        |
 | **M6**    | `quic` session; connection ladder; desktop UI; OpenWrt packaging; installer script.     |        |

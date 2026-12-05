@@ -4,8 +4,9 @@ This is what Novra knows and does about WARP, and how sure each part is.
 Cloudflare publishes none of it; it comes from what WARP's own clients are
 seen to do and from clients others have written. Nothing here has been run
 against Cloudflare from the environment Novra is built in: the registration
-below is tested against a stand-in API, and the tunnel against a real
-WireGuard peer that behaves like a WARP endpoint as described here.
+below is tested against a stand-in API, the WireGuard tunnel against a real
+WireGuard peer that behaves like a WARP endpoint as described here, and the
+MASQUE tunnel against a real HTTP/3 server set up the same way.
 
 ## Registration
 
@@ -134,8 +135,11 @@ yet send data through a tunnel to each endpoint it reports.
 
 WARP's newer clients tunnel IP packets over HTTP/3 instead of WireGuard. It
 is close to CONNECT-IP (RFC 9484) but not the same. What follows is taken
-from how clients others have written talk to it; none of it has been run
-against Cloudflare from here.
+from two clients others have written and report working: one in Rust on
+Cloudflare's own QUIC library, one in Go on the QUIC library Novra uses.
+Where the two differ, both forms evidently work, and Novra sends what the Go
+one sends. **None of it has been run against Cloudflare from here**: the
+`warp-masque` exit is tested against stand-ins built from this page.
 
 **A second key.** A device that uses MASQUE has an ECDSA P-256 key besides
 its WireGuard key. It is enrolled with
@@ -146,46 +150,91 @@ its WireGuard key. It is enrolled with
   "key_type": "secp256r1", "tunnel_type": "masque" }
 ```
 
-The answer has the same shape as a registration's.
+The answer has the same shape as a registration's, with two differences
+that matter: the peer's `endpoint` is the MASQUE endpoint (with port 0, as
+always), and the peer's `public_key` is the endpoint's public key in PEM
+rather than a WireGuard key.
 
 **The endpoint.** UDP port 443 at the address the API gives. Cloudflare
 documents `162.159.197.0/24` and `2606:4700:102::/48` for MASQUE, with
 fallback ports 500, 1701, 4500, 4443, 8443 and 8095.
 
+**QUIC.** Version 1 with datagrams (RFC 9221).
+
+- The client uses connection IDs of 20 bytes. The endpoints have been seen
+  to close connections of clients that use none, with `PROTOCOL_VIOLATION`.
+- They have also been seen to close an attempt that is in order now and
+  then. Novra makes up to three when the endpoint closes the connection or
+  the request without a verdict; a TLS alert or an HTTP status is a verdict
+  and is not tried again.
+- Packets are 1350 bytes at most and that size is not probed: a packet of
+  the tunnel's MTU needs 1326, and the exit cannot ask the stage below what
+  the path takes. A path that takes less cannot carry the tunnel.
+- Keep-alive every 20 s, idle timeout 2 min.
+
 **TLS, inside QUIC.**
 
 - ALPN `h3`. The WARP client sends the server name
-  `consumer-masque.cloudflareclient.com`.
+  `consumer-masque.cloudflareclient.com`; the `sni` option sends another.
 - The client presents a certificate it makes itself from its P-256 key:
   X.509 v3, serial 0, empty subject and issuer, signed with ECDSA-SHA256.
-  That is how the endpoint knows the device.
+  That is how the endpoint knows the device. A key it does not know ends
+  the handshake with the alert `access_denied`.
 - The endpoint presents a self-signed certificate
   (`masque.cloudflareclient.com`) that no authority vouches for. Clients pin
   its key instead. Two keys are known to be served, by the SHA-256 of their
   SubjectPublicKeyInfo:
   `eb591b36ab26ba617e98371918c10bcdeae3742db6e76543f94be524dce1d555` and
   `2a38b69b256696c09a11fbf1474fe3902363633ab00dd9c297b2de649b72d72e`.
+  Novra accepts those two and the key the API named at enrolment, which
+  `novra warp register -masque` writes into the link as `pins`. When the
+  key presented is none of them, the error gives its hash.
 
-**HTTP/3.** The client's SETTINGS carry HTTP datagrams both under the
-standard identifier (`0x33`) and the draft one (`0x276`). The tunnel is one
-extended CONNECT request:
+**HTTP/3.** Novra speaks the little of it the tunnel needs on QUIC streams
+directly (`internal/masque`), because of one way the endpoints depart from
+the RFCs: their SETTINGS do not announce extended CONNECT (RFC 9220), and an
+HTTP/3 client rightly refuses to send such a request to a server that has
+not. Nothing the client does depends on the endpoint's SETTINGS; they are
+logged at debug level.
+
+The client opens its control stream with SETTINGS that carry the largest
+header section it reads (`0x06` = 65536) and HTTP datagrams under both the
+standard identifier (`0x33` = 1) and the draft one (`0x276` = 1), which
+WARP's client still sends. It opens no QPACK streams and uses the static
+table alone. The tunnel is one extended CONNECT request, with exactly these
+fields in this order:
 
 ```
-:method = CONNECT
-:protocol = cf-connect-ip
-:scheme = https
 :authority = cloudflareaccess.com
+:method = CONNECT
 :path = /
-user-agent =            (empty)
+:scheme = https
+:protocol = cf-connect-ip
 capsule-protocol = ?1
 ```
 
-A 200 answer opens the tunnel.
+There is no `user-agent`. (WARP's client is said to send an empty one; the
+Rust client sends it empty, the Go one's HTTP library leaves an empty one
+out, and both get their tunnel.)
+
+A 200 answer opens the tunnel. The request's stream stays open for as long
+as the tunnel; when the endpoint ends it, or the connection, the tunnel is
+over and Novra opens another, after 1 s and then twice as long each time
+that fails, up to 30 s.
 
 **Packets.** Each IP packet is one HTTP datagram on the request stream
-(RFC 9297): the quarter stream ID, then context ID 0, then the packet. The
-device's addresses inside the tunnel are the ones registration gave; they
-are not negotiated with capsules. MTU 1280.
+(RFC 9297): the quarter stream ID, then context ID 0, then the packet.
+Datagrams of other streams or contexts are dropped. MTU 1280.
+
+**Addresses.** The device's addresses inside the tunnel are the ones the
+API gave. Capsules on the request stream are read and passed over; if the
+endpoint sends `ADDRESS_ASSIGN` with addresses the device does not use,
+Novra logs a warning and goes on with the API's.
+
+**Does it carry anything?** An endpoint can accept the tunnel and then drop
+every packet. After opening the first tunnel Novra asks a resolver inside it
+(the first of `dns`, by default `1.1.1.1`) a question every 700 ms and wants
+one answer within 10 s; without one, connecting fails and says so.
 
 **Over HTTP/2.** The same tunnel exists over TCP, with packets as DATAGRAM
 capsules on the request stream, for networks that drop QUIC. Not looked at
@@ -193,5 +242,6 @@ closely yet.
 
 ## Not yet
 
-- **MASQUE over HTTP/2**, and a scan for MASQUE endpoints.
+- **MASQUE over HTTP/2**, a scan for MASQUE endpoints, and MASQUE to an
+  endpoint's IPv6 address (enrolment takes the IPv4 one).
 - **WARP+ licences and Zero Trust** teams.

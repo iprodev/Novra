@@ -36,12 +36,16 @@ your apps
 UDP در اختیار برنامه‌ها می‌گذارد که با رمز می‌شود آن را با دستگاه‌های دیگر شریک شد. Novra قالب سیم dnstt را هم پشتیبانی می‌کند و در هر دو جهت با
 کلاینت و سرور اصلی dnstt کار می‌کند.
 
-**مرحله‌ی M3a — WARP روی WireGuard.** دستور `novra warp register` یک دستگاه
+**مرحله‌ی M3 — خروج از Cloudflare WARP.** دستور `novra warp register` یک دستگاه
 Cloudflare WARP می‌سازد و لینکی می‌دهد که از WARP خارج می‌شود؛ مستقیم، یا روی یک
 تونل DNS. در این حالت آدرسی که دنیا می‌بیند مال Cloudflare است و سرور تونل فقط
-WireGuard می‌بیند. این بخش با یک peer واقعی WireGuard تست شده ولی هنوز با خود
-Cloudflare نه؛ [دانسته‌ها درباره‌ی WARP](docs/protocols/warp.md) را ببینید. مرحله‌ی
-بعد: MASQUE (M3c). [نقشه‌ی راه](docs/ARCHITECTURE.md#19-roadmap) را ببینید.
+یک تونل رمزشده می‌بیند. اتصال به WARP با WireGuard است، یا با `-masque` روی
+MASQUE (یعنی HTTP/3 روی UDP 443) که پروتکل کلاینت‌های جدید WARP است. هر دو با
+جایگزین‌هایی که از روی دانسته‌ها درباره‌ی WARP ساخته شده‌اند تست شده‌اند (یک peer
+واقعی WireGuard و یک سرور واقعی HTTP/3) ولی هنوز با خود Cloudflare نه؛
+[دانسته‌ها درباره‌ی WARP](docs/protocols/warp.md) را ببینید. مرحله‌ی بعد: MASQUE
+روی HTTP/2 (M3d) و بعد سرویس و حالت TUN (M4).
+[نقشه‌ی راه](docs/ARCHITECTURE.md#19-roadmap) را ببینید.
 
 ## دانلود
 
@@ -145,14 +149,19 @@ novra connect -listen 0.0.0.0:1080 -auth USER:PASSWORD 'novra://…'
 
 ```sh
 novra warp register                      # WARP مستقیم از همین شبکه
+novra warp register -masque              # همان، با MASQUE به جای WireGuard
 novra warp register -over 'novra://…'    # WARP روی یک تونل DNS
 novra connect 'novra://…لینک تازه…'
 ```
 
 <div dir="rtl">
 
-اگر endpoint داخل لینک بسته باشد، `novra warp scan` آن‌هایی را که جواب می‌دهند پیدا
-می‌کند و با `-set` لینک را دوباره با سریع‌ترینشان چاپ می‌کند:
+WireGuard و MASQUE روی شبکه شکل متفاوتی دارند (WireGuard روی پورت‌های UDP خودش،
+MASQUE به شکل QUIC روی پورت 443)؛ پس جایی که یکی بسته است شاید دیگری رد شود. اگر
+لینکی وصل نشد، `novra connect -v` می‌گوید endpoint چه کرده است.
+
+اگر endpoint داخل لینک WireGuard بسته باشد، `novra warp scan` آن‌هایی را که جواب
+می‌دهند پیدا می‌کند و با `-set` لینک را دوباره با سریع‌ترینشان چاپ می‌کند:
 
 </div>
 
