@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"io"
 	"math/rand/v2"
 	"net"
@@ -145,19 +146,25 @@ func TestEndToEnd(t *testing.T) {
 		mode      string
 		exit      string
 		resolvers int
+		// carrier holds further options for the DNS carrier.
+		carrier map[string]any
 	}{
 		// Novra's own format, the server relays.
-		{"native relay", "novra", server.ModeRelay, "relay", lossyUDP},
+		{"native relay", "novra", server.ModeRelay, "relay", lossyUDP, nil},
 		// dnstt-style deployment: the server pipes every stream to a
 		// SOCKS5 proxy, and the client speaks SOCKS5 through the tunnel.
-		{"dnstt pipe to socks5", "dnstt", server.ModePipe, "socks5", lossyUDP},
+		{"dnstt pipe to socks5", "dnstt", server.ModePipe, "socks5", lossyUDP, nil},
 		// One of the two resolvers never answers; the pool sets it aside.
-		{"native relay with a dead resolver", "novra", server.ModeRelay, "relay", withDeadUDP},
+		{"native relay with a dead resolver", "novra", server.ModeRelay, "relay", withDeadUDP, nil},
 		// Every query on a few TCP connections.
-		{"native relay over TCP", "novra", server.ModeRelay, "relay", overTCP},
-		{"dnstt pipe to socks5 over TCP", "dnstt", server.ModePipe, "socks5", overTCP},
+		{"native relay over TCP", "novra", server.ModeRelay, "relay", overTCP, nil},
+		{"dnstt pipe to socks5 over TCP", "dnstt", server.ModePipe, "socks5", overTCP, nil},
 		// Resolvers of both kinds share the work.
-		{"native relay over UDP and TCP", "novra", server.ModeRelay, "relay", mixed},
+		{"native relay over UDP and TCP", "novra", server.ModeRelay, "relay", mixed, nil},
+		// Cover lookups mixed in, and no resolver sent more than 150
+		// queries a second.
+		{"native relay with cover traffic and a rate limit", "novra", server.ModeRelay, "relay", lossyUDP,
+			map[string]any{"rate_limit": 150, "cover": map[string]any{"every_ms": 50}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -190,6 +197,9 @@ func TestEndToEnd(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if tc.carrier != nil {
+				p.Chains[0].Carrier = withOptions(t, p.Chains[0].Carrier, tc.carrier)
+			}
 			link, err := config.EncodeLink(p)
 			if err != nil {
 				t.Fatal(err)
@@ -215,6 +225,23 @@ func TestEndToEnd(t *testing.T) {
 			t.Logf("%d KiB in %v", len(got)>>10, time.Since(start).Round(time.Millisecond))
 		})
 	}
+}
+
+// withOptions returns stage with further options set.
+func withOptions(t *testing.T, stage config.Stage, extra map[string]any) config.Stage {
+	t.Helper()
+	fields := map[string]any{}
+	if err := json.Unmarshal(stage.Options, &fields); err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range extra {
+		fields[k] = v
+	}
+	raw, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return config.Stage{Type: stage.Type, Options: raw}
 }
 
 // silentResolver returns the address of a UDP socket that never answers.

@@ -105,7 +105,7 @@ func query(t *testing.T) ([]byte, uint16) {
 }
 
 func testPool(resolvers []Endpoint, fanout int) *pool {
-	p := newPool(resolvers, fanout, 300*time.Millisecond, Options{}, discardLogger())
+	p := newPool(resolvers, poolConfig{fanout: fanout, timeout: 300 * time.Millisecond, log: discardLogger()})
 	p.minBackoff = 200 * time.Millisecond
 	p.maxBackoff = 400 * time.Millisecond
 	return p

@@ -55,6 +55,32 @@ type resolver struct {
 	backoff   time.Duration
 	sent      uint64
 	answered  uint64
+	cover     uint64 // cover lookups sent
+
+	tokens   float64 // queries the rate limit still allows
+	refilled time.Time
+}
+
+// allow takes one query out of the resolver's rate limit of rate queries
+// per second, with bursts of up to a second's worth. It reports whether
+// the query may go; a rate of zero allows everything.
+func (r *resolver) allow(now time.Time, rate int) bool {
+	if rate <= 0 {
+		return true
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.refilled.IsZero() {
+		r.tokens = float64(rate)
+	} else {
+		r.tokens = min(float64(rate), r.tokens+now.Sub(r.refilled).Seconds()*float64(rate))
+	}
+	r.refilled = now
+	if r.tokens < 1 {
+		return false
+	}
+	r.tokens--
+	return true
 }
 
 // score is lower for better resolvers: round trip, inflated by loss.
@@ -114,6 +140,24 @@ type ResolverStats struct {
 	Alive    bool
 	Sent     uint64
 	Answered uint64
+	// Cover counts the cover lookups sent to the resolver; they are not
+	// part of Sent.
+	Cover uint64
+}
+
+// poolConfig is what a pool needs besides its resolvers.
+type poolConfig struct {
+	// fanout sends every query to this many resolvers at once.
+	fanout int
+	// timeout is how long a query waits for its answer.
+	timeout time.Duration
+	// rate limits the queries per second sent to each resolver; zero
+	// means no limit.
+	rate int
+	// cover, if set, adds cover traffic.
+	cover   *coverConfig
+	options Options
+	log     *slog.Logger
 }
 
 // pool is the link returned by DNS.OpenLink: every written message is a
@@ -123,6 +167,8 @@ type pool struct {
 	resolvers  []*resolver
 	fanout     int
 	timeout    time.Duration
+	rate       int
+	cover      *coverConfig
 	minBackoff time.Duration
 	maxBackoff time.Duration
 	explore    int // one query in this many explores
@@ -142,26 +188,32 @@ type pool struct {
 	readDeadline *deadline.Deadline
 }
 
-func newPool(endpoints []Endpoint, fanout int, timeout time.Duration, opts Options, log *slog.Logger) *pool {
+func newPool(endpoints []Endpoint, cfg poolConfig) *pool {
 	p := &pool{
-		fanout:       min(max(fanout, 1), len(endpoints)),
-		timeout:      timeout,
+		fanout:       min(max(cfg.fanout, 1), len(endpoints)),
+		timeout:      cfg.timeout,
+		rate:         cfg.rate,
+		cover:        cfg.cover,
 		minBackoff:   minBackoff,
 		maxBackoff:   maxBackoff,
 		explore:      exploreOneIn,
-		log:          log,
+		log:          cfg.log,
 		responses:    make(chan []byte, responseQueue),
 		slots:        make(chan struct{}, maxInFlight),
 		readDeadline: deadline.New(),
 	}
 	p.ctx, p.cancel = context.WithCancel(context.Background())
 	for _, e := range endpoints {
-		p.resolvers = append(p.resolvers, &resolver{endpoint: e, client: NewClient(e, opts)})
+		p.resolvers = append(p.resolvers, &resolver{endpoint: e, client: NewClient(e, cfg.options)})
+	}
+	if p.cover != nil {
+		p.spawn(p.coverLoop)
 	}
 	return p
 }
 
-// pick chooses n distinct resolvers. Among usable ones it repeatedly takes
+// pick chooses up to n distinct resolvers; fewer, or none, when the rate
+// limits leave no more. Among usable ones it repeatedly takes
 // the better of two at random ("power of two choices"), which favours good
 // resolvers without sending everything to one; now and then the first is
 // taken at random instead, to explore. When none is usable, the one whose
@@ -187,6 +239,9 @@ func (p *pool) pick(n int, now time.Time) []*resolver {
 				soonest, at = r, until
 			}
 		}
+		if !soonest.allow(now, p.rate) {
+			return nil
+		}
 		return []*resolver{soonest}
 	}
 
@@ -209,7 +264,9 @@ func (p *pool) pick(n int, now time.Time) []*resolver {
 				i = j
 			}
 		}
-		picked = append(picked, cands[i])
+		if cands[i].allow(now, p.rate) {
+			picked = append(picked, cands[i])
+		}
 		cands = append(cands[:i], cands[i+1:]...)
 	}
 	return picked
@@ -230,7 +287,11 @@ func (p *pool) WriteTo(msg []byte, _ net.Addr) (int, error) {
 		default:
 			return len(msg), nil // too many queries in flight: drop
 		}
-		if !p.start(func() { p.query(r, query) }) {
+		started := p.spawn(func() {
+			defer func() { <-p.slots }()
+			p.query(r, query)
+		})
+		if !started {
 			<-p.slots
 			return 0, net.ErrClosed
 		}
@@ -238,9 +299,9 @@ func (p *pool) WriteTo(msg []byte, _ net.Addr) (int, error) {
 	return len(msg), nil
 }
 
-// start runs f in a goroutine unless the pool is closed. Registering under
+// spawn runs f in a goroutine unless the pool is closed. Registering under
 // the lock orders every wg.Add before the wg.Wait in Close.
-func (p *pool) start(f func()) bool {
+func (p *pool) spawn(f func()) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.closed {
@@ -249,7 +310,6 @@ func (p *pool) start(f func()) bool {
 	p.wg.Add(1)
 	go func() {
 		defer p.wg.Done()
-		defer func() { <-p.slots }()
 		f()
 	}()
 	return true
@@ -318,7 +378,7 @@ func (p *pool) Stats() []ResolverStats {
 		r.mu.Lock()
 		out = append(out, ResolverStats{
 			Endpoint: r.endpoint, RTT: r.srtt, Loss: r.loss, Alive: r.usable(now),
-			Sent: r.sent, Answered: r.answered,
+			Sent: r.sent, Answered: r.answered, Cover: r.cover,
 		})
 		r.mu.Unlock()
 	}

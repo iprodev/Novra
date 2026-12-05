@@ -106,7 +106,9 @@ func TestTunnelOverEveryTransport(t *testing.T) {
 	sessions := srv.Sessions()
 	for _, e := range []Endpoint{overUDP, overTCP, overTLS, overHTTPS} {
 		t.Run(string(e.Scheme), func(t *testing.T) {
-			link := newPool([]Endpoint{e}, 1, defaultQueryTimeout, Options{Roots: roots}, discardLogger())
+			link := newPool([]Endpoint{e}, poolConfig{
+				fanout: 1, timeout: defaultQueryTimeout, options: Options{Roots: roots}, log: discardLogger(),
+			})
 			client, err := dnswire.NewClientConn(link, dnswire.ClientConfig{Zone: zone, Profile: dnswire.Native})
 			if err != nil {
 				t.Fatal(err)
