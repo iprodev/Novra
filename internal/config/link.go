@@ -48,11 +48,26 @@ func EncodeLink(p Profile) (string, error) {
 	return LinkScheme + base64.RawURLEncoding.EncodeToString(buf.Bytes()), nil
 }
 
+// trimLink takes away what a link picks up on its way from one program to
+// another without being part of it: white space around it, and quotation
+// marks, which a keyboard may also have turned into typographic ones that
+// a shell does not take for quotation marks.
+func trimLink(link string) string {
+	return strings.Trim(link, " \t\r\n\"'`\u2018\u2019\u201a\u201c\u201d\u201e\u00ab\u00bb")
+}
+
+// IsLink reports whether s is meant as a share link: it begins the way
+// links do, whatever comes after.
+func IsLink(s string) bool {
+	s = trimLink(s)
+	return len(s) >= len(LinkScheme) && strings.EqualFold(s[:len(LinkScheme)], LinkScheme)
+}
+
 // DecodeLink parses and validates a share link. Surrounding whitespace is
 // ignored and the scheme is matched case-insensitively.
 func DecodeLink(link string) (Profile, error) {
-	link = strings.TrimSpace(link)
-	if len(link) < len(LinkScheme) || !strings.EqualFold(link[:len(LinkScheme)], LinkScheme) {
+	link = trimLink(link)
+	if !IsLink(link) {
 		return Profile{}, fmt.Errorf("%w: missing %s prefix", ErrBadLink, LinkScheme)
 	}
 

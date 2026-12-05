@@ -16,6 +16,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/iprodev/novra/internal/cli"
 	"github.com/iprodev/novra/internal/config"
 	"github.com/iprodev/novra/internal/hostdns"
 	"github.com/iprodev/novra/internal/noise"
@@ -45,7 +46,9 @@ const usage = `usage:
       serve the tunnel, on UDP and TCP
 `
 
-var errUsage = errors.New("usage")
+// errUsage marks errors caused by wrong arguments; they exit with status 2,
+// after the part of the usage text they are about and the reason.
+var errUsage = cli.ErrUsage
 
 func main() {
 	hostdns.Install()
@@ -59,8 +62,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	switch {
 	case err == nil:
 		return 0
-	case errors.Is(err, errUsage), errors.Is(err, flag.ErrHelp):
-		fmt.Fprint(stderr, usage)
+	case errors.Is(err, errUsage):
+		cli.Report(stderr, "novra-server", usage, args, err)
 		return 2
 	default:
 		fmt.Fprintln(stderr, "novra-server:", err)
@@ -89,7 +92,7 @@ func dispatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		_, err := fmt.Fprint(stdout, usage)
 		return err
 	}
-	return errUsage
+	return cli.Bad("there is no command %q", cmd)
 }
 
 func newFlags(name string) *flag.FlagSet {
@@ -99,13 +102,7 @@ func newFlags(name string) *flag.FlagSet {
 }
 
 func parse(fs *flag.FlagSet, args []string) error {
-	if err := fs.Parse(args); err != nil {
-		return fmt.Errorf("%w: %v", errUsage, err)
-	}
-	if fs.NArg() != 0 {
-		return fmt.Errorf("%w: unexpected argument %q", errUsage, fs.Arg(0))
-	}
-	return nil
+	return cli.Parse(fs, args, 0, 0, "")
 }
 
 func keygen(args []string, stdout io.Writer) error {

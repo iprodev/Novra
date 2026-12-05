@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/iprodev/novra/internal/carrier"
+	"github.com/iprodev/novra/internal/cli"
 	"github.com/iprodev/novra/internal/config"
 	"github.com/iprodev/novra/internal/exit"
 	"github.com/iprodev/novra/internal/transport"
@@ -27,7 +28,7 @@ import (
 // warpCmd handles "novra warp".
 func warpCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return errUsage
+		return cli.Bad("say register or scan")
 	}
 	switch args[0] {
 	case "register":
@@ -35,7 +36,7 @@ func warpCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	case "scan":
 		return warpScan(ctx, args[1:], stdin, stdout, stderr)
 	}
-	return errUsage
+	return cli.Bad("there is no command %q", "warp "+args[0])
 }
 
 // warpRegister registers a device and prints a link that exits through it.
@@ -46,8 +47,8 @@ func warpRegister(ctx context.Context, args []string, stdin io.Reader, stdout, s
 	endpoint := fs.String("endpoint", "", "")
 	api := fs.String("api", warp.DefaultAPI, "")
 	overMASQUE := fs.Bool("masque", false, "")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		return errUsage
+	if err := cli.Parse(fs, args, 0, 0, ""); err != nil {
+		return err
 	}
 	if *endpoint != "" {
 		if _, err := transport.ParseAddress(*endpoint); err != nil {
@@ -160,8 +161,11 @@ func warpScan(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 	timeout := fs.Duration("timeout", 2*time.Second, "")
 	all := fs.Bool("all", false, "")
 	set := fs.Bool("set", false, "")
-	if err := fs.Parse(args); err != nil || fs.NArg() < 1 || fs.NArg() > 2 || *count < 0 {
-		return errUsage
+	if err := cli.Parse(fs, args, 1, 2, "the link"); err != nil {
+		return err
+	}
+	if *count < 0 {
+		return cli.Bad("-n: want 0 or more")
 	}
 	profile, err := loadProfile(fs.Arg(0), stdin)
 	if err != nil {

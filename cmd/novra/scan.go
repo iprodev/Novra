@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/iprodev/novra/internal/carrier"
+	"github.com/iprodev/novra/internal/cli"
 	"github.com/iprodev/novra/internal/config"
 	"github.com/iprodev/novra/internal/dnswire"
 	"github.com/iprodev/novra/internal/scan"
@@ -35,8 +36,11 @@ func scanCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	recordArg := fs.String("record", "", "")
 	all := fs.Bool("all", false, "")
 	top := fs.Int("top", 0, "")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 1 || *top < 0 {
-		return errUsage
+	if err := cli.Parse(fs, args, 1, 1, "the file of resolvers"); err != nil {
+		return err
+	}
+	if *top < 0 {
+		return cli.Bad("-top: want 0 or more")
 	}
 
 	var (
