@@ -38,15 +38,19 @@ type dnsOptions struct {
 	// resolvers: chrome (the default), firefox, safari, or go for Go's
 	// own handshake.
 	Fingerprint string `json:"fingerprint"`
+	// RateLimit is the most queries per second sent to any one resolver
+	// (default: no limit). Queries beyond it are dropped like packets on
+	// a full link.
+	RateLimit int `json:"rate_limit"`
+	// Cover, if present, adds cover traffic: ordinary lookups of common
+	// names at random intervals.
+	Cover *coverOptions `json:"cover"`
 }
 
 // DNS is the DNS carrier stage.
 type DNS struct {
 	resolvers []Endpoint
-	fanout    int
-	timeout   time.Duration
-	options   Options
-	log       *slog.Logger
+	cfg       poolConfig
 }
 
 func newDNS(_ context.Context, env transport.Env, _ transport.Stage, raw json.RawMessage) (transport.Stage, error) {
@@ -58,22 +62,30 @@ func newDNS(_ context.Context, env transport.Env, _ transport.Stage, raw json.Ra
 	if err != nil {
 		return nil, err
 	}
-	if opts.Fanout < 0 || opts.TimeoutMS < 0 {
-		return nil, fmt.Errorf("%w: fanout and timeout_ms must not be negative", transport.ErrBadOptions)
+	if opts.Fanout < 0 || opts.TimeoutMS < 0 || opts.RateLimit < 0 {
+		return nil, fmt.Errorf("%w: fanout, timeout_ms and rate_limit must not be negative", transport.ErrBadOptions)
+	}
+	d.cfg.rate = opts.RateLimit
+	if opts.Cover != nil {
+		cover, err := newCoverConfig(*opts.Cover)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %v", transport.ErrBadOptions, err)
+		}
+		d.cfg.cover = cover
 	}
 	fingerprint, err := ParseFingerprint(opts.Fingerprint)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", transport.ErrBadOptions, err)
 	}
-	d.options.Fingerprint = fingerprint
+	d.cfg.options.Fingerprint = fingerprint
 	if opts.Fanout > 0 {
-		d.fanout = opts.Fanout
+		d.cfg.fanout = opts.Fanout
 	}
 	if opts.TimeoutMS > 0 {
-		d.timeout = time.Duration(opts.TimeoutMS) * time.Millisecond
+		d.cfg.timeout = time.Duration(opts.TimeoutMS) * time.Millisecond
 	}
 	if env.Logger != nil {
-		d.log = env.Logger.With("component", "carrier")
+		d.cfg.log = env.Logger.With("component", "carrier")
 	}
 	return d, nil
 }
@@ -84,7 +96,7 @@ func NewDNS(resolvers []string) (*DNS, error) {
 	if len(resolvers) == 0 {
 		return nil, fmt.Errorf("%w: no resolvers", ErrBadResolver)
 	}
-	d := &DNS{fanout: 1, timeout: defaultQueryTimeout, log: slog.New(slog.DiscardHandler)}
+	d := &DNS{cfg: poolConfig{fanout: 1, timeout: defaultQueryTimeout, log: slog.New(slog.DiscardHandler)}}
 	seen := make(map[Endpoint]bool)
 	for _, r := range resolvers {
 		e, err := ParseResolver(r)
@@ -107,5 +119,5 @@ func (d *DNS) Close() error                       { return nil }
 // resolvers and accepts only the answers that match. Resolvers that stop
 // answering are set aside and probed again later.
 func (d *DNS) OpenLink(_ context.Context) (net.PacketConn, error) {
-	return newPool(d.resolvers, d.fanout, d.timeout, d.options, d.log), nil
+	return newPool(d.resolvers, d.cfg), nil
 }
