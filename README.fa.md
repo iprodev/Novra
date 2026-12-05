@@ -33,6 +33,25 @@ Novra قالب سیم dnstt را هم پشتیبانی می‌کند و در ه�
 dnstt کار می‌کند. مرحله‌ی بعد: استفاده‌ی هم‌زمان از چند resolver، DoH و DoT و اسکنر
 resolver (M2)، و بعد WARP (M3). [نقشه‌ی راه](docs/ARCHITECTURE.md#19-roadmap) را ببینید.
 
+## دانلود
+
+هر نسخه در [صفحه‌ی Releases](https://github.com/iprodev/Novra/releases) فایل‌های
+اجرایی آماده برای لینوکس (از جمله روترهای MIPS)، ویندوز، macOS و اندروید دارد و
+hash‌های SHA-256 آن‌ها در `sha256sums.txt` است. روی گوشی، فایل اندروید در
+[Termux](https://termux.dev) اجرا می‌شود:
+
+</div>
+
+```sh
+curl -LO https://github.com/iprodev/Novra/releases/latest/download/novra-android-arm64
+chmod +x novra-android-arm64
+./novra-android-arm64 connect 'novra://…'
+```
+
+<div dir="rtl">
+
+روی سرور لینوکس ۶۴ بیتی، `novra-server-linux-amd64` (یا `-arm64`) را بردارید.
+
 ## شروع سریع
 
 **سرور** (یک VPS بیرون از شبکه‌ی سانسورشده). یک رکورد `NS` برای zone تونل، مثلاً
