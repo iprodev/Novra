@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"strings"
 	"testing"
 )
@@ -13,7 +14,7 @@ const profileJSON = `{"schema":1,"id":"cli","name":"CLI test","chains":[
 
 func execute(stdin string, args ...string) (status int, stdout, stderr string) {
 	var out, errOut bytes.Buffer
-	status = run(args, strings.NewReader(stdin), &out, &errOut)
+	status = run(context.Background(), args, strings.NewReader(stdin), &out, &errOut)
 	return status, out.String(), errOut.String()
 }
 
@@ -51,6 +52,9 @@ func TestStatuses(t *testing.T) {
 		{[]string{"link", "encode", "-"}, "{", 1},
 		{[]string{"version"}, "", 0},
 		{[]string{"help"}, "", 0},
+		{[]string{"connect"}, "", 2},
+		{[]string{"connect", "-listen", "0.0.0.0:1080", "novra://x"}, "", 1},
+		{[]string{"connect", "novra://not-a-link"}, "", 1},
 	}
 	for _, tt := range tests {
 		if status, _, _ := execute(tt.stdin, tt.args...); status != tt.status {

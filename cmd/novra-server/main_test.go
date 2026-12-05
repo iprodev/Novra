@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/iprodev/novra/internal/config"
+)
+
+func execute(args ...string) (int, string, string) {
+	var out, errOut bytes.Buffer
+	status := run(context.Background(), args, &out, &errOut)
+	return status, out.String(), errOut.String()
+}
+
+func TestKeygenPubkeyLink(t *testing.T) {
+	key := filepath.Join(t.TempDir(), "server.key")
+
+	status, pub, stderr := execute("keygen", "-key", key)
+	if status != 0 {
+		t.Fatalf("keygen: %d %s", status, stderr)
+	}
+	if info, err := os.Stat(key); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("key file: %v, mode %v", err, info.Mode())
+	}
+	if status, _, _ := execute("keygen", "-key", key); status != 1 {
+		t.Error("keygen overwrote an existing key")
+	}
+
+	if status, again, _ := execute("pubkey", "-key", key); status != 0 || again != pub {
+		t.Errorf("pubkey = %q (%d), want %q", again, status, pub)
+	}
+
+	status, link, stderr := execute("link", "-zone", "t.example.com", "-key", key,
+		"-resolver", "8.8.8.8", "-resolver", "udp://1.1.1.1:53", "-protocol", "dnstt", "-exit", "socks5")
+	if status != 0 {
+		t.Fatalf("link: %d %s", status, stderr)
+	}
+	p, err := config.DecodeLink(strings.TrimSpace(link))
+	if err != nil {
+		t.Fatalf("link does not decode: %v", err)
+	}
+	c := p.Chains[0]
+	if p.ID != "t-example-com" || c.Exit.Type != "socks5" || !strings.Contains(string(c.Session.Options), strings.TrimSpace(pub)) ||
+		!strings.Contains(string(c.Wire.Options), `"compat"`) {
+		t.Errorf("unexpected profile: %+v", p)
+	}
+}
+
+func TestUsageAndValidation(t *testing.T) {
+	key := filepath.Join(t.TempDir(), "server.key")
+	execute("keygen", "-key", key)
+	tests := []struct {
+		args   []string
+		status int
+	}{
+		{nil, 2},
+		{[]string{"nope"}, 2},
+		{[]string{"keygen"}, 2},
+		{[]string{"link", "-zone", "t.example.com", "-key", key}, 1}, // no resolver
+		{[]string{"run", "-zone", "bad..zone", "-key", key}, 1},
+		{[]string{"run", "-zone", "t.example.com", "-key", key, "-mode", "pipe"}, 1}, // no upstream
+		{[]string{"run", "-zone", "t.example.com", "-key", key, "-allow-ports", "x"}, 2},
+		{[]string{"version"}, 0},
+	}
+	for _, tt := range tests {
+		if status, _, _ := execute(tt.args...); status != tt.status {
+			t.Errorf("novra-server %v: status %d, want %d", tt.args, status, tt.status)
+		}
+	}
+}
