@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/iprodev/novra/internal/deadline"
 	"github.com/iprodev/novra/internal/transport"
 )
 
@@ -52,7 +53,7 @@ type ClientConn struct {
 	in   chan []byte
 	poll chan struct{}
 
-	readDeadline *deadline
+	readDeadline *deadline.Deadline
 	closed       chan struct{}
 	closeOnce    sync.Once
 	linkOnce     sync.Once
@@ -79,7 +80,7 @@ func NewClientConn(link net.PacketConn, cfg ClientConfig) (*ClientConn, error) {
 		out:          make(chan []byte, queueSize),
 		in:           make(chan []byte, queueSize),
 		poll:         make(chan struct{}, pollBurst),
-		readDeadline: newDeadline(),
+		readDeadline: deadline.New(),
 		closed:       make(chan struct{}),
 	}
 	c.wg.Add(2)
@@ -120,7 +121,7 @@ func (c *ClientConn) ReadFrom(p []byte) (int, net.Addr, error) {
 		return copy(p, pkt), transport.PeerAddr{}, nil
 	case <-c.closed:
 		return 0, nil, net.ErrClosed
-	case <-c.readDeadline.done():
+	case <-c.readDeadline.Done():
 		return 0, nil, os.ErrDeadlineExceeded
 	}
 }
@@ -142,12 +143,12 @@ func (c *ClientConn) shutdown() {
 func (c *ClientConn) LocalAddr() net.Addr { return transport.PeerAddr{} }
 
 func (c *ClientConn) SetDeadline(t time.Time) error {
-	c.readDeadline.set(t)
+	c.readDeadline.Set(t)
 	return nil
 }
 
 func (c *ClientConn) SetReadDeadline(t time.Time) error {
-	c.readDeadline.set(t)
+	c.readDeadline.Set(t)
 	return nil
 }
 

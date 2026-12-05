@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
+
+	"github.com/iprodev/novra/internal/deadline"
 )
 
 const (
@@ -336,7 +338,7 @@ type sessionConn struct {
 	mu      sync.Mutex
 	clients map[ClientID]*clientQueue
 
-	readDeadline *deadline
+	readDeadline *deadline.Deadline
 	closed       chan struct{}
 	closeOnce    sync.Once
 }
@@ -364,7 +366,7 @@ func newSessionConn() *sessionConn {
 	return &sessionConn{
 		in:           make(chan inbound, incomingQueueSize),
 		clients:      make(map[ClientID]*clientQueue),
-		readDeadline: newDeadline(),
+		readDeadline: deadline.New(),
 		closed:       make(chan struct{}),
 	}
 }
@@ -410,7 +412,7 @@ func (c *sessionConn) ReadFrom(p []byte) (int, net.Addr, error) {
 		return copy(p, m.p), m.from, nil
 	case <-c.closed:
 		return 0, nil, net.ErrClosed
-	case <-c.readDeadline.done():
+	case <-c.readDeadline.Done():
 		return 0, nil, os.ErrDeadlineExceeded
 	}
 }
@@ -440,12 +442,12 @@ func (c *sessionConn) Close() error {
 func (c *sessionConn) LocalAddr() net.Addr { return ClientAddr{} }
 
 func (c *sessionConn) SetDeadline(t time.Time) error {
-	c.readDeadline.set(t)
+	c.readDeadline.Set(t)
 	return nil
 }
 
 func (c *sessionConn) SetReadDeadline(t time.Time) error {
-	c.readDeadline.set(t)
+	c.readDeadline.Set(t)
 	return nil
 }
 

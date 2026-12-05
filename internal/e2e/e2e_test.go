@@ -29,17 +29,18 @@ import (
 
 const zone = "t.example.com"
 
-// impairedPath forwards UDP between one client and target, dropping and
-// delaying datagrams in both directions, like a congested resolver path.
+// impairedPath forwards UDP between clients and target like a resolver
+// would, with one upstream socket per client address, dropping and delaying
+// datagrams in both directions.
 type impairedPath struct {
-	conn   *net.UDPConn
+	front  *net.UDPConn
 	target *net.UDPAddr
 	loss   float64
 	delay  time.Duration
 
-	mu     sync.Mutex
-	client net.Addr
-	rng    *rand.Rand
+	mu    sync.Mutex
+	backs map[string]*net.UDPConn
+	rng   *rand.Rand
 }
 
 func newImpairedPath(t *testing.T, target *net.UDPAddr, loss float64, delay time.Duration) *net.UDPAddr {
@@ -48,43 +49,71 @@ func newImpairedPath(t *testing.T, target *net.UDPAddr, loss float64, delay time
 	if err != nil {
 		t.Fatal(err)
 	}
-	back, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-	if err != nil {
-		t.Fatal(err)
+	p := &impairedPath{
+		front: front, target: target, loss: loss, delay: delay,
+		backs: make(map[string]*net.UDPConn), rng: rand.New(rand.NewPCG(1, 2)),
 	}
-	p := &impairedPath{conn: front, target: target, loss: loss, delay: delay, rng: rand.New(rand.NewPCG(1, 2))}
-	go p.pump(front, func(from net.Addr) (*net.UDPConn, net.Addr) {
-		p.mu.Lock()
-		p.client = from
-		p.mu.Unlock()
-		return back, target
-	})
-	go p.pump(back, func(net.Addr) (*net.UDPConn, net.Addr) {
+	go p.serve()
+	t.Cleanup(func() {
+		front.Close()
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		return front, p.client
+		for _, b := range p.backs {
+			b.Close()
+		}
 	})
-	t.Cleanup(func() { front.Close(); back.Close() })
 	return front.LocalAddr().(*net.UDPAddr)
 }
 
-func (p *impairedPath) pump(in *net.UDPConn, route func(net.Addr) (*net.UDPConn, net.Addr)) {
+func (p *impairedPath) serve() {
 	buf := make([]byte, 4096)
 	for {
-		n, from, err := in.ReadFrom(buf)
+		n, client, err := p.front.ReadFrom(buf)
 		if err != nil {
 			return
 		}
-		out, to := route(from)
-		p.mu.Lock()
-		drop := p.rng.Float64() < p.loss
-		p.mu.Unlock()
-		if drop || to == nil {
-			continue
+		back := p.backFor(client)
+		if back != nil {
+			p.send(back, buf[:n], p.target)
 		}
-		msg := append([]byte(nil), buf[:n]...)
-		time.AfterFunc(p.delay, func() { out.WriteTo(msg, to) })
 	}
+}
+
+// backFor returns the upstream socket of a client, creating it and its
+// return path on first use.
+func (p *impairedPath) backFor(client net.Addr) *net.UDPConn {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if b, ok := p.backs[client.String()]; ok {
+		return b
+	}
+	b, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		return nil
+	}
+	p.backs[client.String()] = b
+	go func() {
+		buf := make([]byte, 4096)
+		for {
+			n, _, err := b.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			p.send(p.front, buf[:n], client)
+		}
+	}()
+	return b
+}
+
+func (p *impairedPath) send(out *net.UDPConn, msg []byte, to net.Addr) {
+	p.mu.Lock()
+	drop := p.rng.Float64() < p.loss
+	p.mu.Unlock()
+	if drop {
+		return
+	}
+	msg = append([]byte(nil), msg...)
+	time.AfterFunc(p.delay, func() { out.WriteTo(msg, to) })
 }
 
 // directDialer dials TCP straight from the server host.
@@ -104,16 +133,19 @@ func TestEndToEnd(t *testing.T) {
 	defer origin.Close()
 
 	cases := []struct {
-		name     string
-		protocol string
-		mode     string
-		exit     string
+		name         string
+		protocol     string
+		mode         string
+		exit         string
+		deadResolver bool
 	}{
 		// Novra's own format, the server relays.
-		{"native relay", "novra", server.ModeRelay, "relay"},
+		{"native relay", "novra", server.ModeRelay, "relay", false},
 		// dnstt-style deployment: the server pipes every stream to a
 		// SOCKS5 proxy, and the client speaks SOCKS5 through the tunnel.
-		{"dnstt pipe to socks5", "dnstt", server.ModePipe, "socks5"},
+		{"dnstt pipe to socks5", "dnstt", server.ModePipe, "socks5", false},
+		// One of the two resolvers never answers; the pool sets it aside.
+		{"native relay with a dead resolver", "novra", server.ModeRelay, "relay", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -126,11 +158,15 @@ func TestEndToEnd(t *testing.T) {
 			}
 			serverAddr, pub := startServer(t, ctx, tc.protocol, tc.mode, upstream)
 			resolver := newImpairedPath(t, serverAddr, 0.05, 30*time.Millisecond)
+			resolvers := []string{resolver.String()}
+			if tc.deadResolver {
+				resolvers = append([]string{silentResolver(t)}, resolvers...)
+			}
 
 			// Go through a share link, as a real client would.
 			p, err := server.ClientProfile(server.LinkOptions{
 				Zone: zone, PublicKey: pub, Protocol: tc.protocol, Exit: tc.exit,
-				Resolvers: []string{resolver.String()},
+				Resolvers: resolvers,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -160,6 +196,17 @@ func TestEndToEnd(t *testing.T) {
 			t.Logf("%d KiB in %v over 5%% loss and 30 ms delay", len(got)>>10, time.Since(start).Round(time.Millisecond))
 		})
 	}
+}
+
+// silentResolver returns the address of a UDP socket that never answers.
+func silentResolver(t *testing.T) string {
+	t.Helper()
+	c, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Close() })
+	return c.LocalAddr().String()
 }
 
 func startServer(t *testing.T, ctx context.Context, protocol, mode, upstream string) (*net.UDPAddr, []byte) {
