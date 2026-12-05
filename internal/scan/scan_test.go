@@ -17,14 +17,21 @@ import (
 	"github.com/iprodev/novra/internal/dnswire"
 )
 
-// startTunnelServer runs only the DNS side of a tunnel server.
-func startTunnelServer(t *testing.T, zone dnswire.Zone) netip.AddrPort {
+// startTunnelServer runs only the DNS side of a tunnel server, on UDP and
+// TCP, and returns both as resolvers.
+func startTunnelServer(t *testing.T, zone dnswire.Zone) (udp, tcp carrier.Endpoint) {
 	t.Helper()
 	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := dnswire.NewServer(conn, dnswire.ServerConfig{Zone: zone, Profile: dnswire.Native, ResponseDelay: 50 * time.Millisecond})
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, err := dnswire.NewServer(conn, dnswire.ServerConfig{
+		Zone: zone, Profile: dnswire.Native, ResponseDelay: 50 * time.Millisecond, Listener: ln,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,12 +39,13 @@ func startTunnelServer(t *testing.T, zone dnswire.Zone) netip.AddrPort {
 	done := make(chan struct{})
 	go func() { srv.Serve(ctx); close(done) }()
 	t.Cleanup(func() { cancel(); <-done })
-	return conn.LocalAddr().(*net.UDPAddr).AddrPort()
+	return carrier.Endpoint{Scheme: carrier.SchemeUDP, Addr: conn.LocalAddr().(*net.UDPAddr).AddrPort()},
+		carrier.Endpoint{Scheme: carrier.SchemeTCP, Addr: ln.Addr().(*net.TCPAddr).AddrPort()}
 }
 
 // fakeResolver answers each query with handle's result, or not at all
 // when it returns nil.
-func fakeResolver(t *testing.T, handle func([]byte) []byte) netip.AddrPort {
+func fakeResolver(t *testing.T, handle func([]byte) []byte) carrier.Endpoint {
 	t.Helper()
 	c, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
@@ -59,19 +67,20 @@ func fakeResolver(t *testing.T, handle func([]byte) []byte) netip.AddrPort {
 		}
 	}()
 	t.Cleanup(func() { c.Close() })
-	return c.LocalAddr().(*net.UDPAddr).AddrPort()
+	return carrier.Endpoint{Scheme: carrier.SchemeUDP, Addr: c.LocalAddr().(*net.UDPAddr).AddrPort()}
 }
 
 // forwarder behaves like a recursive resolver: names in the zone go to the
 // tunnel server, every other name does not exist.
-func forwarder(to netip.AddrPort) func([]byte) []byte {
+func forwarder(to carrier.Endpoint) func([]byte) []byte {
+	client := carrier.NewClient(to, carrier.Options{})
 	return func(q []byte) []byte {
 		if !strings.HasSuffix(strings.ToLower(queryName(q)), ".t.example.com.") {
 			return reply(q, dnsmessage.RCodeNameError, netip.Addr{})
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		resp, _, err := carrier.Exchange(ctx, to, q)
+		resp, _, err := client.Exchange(ctx, q)
 		if err != nil {
 			return nil
 		}
@@ -110,7 +119,7 @@ func queryName(q []byte) string {
 
 func TestScan(t *testing.T) {
 	zone, _ := dnswire.ParseZone("t.example.com")
-	server := startTunnelServer(t, zone)
+	server, serverTCP := startTunnelServer(t, zone)
 
 	good := fakeResolver(t, forwarder(server))
 	shortOnly := fakeResolver(t, func(q []byte) []byte {
@@ -132,13 +141,23 @@ func TestScan(t *testing.T) {
 	silent := fakeResolver(t, func([]byte) []byte { return nil })
 	elsewhere := fakeResolver(t, func(q []byte) []byte { return reply(q, dnsmessage.RCodeNameError, netip.Addr{}) })
 
-	got := map[netip.AddrPort]Result{}
-	Scan(context.Background(), []netip.AddrPort{good, shortOnly, hijacker, adInjector, silent, elsewhere},
+	// Over TCP: the tunnel server itself, and a port nothing listens on.
+	refusing := carrier.Endpoint{Scheme: carrier.SchemeTCP, Addr: netip.MustParseAddrPort("127.0.0.1:1")}
+
+	got := map[carrier.Endpoint]Result{}
+	Scan(context.Background(),
+		[]carrier.Endpoint{good, shortOnly, hijacker, adInjector, silent, elsewhere, serverTCP, refusing},
 		Options{Zone: zone, Profile: dnswire.Native, Timeout: 500 * time.Millisecond},
 		func(r Result) { got[r.Resolver] = r })
 
-	if len(got) != 6 {
+	if len(got) != 8 {
 		t.Fatalf("got %d results", len(got))
+	}
+	if r := got[serverTCP]; !r.Usable() || r.Hijacks || r.RTT <= 0 || r.Err != nil {
+		t.Errorf("resolver over TCP: %+v", r)
+	}
+	if r := got[refusing]; r.Reachable || !errors.Is(r.Err, ErrUnreachable) || !strings.Contains(r.Err.Error(), "refused") {
+		t.Errorf("resolver refusing TCP connections: %+v", r)
 	}
 	if r := got[good]; !r.Usable() || r.Hijacks || r.RTT <= 0 || r.Err != nil {
 		t.Errorf("good resolver: %+v", r)
@@ -175,11 +194,16 @@ func TestLongNameIsFullLength(t *testing.T) {
 
 func TestParseTargets(t *testing.T) {
 	in := `
-# Iranian resolvers
-1.1.1.1, 8.8.8.8:5353
+# Some resolvers
+1.1.1.1, 8.8.8.8:5353  # two on one line
 udp://9.9.9.9:53   1.1.1.1
 10.0.0.0/30
 2001:db8::/126
+tcp://9.9.9.9 tcp://10.1.0.0/30
+tls://10.2.0.0/31
+tls://dns.example#9.9.9.9
+https://dns.example/dns-query#9.9.9.9
+https://10.3.0.0/24
 `
 	got, err := ParseTargets(strings.NewReader(in), 100)
 	if err != nil {
@@ -190,12 +214,16 @@ udp://9.9.9.9:53   1.1.1.1
 		s = append(s, a.String())
 	}
 	want := "1.1.1.1:53 8.8.8.8:5353 9.9.9.9:53 10.0.0.1:53 10.0.0.2:53 " +
-		"[2001:db8::]:53 [2001:db8::1]:53 [2001:db8::2]:53 [2001:db8::3]:53"
+		"[2001:db8::]:53 [2001:db8::1]:53 [2001:db8::2]:53 [2001:db8::3]:53 " +
+		"tcp://9.9.9.9:53 tcp://10.1.0.1:53 tcp://10.1.0.2:53 " +
+		"tls://10.2.0.0 tls://10.2.0.1 " +
+		"tls://dns.example#9.9.9.9 https://dns.example/dns-query#9.9.9.9 " +
+		"https://10.3.0.0/24" // a path, not a range
 	if strings.Join(s, " ") != want {
 		t.Errorf("got  %s\nwant %s", strings.Join(s, " "), want)
 	}
 
-	for _, bad := range []string{"not-an-ip", "1.2.3.0/33", "doh://x/q"} {
+	for _, bad := range []string{"not-an-ip", "1.2.3.0/33", "doh://x/q", "tcp://1.2.3.0/33", "quic://10.0.0.0/30", "8.8.8.8#google"} {
 		if _, err := ParseTargets(strings.NewReader(bad), 100); err == nil {
 			t.Errorf("accepted %q", bad)
 		}

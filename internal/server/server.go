@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/iprodev/novra/internal/carrier"
 	"github.com/iprodev/novra/internal/config"
 	"github.com/iprodev/novra/internal/dnswire"
 	"github.com/iprodev/novra/internal/noise"
@@ -203,7 +204,8 @@ type LinkOptions struct {
 	PublicKey []byte
 	Protocol  string
 	// Exit is exit.RelayName or exit.SOCKS5Name.
-	Exit      string
+	Exit string
+	// Resolvers are given in any form carrier.ParseResolver reads.
 	Resolvers []string
 }
 
@@ -222,6 +224,14 @@ func ClientProfile(o LinkOptions) (config.Profile, error) {
 	}
 	if len(o.Resolvers) == 0 {
 		return config.Profile{}, errors.New("server: at least one resolver is needed")
+	}
+	resolvers := make([]string, len(o.Resolvers))
+	for i, r := range o.Resolvers {
+		e, err := carrier.ParseResolver(r)
+		if err != nil {
+			return config.Profile{}, err
+		}
+		resolvers[i] = e.String()
 	}
 	exitType := o.Exit
 	if exitType == "" {
@@ -255,7 +265,7 @@ func ClientProfile(o LinkOptions) (config.Profile, error) {
 	if err != nil {
 		return config.Profile{}, err
 	}
-	carrierStage, err := stage(map[string]any{"type": "dns", "resolvers": o.Resolvers})
+	carrierStage, err := stage(map[string]any{"type": carrier.DNSName, "resolvers": resolvers})
 	if err != nil {
 		return config.Profile{}, err
 	}

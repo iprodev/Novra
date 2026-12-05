@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Package scan finds recursive resolvers that can carry a Novra DNS tunnel
-// to a given zone.
+// to a given zone. Resolvers are probed over whatever transport their
+// address names: UDP, TCP, TLS or HTTPS.
 //
 // Each resolver gets up to four probes, stopping at the first that fails:
 //
@@ -10,9 +11,8 @@
 //     resolver reaches it.
 //  2. long names: the same with a name of the full 253 characters, as the
 //     tunnel uses; some resolvers refuse long names.
-//  3. tunnel: a real tunnel poll must come back with a TXT answer. The
-//     server insists on EDNS(0) with room for 1232 bytes, so this also
-//     proves responses are large enough.
+//  3. tunnel: a real tunnel poll must come back with a TXT answer, which
+//     proves that responses of the tunnel's size and type get through.
 //  4. hijacking: a name under .invalid cannot exist. Resolvers that answer it
 //     with records anyway are reported, but not rejected for it.
 package scan
@@ -23,7 +23,6 @@ import (
 	"encoding/base32"
 	"errors"
 	"fmt"
-	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -52,7 +51,7 @@ type Options struct {
 
 // Result is what a scan learned about one resolver.
 type Result struct {
-	Resolver netip.AddrPort
+	Resolver carrier.Endpoint
 	// RTT is the round trip of the reach probe.
 	RTT       time.Duration
 	Reachable bool
@@ -78,7 +77,7 @@ var (
 // Scan probes every resolver and calls report once per resolver, from a
 // single goroutine, in completion order. It returns when all are done or
 // ctx is cancelled.
-func Scan(ctx context.Context, resolvers []netip.AddrPort, opts Options, report func(Result)) {
+func Scan(ctx context.Context, resolvers []carrier.Endpoint, opts Options, report func(Result)) {
 	if opts.Timeout <= 0 {
 		opts.Timeout = defaultTimeout
 	}
@@ -86,7 +85,7 @@ func Scan(ctx context.Context, resolvers []netip.AddrPort, opts Options, report 
 		opts.Concurrency = defaultConcurrency
 	}
 
-	jobs := make(chan netip.AddrPort)
+	jobs := make(chan carrier.Endpoint)
 	results := make(chan Result)
 	var wg sync.WaitGroup
 	for i := 0; i < min(opts.Concurrency, len(resolvers)); i++ {
@@ -122,12 +121,14 @@ func Scan(ctx context.Context, resolvers []netip.AddrPort, opts Options, report 
 	}
 }
 
-func probe(ctx context.Context, r netip.AddrPort, opts Options) Result {
+func probe(ctx context.Context, r carrier.Endpoint, opts Options) Result {
 	res := Result{Resolver: r}
+	client := carrier.NewClient(r, carrier.Options{})
+	defer client.Close()
 	exchange := func(query []byte) ([]byte, time.Duration, error) {
 		pctx, cancel := context.WithTimeout(ctx, opts.Timeout)
 		defer cancel()
-		return carrier.Exchange(pctx, r, query)
+		return client.Exchange(pctx, query)
 	}
 
 	// 1. Reach the tunnel server.

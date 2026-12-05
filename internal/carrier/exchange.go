@@ -3,7 +3,10 @@
 package carrier
 
 import (
+	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"net"
@@ -14,11 +17,64 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 )
 
-// maxMessageSize is the largest DNS message read from a resolver.
-const maxMessageSize = 4096
+const (
+	// udpBufferSize is the largest DNS message read from a UDP resolver.
+	udpBufferSize = 4096
+	// maxMessageSize is the largest DNS message there is.
+	maxMessageSize = 65535
+	// dialTimeout bounds connecting to a resolver, TLS handshake included.
+	dialTimeout = 5 * time.Second
+	// idleTimeout closes a connection to a resolver that nothing went
+	// over for this long.
+	idleTimeout = 30 * time.Second
+)
 
-// ErrNoAnswer is returned by Exchange when no matching response arrived.
+// ErrNoAnswer is returned by Exchange when no matching response arrived
+// in time.
 var ErrNoAnswer = errors.New("carrier: no answer from resolver")
+
+// Client exchanges DNS messages with one resolver. It is safe for
+// concurrent use.
+type Client interface {
+	// Exchange sends query and waits, until ctx is done, for the response
+	// that matches it. It returns the response, with the ID of the query,
+	// and the round-trip time.
+	Exchange(ctx context.Context, query []byte) ([]byte, time.Duration, error)
+	// Close drops any connections to the resolver. Exchanges under way
+	// fail.
+	Close() error
+}
+
+// Options adjust how clients connect.
+type Options struct {
+	// Roots are the certificate authorities trusted for TLS and HTTPS
+	// resolvers. Nil means the system's.
+	Roots *x509.CertPool
+}
+
+func (o Options) tlsConfig(e Endpoint, protocols ...string) *tls.Config {
+	return &tls.Config{
+		ServerName:         e.serverName(),
+		RootCAs:            o.Roots,
+		NextProtos:         protocols,
+		MinVersion:         tls.VersionTLS12,
+		ClientSessionCache: tls.NewLRUClientSessionCache(0),
+	}
+}
+
+// NewClient returns a client for one resolver. Nothing is sent until the
+// first exchange.
+func NewClient(e Endpoint, o Options) Client {
+	switch e.Scheme {
+	case SchemeTCP:
+		return newStreamClient(e, nil)
+	case SchemeTLS:
+		return newStreamClient(e, o.tlsConfig(e, "dot"))
+	case SchemeHTTPS:
+		return newHTTPSClient(e, o)
+	}
+	return udpClient{addr: e.Addr}
+}
 
 // question identifies a query so that only its genuine response is taken.
 type question struct {
@@ -41,7 +97,7 @@ func parseQuestion(msg []byte) (question, error) {
 }
 
 // matches reports whether resp answers q: same ID and same question.
-// Anything else arriving on the socket is treated as forged.
+// Anything else is treated as forged.
 func (q question) matches(resp []byte) bool {
 	got, err := parseQuestion(resp)
 	if err != nil {
@@ -52,46 +108,59 @@ func (q question) matches(resp []byte) bool {
 	return h.Response && got == q
 }
 
-// Exchange sends one query to a resolver from a fresh UDP socket and waits
-// for the response that matches it, until ctx is done. It returns the
-// response and the round-trip time.
-func Exchange(ctx context.Context, resolver netip.AddrPort, query []byte) ([]byte, time.Duration, error) {
+// withID returns msg with its DNS message ID replaced.
+func withID(msg []byte, id uint16) []byte {
+	out := bytes.Clone(msg)
+	out[0], out[1] = byte(id>>8), byte(id)
+	return out
+}
+
+// contextError turns the end of ctx into the error Exchange reports: a
+// deadline is a resolver that did not answer, a cancellation is the caller
+// giving up.
+func contextError(ctx context.Context) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return ErrNoAnswer
+	}
+	return ctx.Err()
+}
+
+// udpClient sends every query from a socket of its own, so that an answer
+// must match both the port and the ID of its query to be taken.
+type udpClient struct {
+	addr netip.AddrPort
+}
+
+func (c udpClient) Exchange(ctx context.Context, query []byte) ([]byte, time.Duration, error) {
 	q, err := parseQuestion(query)
 	if err != nil {
 		return nil, 0, fmt.Errorf("carrier: query: %w", err)
 	}
-	conn, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(resolver))
+	conn, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(c.addr))
 	if err != nil {
 		return nil, 0, err
 	}
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { conn.SetReadDeadline(time.Now()) })
 	defer stop()
-	return exchangeOn(conn, q, query, time.Time{})
-}
 
-// exchangeOn writes query on a connected socket and reads until the
-// matching response, the deadline (if set), or an error.
-func exchangeOn(conn *net.UDPConn, q question, query []byte, deadline time.Time) ([]byte, time.Duration, error) {
-	if !deadline.IsZero() {
-		conn.SetReadDeadline(deadline)
-	}
 	start := time.Now()
 	if _, err := conn.Write(query); err != nil {
 		return nil, 0, err
 	}
-	buf := make([]byte, maxMessageSize)
+	buf := make([]byte, udpBufferSize)
 	for {
 		n, err := conn.Read(buf)
 		if err != nil {
-			var ne net.Error
-			if errors.As(err, &ne) && ne.Timeout() {
-				return nil, 0, ErrNoAnswer
+			if ctx.Err() != nil {
+				return nil, 0, contextError(ctx)
 			}
 			return nil, 0, err
 		}
 		if q.matches(buf[:n]) {
-			return append([]byte(nil), buf[:n]...), time.Since(start), nil
+			return bytes.Clone(buf[:n]), time.Since(start), nil
 		}
 	}
 }
+
+func (udpClient) Close() error { return nil }
