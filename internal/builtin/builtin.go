@@ -19,6 +19,7 @@ var Specs = []transport.Spec{
 	session.NoiseKCPSpec,
 	exit.RelaySpec,
 	exit.SOCKS5Spec,
+	exit.WarpWGSpec,
 }
 
 // Registry returns a registry holding every built-in stage.

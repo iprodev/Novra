@@ -31,12 +31,15 @@ type Profile struct {
 }
 
 // Chain names the stages of one outbound chain, from the top down.
-// Session and Wire are optional; Wire requires Session.
+// Session and Wire are optional; Wire requires Session. Via lists further
+// exits that Exit runs through, from the top down: a WireGuard exit via
+// the relay exit sends its packets through the relay.
 type Chain struct {
-	Exit    Stage  `json:"exit"`
-	Session *Stage `json:"session,omitempty"`
-	Wire    *Stage `json:"wire,omitempty"`
-	Carrier Stage  `json:"carrier"`
+	Exit    Stage   `json:"exit"`
+	Via     []Stage `json:"via,omitempty"`
+	Session *Stage  `json:"session,omitempty"`
+	Wire    *Stage  `json:"wire,omitempty"`
+	Carrier Stage   `json:"carrier"`
 }
 
 // Stage is one stage's configuration: its registered type name plus the
@@ -118,6 +121,11 @@ func (p *Profile) Validate() error {
 func (c *Chain) validate() error {
 	if c.Exit.Type == "" {
 		return errors.New("exit type is empty")
+	}
+	for i, v := range c.Via {
+		if v.Type == "" {
+			return fmt.Errorf("type of via %d is empty", i)
+		}
 	}
 	if c.Carrier.Type == "" {
 		return errors.New("carrier type is empty")

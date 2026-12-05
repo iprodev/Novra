@@ -28,6 +28,9 @@ type ref struct {
 // that can connect ahead of use. On error, everything built is closed.
 func Build(ctx context.Context, reg *transport.Registry, env transport.Env, c config.Chain) (*Chain, error) {
 	refs := []ref{{transport.KindExit, c.Exit}}
+	for _, via := range c.Via {
+		refs = append(refs, ref{transport.KindExit, via})
+	}
 	if c.Session != nil {
 		refs = append(refs, ref{transport.KindSession, *c.Session})
 	}
