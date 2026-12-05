@@ -4,14 +4,20 @@ package transport
 
 import "strings"
 
-// Capability describes what kind of traffic a stage can carry.
+// Capability describes what a stage offers to the stage above it.
 type Capability uint8
 
 const (
-	// CapStream is a reliable, ordered byte stream, like TCP.
+	// CapStream: reliable streams to any destination (StreamDialer).
 	CapStream Capability = 1 << iota
-	// CapDatagram is an unreliable message service, like UDP.
+	// CapDatagram: datagrams to any destination (PacketDialer).
 	CapDatagram
+	// CapLink: a datagram path to the stage's one fixed peer (Linker),
+	// for example a resolver pool or a tunnel server.
+	CapLink
+	// CapTunnel: reliable streams to the stage's one fixed peer
+	// (Tunneler), for example an encrypted session to a Novra server.
+	CapTunnel
 )
 
 // capabilityNames lists every capability in bit order, for String.
@@ -21,6 +27,8 @@ var capabilityNames = []struct {
 }{
 	{CapStream, "stream"},
 	{CapDatagram, "datagram"},
+	{CapLink, "link"},
+	{CapTunnel, "tunnel"},
 }
 
 // Has reports whether c includes every capability in want.

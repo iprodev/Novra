@@ -34,7 +34,8 @@ func (k Kind) String() string {
 	}
 }
 
-// Stage is one running layer of a chain.
+// Stage is one running layer of a chain. A stage implements the interface
+// that matches each capability it advertises.
 type Stage interface {
 	// Name is the registered name, for example "noise-kcp".
 	Name() string
@@ -54,3 +55,36 @@ type StreamDialer interface {
 type PacketDialer interface {
 	DialPacket(ctx context.Context, dst Address) (net.PacketConn, error)
 }
+
+// Linker is implemented by stages that provide CapLink. The returned
+// connection ignores the address passed to WriteTo and reports PeerAddr
+// from ReadFrom. If it also implements PacketSizer, the stage above must
+// not write packets larger than MaxPacketSize.
+type Linker interface {
+	OpenLink(ctx context.Context) (net.PacketConn, error)
+}
+
+// Tunneler is implemented by stages that provide CapTunnel.
+type Tunneler interface {
+	OpenStream(ctx context.Context) (net.Conn, error)
+}
+
+// Warmer is implemented by stages that can connect ahead of the first use,
+// so that building a chain also proves it works.
+type Warmer interface {
+	Warm(ctx context.Context) error
+}
+
+// PacketSizer reports the largest packet a link can carry.
+type PacketSizer interface {
+	MaxPacketSize() int
+}
+
+// PeerAddr is the net.Addr of the fixed peer at the other end of a link.
+type PeerAddr struct{}
+
+// Network implements net.Addr.
+func (PeerAddr) Network() string { return "peer" }
+
+// String implements net.Addr.
+func (PeerAddr) String() string { return "peer" }
