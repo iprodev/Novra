@@ -3,8 +3,11 @@
 package dnswire
 
 import (
+	"bufio"
 	"context"
+	"encoding/binary"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"os"
@@ -29,6 +32,20 @@ const (
 	incomingQueueSize = 1024
 	// pendingQueueSize bounds queries waiting for an answer.
 	pendingQueueSize = 256
+
+	// maxStreams is the most TCP connections served at once; further ones
+	// are closed as they arrive.
+	maxStreams = 256
+	// streamIdleTimeout closes a TCP connection that sent no query for
+	// this long (RFC 7766 section 6.2.3).
+	streamIdleTimeout = 30 * time.Second
+	// streamWriteTimeout bounds writing one response to a TCP connection.
+	streamWriteTimeout = 10 * time.Second
+	// streamQueueSize bounds responses waiting to be written to one TCP
+	// connection; beyond it they are dropped.
+	streamQueueSize = 64
+	// acceptBackoff is the pause after a failed accept.
+	acceptBackoff = 50 * time.Millisecond
 )
 
 // ServerConfig configures a Server.
@@ -41,7 +58,10 @@ type ServerConfig struct {
 	// IdleTimeout forgets clients that sent nothing for this long. Zero
 	// means two minutes.
 	IdleTimeout time.Duration
-	Logger      *slog.Logger
+	// Listener, if set, also takes queries over TCP (RFC 7766). The
+	// server owns it from the moment Serve is called.
+	Listener net.Listener
+	Logger   *slog.Logger
 }
 
 // ClientAddr is the net.Addr of one tunnel client on the server side.
@@ -60,10 +80,12 @@ type Server struct {
 	pending  chan pendingResponse
 }
 
+// pendingResponse is a tunnel query waiting for its answer. reply sends the
+// answer back the way the query came and never blocks.
 type pendingResponse struct {
-	q    query
-	from net.Addr
-	id   ClientID
+	q     query
+	reply func([]byte)
+	id    ClientID
 }
 
 // NewServer prepares a server that will answer queries arriving on dns.
@@ -102,21 +124,31 @@ func (s *Server) Sessions() net.PacketConn { return s.sessions }
 func (s *Server) MaxPacketSize() int { return s.mtu }
 
 // Serve answers queries until ctx is cancelled or the DNS connection fails.
-// It closes the DNS connection and Sessions before returning.
+// It closes the DNS connection, the listener and Sessions before returning.
 func (s *Server) Serve(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	stop := context.AfterFunc(ctx, func() { s.dns.Close() })
+	closeAll := func() {
+		s.dns.Close()
+		if s.cfg.Listener != nil {
+			s.cfg.Listener.Close()
+		}
+	}
+	stop := context.AfterFunc(ctx, closeAll)
 	defer stop()
 
 	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() { defer wg.Done(); s.respondLoop(ctx) }()
 	go func() { defer wg.Done(); s.expireLoop(ctx) }()
+	if s.cfg.Listener != nil {
+		wg.Add(1)
+		go func() { defer wg.Done(); s.acceptLoop(ctx, &wg) }()
+	}
 
 	err := s.receiveLoop(ctx)
 	cancel()
-	s.dns.Close()
+	closeAll()
 	s.sessions.Close()
 	wg.Wait()
 	if ctx.Err() != nil && errors.Is(err, net.ErrClosed) {
@@ -139,21 +171,113 @@ func (s *Server) receiveLoop(ctx context.Context) error {
 			}
 			return err
 		}
-		s.handleQuery(buf[:n], from)
+		s.handleQuery(buf[:n], func(resp []byte) { s.dns.WriteTo(resp, from) }, false)
 	}
+}
+
+// acceptLoop serves TCP connections until the listener is closed. Each
+// connection is registered in wg.
+func (s *Server) acceptLoop(ctx context.Context, wg *sync.WaitGroup) {
+	slots := make(chan struct{}, maxStreams)
+	for {
+		conn, err := s.cfg.Listener.Accept()
+		if err != nil {
+			if errors.Is(err, net.ErrClosed) || ctx.Err() != nil {
+				return
+			}
+			s.cfg.Logger.Debug("accepting a connection failed", "err", err)
+			select {
+			case <-time.After(acceptBackoff):
+				continue
+			case <-ctx.Done():
+				return
+			}
+		}
+		select {
+		case slots <- struct{}{}:
+		default:
+			conn.Close()
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer func() { <-slots }()
+			s.serveStream(ctx, conn)
+		}()
+	}
+}
+
+// serveStream answers the queries of one TCP connection: each message has
+// a two-byte length in front, and answers go back as they become ready, in
+// any order (RFC 7766 section 6.2.1.1). A separate writer keeps a requester
+// that does not read its answers from holding up anyone else.
+func (s *Server) serveStream(ctx context.Context, conn net.Conn) {
+	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	defer stop()
+
+	out := make(chan []byte, streamQueueSize)
+	done := make(chan struct{})
+	var writer sync.WaitGroup
+	writer.Add(1)
+	go func() {
+		defer writer.Done()
+		for {
+			select {
+			case frame := <-out:
+				conn.SetWriteDeadline(time.Now().Add(streamWriteTimeout))
+				if _, err := conn.Write(frame); err != nil {
+					conn.Close() // stops the reader too
+					return
+				}
+			case <-done:
+				return
+			}
+		}
+	}()
+	reply := func(resp []byte) {
+		frame := make([]byte, 2, 2+len(resp))
+		binary.BigEndian.PutUint16(frame, uint16(len(resp)))
+		select {
+		case out <- append(frame, resp...):
+		default:
+		}
+	}
+
+	r := bufio.NewReader(conn)
+	buf := make([]byte, maxMessageSize)
+	var size [2]byte
+	for {
+		conn.SetReadDeadline(time.Now().Add(streamIdleTimeout))
+		if _, err := io.ReadFull(r, size[:]); err != nil {
+			break
+		}
+		n := int(binary.BigEndian.Uint16(size[:]))
+		if n > len(buf) {
+			break // no query is that long
+		}
+		if _, err := io.ReadFull(r, buf[:n]); err != nil {
+			break
+		}
+		s.handleQuery(buf[:n], reply, true)
+	}
+	close(done)
+	conn.Close()
+	writer.Wait()
 }
 
 // handleQuery answers anything that is not tunnel data at once, like an
 // ordinary authoritative server would, and hands tunnel queries to the
-// responder.
-func (s *Server) handleQuery(msg []byte, from net.Addr) {
+// responder. stream tells that the query came over TCP, where the size of
+// the answer is not limited by what the requester advertises.
+func (s *Server) handleQuery(msg []byte, reply func([]byte), stream bool) {
 	q, err := parseQuery(msg)
 	if err != nil {
 		return // not worth answering
 	}
 	answer := func(rcode dnsmessage.RCode, aa bool) {
 		if resp, err := buildResponse(q, rcode, aa, nil); err == nil {
-			s.dns.WriteTo(resp, from)
+			reply(resp)
 		}
 	}
 
@@ -191,9 +315,16 @@ func (s *Server) handleQuery(msg []byte, from net.Addr) {
 		answer(dnsmessage.RCodeNameError, true)
 		return
 	}
-	if q.ednsSize < ednsPayloadSize {
-		// Responses would not fit; the client must use EDNS(0).
-		answer(dnsmessage.RCodeFormatError, true)
+	if !stream && q.ednsSize < ednsPayloadSize {
+		// The answer may be larger than the requester takes over UDP.
+		// Where TCP is served, a truncated answer makes it ask again
+		// there (RFC 7766 section 5); the query is not used until then.
+		// Otherwise the requester must use EDNS(0).
+		if s.cfg.Listener == nil {
+			answer(dnsmessage.RCodeFormatError, true)
+		} else if resp, err := buildTruncated(q); err == nil {
+			reply(resp)
+		}
 		return
 	}
 
@@ -203,11 +334,11 @@ func (s *Server) handleQuery(msg []byte, from net.Addr) {
 	}
 
 	select {
-	case s.pending <- pendingResponse{q: q, from: from, id: id}:
+	case s.pending <- pendingResponse{q: q, reply: reply, id: id}:
 	default:
 		// Too many queries waiting: answer this one empty right away.
 		if resp, err := buildResponse(q, dnsmessage.RCodeSuccess, true, []byte{}); err == nil {
-			s.dns.WriteTo(resp, from)
+			reply(resp)
 		}
 	}
 }
@@ -237,9 +368,7 @@ func (s *Server) respondLoop(ctx context.Context) {
 			s.cfg.Logger.Debug("building response failed", "err", err)
 			continue
 		}
-		if _, err := s.dns.WriteTo(resp, rec.from); err != nil && ctx.Err() == nil {
-			s.cfg.Logger.Debug("sending response failed", "err", err)
-		}
+		rec.reply(resp)
 	}
 }
 

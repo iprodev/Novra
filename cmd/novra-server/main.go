@@ -35,7 +35,7 @@ const usage = `usage:
   novra-server run -zone ZONE -key FILE [-listen :53] [-protocol novra|dnstt]
                    [-mode relay|pipe] [-upstream HOST:PORT] [-allow-ports 80,443]
                    [-allow-private] [-v]
-      serve the tunnel
+      serve the tunnel, on UDP and TCP
 `
 
 var errUsage = errors.New("usage")
