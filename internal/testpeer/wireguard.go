@@ -16,7 +16,8 @@ import (
 
 	"golang.zx2c4.com/wireguard/conn"
 	"golang.zx2c4.com/wireguard/device"
-	"golang.zx2c4.com/wireguard/tun/netstack"
+
+	"github.com/iprodev/novra/internal/netstack"
 )
 
 // WireGuardKeys returns a new WireGuard key pair.
@@ -94,12 +95,12 @@ func StartWireGuard(t testing.TB, clientPublic []byte, reserved [3]byte) *WireGu
 	port := probe.LocalAddr().(*net.UDPAddr).Port
 	probe.Close()
 
-	tun, stack, err := netstack.CreateNetTUN([]netip.Addr{netip.MustParseAddr("10.9.0.1")}, nil, 1280)
+	stack, err := netstack.New([]netip.Addr{netip.MustParseAddr("10.9.0.1")}, nil, 1280)
 	if err != nil {
 		t.Fatal(err)
 	}
 	bind := &reservedBind{Bind: conn.NewDefaultBind(), want: reserved}
-	dev := device.NewDevice(tun, bind, device.NewLogger(device.LogLevelSilent, ""))
+	dev := device.NewDevice(stack.TUN(), bind, device.NewLogger(device.LogLevelSilent, ""))
 	t.Cleanup(dev.Close)
 	conf := fmt.Sprintf("private_key=%x\nlisten_port=%d\npublic_key=%x\nallowed_ip=10.9.0.2/32\n", private, port, clientPublic)
 	if err := dev.IpcSet(conf); err != nil {

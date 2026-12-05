@@ -24,8 +24,8 @@ import (
 
 	"github.com/quic-go/quic-go"
 	"github.com/quic-go/quic-go/http3"
-	"golang.zx2c4.com/wireguard/tun"
-	"golang.zx2c4.com/wireguard/tun/netstack"
+
+	"github.com/iprodev/novra/internal/netstack"
 )
 
 // MASQUE is a stand-in for a WARP MASQUE endpoint, built from what
@@ -45,7 +45,7 @@ type MASQUE struct {
 	Pin      string
 
 	device atomic.Pointer[ecdsa.PublicKey]
-	tun    tun.Device
+	inside *netstack.Stack
 	stream atomic.Pointer[http3.Stream]
 	silent atomic.Bool
 	cut    atomic.Int32 // attempts still to cut short
@@ -129,16 +129,16 @@ func StartMASQUE(t testing.TB, device *ecdsa.PublicKey) *MASQUE {
 	if err != nil {
 		t.Fatal(err)
 	}
-	device2, stack, err := netstack.CreateNetTUN([]netip.Addr{netip.MustParseAddr("10.9.0.1")}, nil, 1280)
+	inside, err := netstack.New([]netip.Addr{netip.MustParseAddr("10.9.0.1")}, nil, 1280)
 	if err != nil {
 		t.Fatal(err)
 	}
-	serveInside(t, stack)
+	serveInside(t, inside)
 	m := &MASQUE{
 		Endpoint: udp.LocalAddr().String(),
 		KeyPEM:   string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: leaf.RawSubjectPublicKeyInfo})),
 		Pin:      hex.EncodeToString(pin[:]),
-		tun:      device2,
+		inside:   inside,
 	}
 	m.device.Store(device)
 
@@ -164,22 +164,21 @@ func StartMASQUE(t testing.TB, device *ecdsa.PublicKey) *MASQUE {
 	go srv.Serve(udp)
 	// Packets from the services go to whichever tunnel is open.
 	go func() {
-		bufs := [][]byte{make([]byte, 1+1500)}
-		sizes := make([]int, 1)
+		datagram := make([]byte, 1+1500) // context ID 0, then the packet
 		for {
-			if _, err := device2.Read(bufs, sizes, 1); err != nil {
+			n, err := inside.ReadPacket(datagram[1:])
+			if err != nil {
 				return
 			}
 			if str := m.stream.Load(); str != nil && !m.silent.Load() {
-				bufs[0][0] = 0
-				str.SendDatagram(bufs[0][:1+sizes[0]])
+				str.SendDatagram(datagram[:1+n])
 			}
 		}
 	}()
 	t.Cleanup(func() {
 		srv.Close()
 		udp.Close()
-		device2.Close()
+		inside.Close()
 	})
 	return m
 }
@@ -243,7 +242,7 @@ func (m *MASQUE) handle(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if !m.silent.Load() {
-			m.tun.Write([][]byte{b}, 1)
+			m.inside.WritePacket(b[1:])
 		}
 	}
 }

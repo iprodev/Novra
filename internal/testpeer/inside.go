@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"golang.zx2c4.com/wireguard/tun/netstack"
+	"github.com/iprodev/novra/internal/netstack"
 )
 
 // Body is what the HTTP server inside a far end answers every GET with.
@@ -22,9 +22,9 @@ var Body = strings.Repeat("through the tunnel ", 2000)
 // 10.9.0.1: over HTTP on port 80, Body for a GET and the SHA-256 of what
 // was sent for a POST; on UDP port 7 an echo in upper case; and on UDP
 // port 53 something that answers every question, with the question.
-func serveInside(t testing.TB, stack *netstack.Net) {
+func serveInside(t testing.TB, stack *netstack.Stack) {
 	t.Helper()
-	ln, err := stack.ListenTCPAddrPort(netip.MustParseAddrPort("10.9.0.1:80"))
+	ln, err := stack.ListenTCP(netip.MustParseAddrPort("10.9.0.1:80"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,9 +47,9 @@ func serveInside(t testing.TB, stack *netstack.Net) {
 }
 
 // serveUDP answers every datagram to a port with what answer makes of it.
-func serveUDP(t testing.TB, stack *netstack.Net, port uint16, answer func([]byte) []byte) {
+func serveUDP(t testing.TB, stack *netstack.Stack, port uint16, answer func([]byte) []byte) {
 	t.Helper()
-	conn, err := stack.ListenUDPAddrPort(netip.AddrPortFrom(netip.MustParseAddr("10.9.0.1"), port))
+	conn, err := stack.ListenUDP(netip.AddrPortFrom(netip.MustParseAddr("10.9.0.1"), port))
 	if err != nil {
 		t.Fatal(err)
 	}

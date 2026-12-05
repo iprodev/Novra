@@ -19,10 +19,8 @@ import (
 	"sync"
 	"time"
 
-	"golang.zx2c4.com/wireguard/tun"
-	"golang.zx2c4.com/wireguard/tun/netstack"
-
 	"github.com/iprodev/novra/internal/masque"
+	"github.com/iprodev/novra/internal/netstack"
 	"github.com/iprodev/novra/internal/transport"
 )
 
@@ -97,8 +95,7 @@ type warpMASQUE struct {
 	resolvers []netip.Addr
 	log       *slog.Logger
 
-	tun tun.Device
-	net *netstack.Net
+	net *netstack.Stack
 
 	ctx    context.Context // done when the stage is closed
 	cancel context.CancelFunc
@@ -160,13 +157,13 @@ func newMASQUE(ctx context.Context, env transport.Env, below transport.Stage, ra
 		log = slog.New(slog.DiscardHandler)
 	}
 	log = log.With("component", WarpMASQUEName)
-	device, stack, err := netstack.CreateNetTUN(addresses, resolvers, masque.MTU)
+	stack, err := netstack.New(addresses, resolvers, masque.MTU)
 	if err != nil {
 		return nil, fmt.Errorf("exit %s: %w", WarpMASQUEName, err)
 	}
 	m := &warpMASQUE{
 		dialer: dialer, endpoint: endpoint, addresses: addresses, resolvers: resolvers,
-		log: log, tun: device, net: stack,
+		log: log, net: stack,
 	}
 	m.config = masque.Config{Key: key, ServerName: opts.SNI, Pins: pins, Assigned: m.assigned, Logger: log}
 	m.ctx, m.cancel = context.WithCancel(context.Background())
@@ -176,7 +173,7 @@ func newMASQUE(ctx context.Context, env transport.Env, below transport.Stage, ra
 	first, err := m.openFirst(ctx)
 	if err != nil {
 		m.cancel()
-		device.Close()
+		stack.Close()
 		return nil, fmt.Errorf("exit %s: %s: %w", WarpMASQUEName, endpoint, err)
 	}
 	m.tunnel = first
@@ -242,15 +239,14 @@ func (m *warpMASQUE) current() *masque.Tunnel {
 // sends again.
 func (m *warpMASQUE) outbound() {
 	defer m.wg.Done()
-	bufs := [][]byte{make([]byte, masque.MTU)}
-	sizes := make([]int, 1)
+	packet := make([]byte, masque.MTU)
 	for {
-		n, err := m.tun.Read(bufs, sizes, 0)
+		n, err := m.net.ReadPacket(packet)
 		if err != nil {
 			return // the stage is closed
 		}
-		if t := m.current(); t != nil && n == 1 {
-			t.Send(bufs[0][:sizes[0]])
+		if t := m.current(); t != nil {
+			t.Send(packet[:n])
 		}
 	}
 }
@@ -298,7 +294,7 @@ func (m *warpMASQUE) inbound() {
 			t.Close()
 			continue
 		}
-		m.tun.Write([][]byte{packet}, 0)
+		m.net.WritePacket(packet)
 	}
 }
 
@@ -312,7 +308,7 @@ func (m *warpMASQUE) Warm(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, masqueProbeTimeout)
 	defer cancel()
-	conn, err := m.net.DialUDPAddrPort(netip.AddrPort{}, netip.AddrPortFrom(resolver, 53))
+	conn, err := m.net.DialContext(ctx, "udp", netip.AddrPortFrom(resolver, 53).String())
 	if err != nil {
 		return fmt.Errorf("exit %s: %w", WarpMASQUEName, err)
 	}
@@ -367,7 +363,7 @@ func (m *warpMASQUE) Capabilities() transport.Capability {
 // Close ends the tunnel and everything dialled through it.
 func (m *warpMASQUE) Close() error {
 	m.cancel()
-	m.tun.Close()
+	m.net.Close()
 	m.mu.Lock()
 	t := m.tunnel
 	m.tunnel = nil
