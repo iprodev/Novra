@@ -30,10 +30,11 @@ const usage = `usage:
   novra-server pubkey -key FILE
       print the public key of a private key file
   novra-server link -zone ZONE (-key FILE | -pubkey HEX) -resolver ADDR [-resolver ADDR...]
-                    [-protocol novra|dnstt] [-exit relay|socks5] [-name NAME]
+                    [-protocol novra|dnstt] [-exit relay|socks5] [-name NAME] [-stealth]
       print a novra:// link for clients; a resolver is an IP address for
       DNS over UDP, or tcp://IP, tls://IP, tls://NAME#IP, https://IP/PATH or
-      https://NAME/PATH#IP
+      https://NAME/PATH#IP. With -stealth the client's queries look less
+      like a tunnel's and carry less; the server needs no setting for it
   novra-server run -zone ZONE -key FILE [-listen :53] [-protocol novra|dnstt]
                    [-mode relay|pipe] [-upstream HOST:PORT] [-allow-ports 80,443]
                    [-allow-private] [-v]
@@ -174,6 +175,7 @@ func link(args []string, stdout io.Writer) error {
 	protocol := fs.String("protocol", "novra", "")
 	exitType := fs.String("exit", "relay", "")
 	name := fs.String("name", "", "")
+	stealth := fs.Bool("stealth", false, "")
 	fs.Var(&resolvers, "resolver", "")
 	if err := parse(fs, args); err != nil {
 		return err
@@ -201,7 +203,7 @@ func link(args []string, stdout io.Writer) error {
 
 	p, err := server.ClientProfile(server.LinkOptions{
 		Name: *name, Zone: *zone, PublicKey: pub, Protocol: *protocol,
-		Exit: *exitType, Resolvers: resolvers,
+		Exit: *exitType, Resolvers: resolvers, Stealth: *stealth,
 	})
 	if err != nil {
 		return err

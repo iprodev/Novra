@@ -33,7 +33,8 @@ const usage = `usage:
                                     connect with a profile and serve SOCKS5
                                     on ADDR (default 127.0.0.1:1080)
   novra scan (-link LINK | -zone ZONE [-protocol novra|dnstt])
-             [-c 64] [-timeout 4s] [-fingerprint NAME] [-all] [-top N] <file|->
+             [-c 64] [-timeout 4s] [-fingerprint NAME] [-stealth] [-all] [-top N]
+             <file|->
                                     find resolvers that carry the tunnel; the
                                     file lists resolvers and CIDR ranges.
                                     With -link and -top N, print the link

@@ -31,6 +31,7 @@ func scanCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	concurrency := fs.Int("c", 64, "")
 	timeout := fs.Duration("timeout", 4*time.Second, "")
 	fingerprintArg := fs.String("fingerprint", "", "")
+	stealthArg := fs.Bool("stealth", false, "")
 	all := fs.Bool("all", false, "")
 	top := fs.Int("top", 0, "")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 1 || *top < 0 {
@@ -42,6 +43,7 @@ func scanCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 		zone        dnswire.Zone
 		wire        dnswire.Profile
 		fingerprint = *fingerprintArg
+		stealth     = *stealthArg
 		err         error
 	)
 	switch {
@@ -51,9 +53,11 @@ func scanCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 		if profile, err = config.DecodeLink(*linkArg); err != nil {
 			return err
 		}
-		if zone, wire, err = dnsWireOf(profile); err != nil {
+		var linkStealth bool
+		if zone, wire, linkStealth, err = dnsWireOf(profile); err != nil {
 			return err
 		}
+		stealth = stealth || linkStealth
 		if fingerprint == "" {
 			// Probe the way the tunnel will connect.
 			fingerprint = carrierFingerprintOf(profile)
@@ -95,7 +99,7 @@ func scanCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	}
 
 	var usable []scan.Result
-	scan.Scan(ctx, targets, scan.Options{Zone: zone, Profile: wire, Timeout: *timeout, Concurrency: *concurrency, Fingerprint: tlsFingerprint},
+	scan.Scan(ctx, targets, scan.Options{Zone: zone, Profile: wire, Timeout: *timeout, Concurrency: *concurrency, Fingerprint: tlsFingerprint, Stealth: stealth},
 		func(r scan.Result) {
 			switch {
 			case r.Usable():
@@ -137,8 +141,8 @@ func scanCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 }
 
 // dnsWireOf returns the zone and wire profile of the first chain that runs
-// over DNS.
-func dnsWireOf(p config.Profile) (dnswire.Zone, dnswire.Profile, error) {
+// over DNS, and whether it is set to stealth.
+func dnsWireOf(p config.Profile) (dnswire.Zone, dnswire.Profile, bool, error) {
 	for _, c := range p.Chains {
 		if c.Wire == nil || c.Wire.Type != dnswire.StageName {
 			continue
@@ -146,18 +150,19 @@ func dnsWireOf(p config.Profile) (dnswire.Zone, dnswire.Profile, error) {
 		var opts struct {
 			Zone    string `json:"zone"`
 			Profile string `json:"profile"`
+			Stealth bool   `json:"stealth"`
 		}
 		if err := json.Unmarshal(c.Wire.Options, &opts); err != nil {
-			return dnswire.Zone{}, nil, err
+			return dnswire.Zone{}, nil, false, err
 		}
 		zone, err := dnswire.ParseZone(opts.Zone)
 		if err != nil {
-			return dnswire.Zone{}, nil, err
+			return dnswire.Zone{}, nil, false, err
 		}
 		wire, err := dnswire.ProfileByName(opts.Profile)
-		return zone, wire, err
+		return zone, wire, opts.Stealth, err
 	}
-	return dnswire.Zone{}, nil, errors.New("the link has no DNS tunnel to scan for")
+	return dnswire.Zone{}, nil, false, errors.New("the link has no DNS tunnel to scan for")
 }
 
 // carrierFingerprintOf returns the TLS fingerprint set on the first DNS

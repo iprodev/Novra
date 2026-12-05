@@ -58,6 +58,15 @@ func TestKeygenPubkeyLink(t *testing.T) {
 		t.Errorf("carrier options %s, want %s", c.Carrier.Options, want)
 	}
 
+	if strings.Contains(string(c.Wire.Options), "stealth") {
+		t.Errorf("wire options %s mention stealth without -stealth", c.Wire.Options)
+	}
+	status, link, stderr = execute("link", "-zone", "t.example.com", "-key", key, "-resolver", "8.8.8.8", "-stealth")
+	if p, err := config.DecodeLink(strings.TrimSpace(link)); status != 0 || err != nil ||
+		!strings.Contains(string(p.Chains[0].Wire.Options), `"stealth":true`) {
+		t.Errorf("link -stealth: status %d, %v, %s", status, err, stderr)
+	}
+
 	// A resolver given by name needs its address.
 	status, _, stderr = execute("link", "-zone", "t.example.com", "-key", key, "-resolver", "https://dns.example/dns-query")
 	if status != 1 || !strings.Contains(stderr, "needs its IP address") {

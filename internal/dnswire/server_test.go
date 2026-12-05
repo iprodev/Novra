@@ -169,7 +169,7 @@ func rawQueryID(t *testing.T, id uint16, name string, typ dnsmessage.Type, edns 
 
 func TestServerAnswersLikeAnAuthoritativeServer(t *testing.T) {
 	_, addr := startServer(t, Native)
-	tunnel, _ := encodeName(Native.AppendUpstream(nil, NewClientID(), nil), mustZone(t, "t.example.com"))
+	tunnel, _ := fullShape.encode(Native.AppendUpstream(nil, NewClientID(), nil), mustZone(t, "t.example.com"))
 
 	tests := []struct {
 		name    string
@@ -201,7 +201,7 @@ func TestServerOverTCP(t *testing.T) {
 	_, udp, tcp := startServerOn(t, Native, true)
 	zone := mustZone(t, "t.example.com")
 	poll := func() string {
-		name, _ := encodeName(Native.AppendUpstream(nil, NewClientID(), nil), zone)
+		name, _ := fullShape.encode(Native.AppendUpstream(nil, NewClientID(), nil), zone)
 		return name.String()
 	}
 
@@ -293,10 +293,20 @@ func TestServerMTUFitsTheLongestQuery(t *testing.T) {
 // TestTunnelBothWays runs a client and a server over loopback UDP and moves
 // packets in both directions, for both profiles.
 func TestTunnelBothWays(t *testing.T) {
-	for _, p := range []Profile{Native, Compat} {
-		t.Run(p.Name(), func(t *testing.T) {
+	for _, tc := range []struct {
+		p       Profile
+		stealth bool
+	}{{Native, false}, {Compat, false}, {Native, true}, {Compat, true}} {
+		p := tc.p
+		name := p.Name()
+		if tc.stealth {
+			name += " stealth"
+		}
+		t.Run(name, func(t *testing.T) {
 			srv, addr := startServer(t, p)
-			client, err := NewClientConn(dialLink(t, addr), ClientConfig{Zone: mustZone(t, "t.example.com"), Profile: p})
+			client, err := NewClientConn(dialLink(t, addr), ClientConfig{
+				Zone: mustZone(t, "t.example.com"), Profile: p, Stealth: tc.stealth,
+			})
 			if err != nil {
 				t.Fatal(err)
 			}

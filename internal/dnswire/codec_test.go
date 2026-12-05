@@ -4,7 +4,9 @@ package dnswire
 
 import (
 	"bytes"
+	"crypto/rand"
 	"errors"
+	"net"
 	"strings"
 	"testing"
 )
@@ -32,15 +34,96 @@ func TestParseZone(t *testing.T) {
 func TestNameCapacity(t *testing.T) {
 	z := mustZone(t, "t.example.com")
 	// 147 bytes -> 236 base32 chars in 4 labels; plus the zone, 253.
-	if got := maxUpstreamPayload(z); got != 147 {
-		t.Fatalf("maxUpstreamPayload = %d, want 147", got)
+	if got := fullShape.capacity(z); got != 147 {
+		t.Fatalf("capacity = %d, want 147", got)
 	}
 	// Same per-packet limit dnstt computes for this zone.
-	if got := upstreamMTU(Compat, z); got != 133 {
+	if got := upstreamMTU(Compat, fullShape, z); got != 133 {
 		t.Errorf("compat upstream MTU = %d, want 133", got)
 	}
-	if got := upstreamMTU(Native, z); got != 140 {
+	if got := upstreamMTU(Native, fullShape, z); got != 140 {
 		t.Errorf("native upstream MTU = %d, want 140", got)
+	}
+}
+
+// In the stealth shape names are about half as long as they may be, their
+// labels have no fixed length, and the server decodes them all the same.
+func TestStealthShape(t *testing.T) {
+	z := mustZone(t, "t.example.com")
+	if got := stealthShape.capacity(z); got != stealthPayload {
+		t.Fatalf("capacity = %d, want %d", got, stealthPayload)
+	}
+	for _, p := range []Profile{Native, Compat} {
+		if got := upstreamMTU(p, stealthShape, z); got < minUpstreamPacket || got > 60 {
+			t.Errorf("%s upstream MTU = %d, want %d to 60", p.Name(), got, minUpstreamPacket)
+		}
+	}
+
+	longest := stealthShape.nameLen(stealthPayload, z)
+	if longest > 130 {
+		t.Errorf("the longest stealth name has %d characters", longest)
+	}
+	lengths := map[int]bool{}
+	for i := 0; i < 200; i++ {
+		payload := make([]byte, i%(stealthPayload+1))
+		rand.Read(payload)
+		name, err := stealthShape.encode(payload, z)
+		if err != nil {
+			t.Fatalf("encode(%d bytes): %v", len(payload), err)
+		}
+		if l := len(name.String()) - 1; l > longest {
+			t.Errorf("name for %d bytes has %d characters, more than %d", len(payload), l, longest)
+		}
+		prefix, ok := splitName(name.String(), z)
+		if !ok {
+			t.Fatalf("splitName rejected %s", name)
+		}
+		if got, err := decodePrefix(prefix); err != nil || !bytes.Equal(got, payload) {
+			t.Fatalf("round trip of %d bytes: %x, %v", len(payload), got, err)
+		}
+		if prefix == "" {
+			continue
+		}
+		labels := strings.Split(prefix, ".")
+		for j, label := range labels {
+			if len(label) > stealthShape.maxLabel || (j < len(labels)-1 && len(label) < stealthShape.minLabel) {
+				t.Fatalf("label %d of %s has %d characters", j, name, len(label))
+			}
+		}
+		lengths[len(labels[0])] = true
+	}
+	if len(lengths) < 10 {
+		t.Errorf("first labels came in only %d different lengths", len(lengths))
+	}
+	if _, err := stealthShape.encode(make([]byte, stealthPayload+1), z); err == nil {
+		t.Error("encode accepted more than a stealth name carries")
+	}
+
+	// The names the scanner probes resolvers with are the longest of each
+	// shape.
+	for stealth, want := range map[bool]int{false: maxNameLen, true: longest} {
+		name, err := LongestQueryName(z, stealth)
+		if err != nil || len(name) != want+1 || !strings.HasSuffix(name, ".t.example.com.") {
+			t.Errorf("LongestQueryName(stealth=%v) = %q (%d characters), %v; want %d", stealth, name, len(name)-1, err, want)
+		}
+	}
+}
+
+// A zone can pass ParseZone and still leave too little room for the
+// packets the session layer needs; the client says so when it starts.
+func TestClientRejectsAZoneWithoutRoomForPackets(t *testing.T) {
+	long := strings.Repeat("a", 55) + "." + strings.Repeat("b", 55) + "." + strings.Repeat("c", 55)
+	z := mustZone(t, long)
+	if got := upstreamMTU(Native, fullShape, z); got >= minUpstreamPacket {
+		t.Fatalf("upstream MTU %d; the test needs a zone that leaves less than %d", got, minUpstreamPacket)
+	}
+	link, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer link.Close()
+	if _, err := NewClientConn(link, ClientConfig{Zone: z, Profile: Native}); err == nil {
+		t.Error("client started over a zone without room for packets")
 	}
 }
 
@@ -48,9 +131,9 @@ func TestNameRoundTrip(t *testing.T) {
 	z := mustZone(t, "t.example.com")
 	for _, n := range []int{0, 1, 39, 40, 147} {
 		payload := bytes.Repeat([]byte{0xa5}, n)
-		name, err := encodeName(payload, z)
+		name, err := fullShape.encode(payload, z)
 		if err != nil {
-			t.Fatalf("encodeName(%d bytes): %v", n, err)
+			t.Fatalf("fullShape.encode(%d bytes): %v", n, err)
 		}
 		if l := len(name.String()); l > maxNameLen+1 {
 			t.Errorf("name for %d bytes is %d chars", n, l)
@@ -65,8 +148,8 @@ func TestNameRoundTrip(t *testing.T) {
 			t.Errorf("round trip of %d bytes: %x, %v", n, got, err)
 		}
 	}
-	if _, err := encodeName(make([]byte, 148), z); err == nil {
-		t.Error("encodeName accepted a payload longer than the name allows")
+	if _, err := fullShape.encode(make([]byte, 148), z); err == nil {
+		t.Error("encode accepted a payload longer than the name allows")
 	}
 }
 

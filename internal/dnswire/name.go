@@ -6,6 +6,7 @@ import (
 	"encoding/base32"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"strings"
 
 	"golang.org/x/net/dns/dnsmessage"
@@ -19,7 +20,42 @@ const (
 	// minUpstreamPayload is the smallest per-query capacity worth running
 	// a tunnel over; zones that leave less are rejected.
 	minUpstreamPayload = 50
+	// minUpstreamPacket is the smallest upstream packet size the session
+	// layer can work with (KCP's minimum MTU).
+	minUpstreamPacket = 50
+	// stealthPayload is what a query carries at most in the stealth
+	// shape: just enough for packets of minUpstreamPacket in every
+	// profile, which keeps names at about half the length they may have.
+	stealthPayload = 64
 )
+
+// shape is how the data of a query is laid out in its name: how much one
+// name carries, and how long its labels are. The server joins the labels
+// before decoding, so the shape is the client's choice alone.
+type shape struct {
+	// payload caps the bytes per query; zero means as many as fit.
+	payload int
+	// Data labels are between minLabel and maxLabel characters long,
+	// chosen at random for each label when the two differ.
+	minLabel, maxLabel int
+}
+
+var (
+	// fullShape fills names to the limit, in labels of the full 63
+	// characters: the most data per query, and the look of a tunnel.
+	fullShape = shape{minLabel: maxLabelLen, maxLabel: maxLabelLen}
+	// stealthShape gives up most of that room to look less like one:
+	// names about half as long, and labels of no fixed length, like the
+	// hashes and identifiers many ordinary services put in names.
+	stealthShape = shape{payload: stealthPayload, minLabel: 10, maxLabel: 30}
+)
+
+func shapeFor(stealth bool) shape {
+	if stealth {
+		return stealthShape
+	}
+	return fullShape
+}
 
 // base32Encoding is RFC 4648 base32 without padding. Names are written in
 // lower case and decoded case-insensitively, because resolvers may change
@@ -46,7 +82,7 @@ func ParseZone(s string) (Zone, error) {
 		}
 	}
 	z := Zone{name: name}
-	if maxUpstreamPayload(z) < minUpstreamPayload {
+	if fullShape.capacity(z) < minUpstreamPayload {
 		return Zone{}, fmt.Errorf("%w: %q is too long to leave room for data", ErrBadZone, s)
 	}
 	return z, nil
@@ -68,19 +104,20 @@ func validLabel(l string) bool {
 	return true
 }
 
-// nameLen returns the textual length of a name carrying n payload bytes
-// under z, without the trailing dot.
-func nameLen(n int, z Zone) int {
+// nameLen returns the longest a name carrying n payload bytes under z can
+// get in this shape, without the trailing dot: that is with every label as
+// short as the shape allows.
+func (s shape) nameLen(n int, z Zone) int {
 	chars := base32Encoding.EncodedLen(n)
-	labels := (chars + maxLabelLen - 1) / maxLabelLen
+	labels := (chars + s.minLabel - 1) / s.minLabel
 	return chars + labels + len(z.name) // one dot after each data label
 }
 
-// maxUpstreamPayload is the largest payload, in bytes, that fits in one
-// query name under z.
-func maxUpstreamPayload(z Zone) int {
+// capacity is the largest payload, in bytes, that one query name under z
+// carries in this shape.
+func (s shape) capacity(z Zone) int {
 	n := 0
-	for nameLen(n+1, z) <= maxNameLen {
+	for (s.payload == 0 || n < s.payload) && s.nameLen(n+1, z) <= maxNameLen {
 		n++
 	}
 	return n
@@ -89,16 +126,20 @@ func maxUpstreamPayload(z Zone) int {
 // errNameTooLong is returned when a payload does not fit in a query name.
 var errNameTooLong = errors.New("dnswire: payload does not fit in a query name")
 
-// encodeName returns the fully qualified query name carrying payload.
-func encodeName(payload []byte, z Zone) (dnsmessage.Name, error) {
-	if nameLen(len(payload), z) > maxNameLen {
+// encode returns the fully qualified query name carrying payload.
+func (s shape) encode(payload []byte, z Zone) (dnsmessage.Name, error) {
+	if len(payload) > s.capacity(z) {
 		return dnsmessage.Name{}, errNameTooLong
 	}
 	enc := strings.ToLower(base32Encoding.EncodeToString(payload))
 	var b strings.Builder
-	b.Grow(nameLen(len(payload), z) + 1)
+	b.Grow(s.nameLen(len(payload), z) + 1)
 	for len(enc) > 0 {
-		n := min(len(enc), maxLabelLen)
+		n := s.minLabel
+		if s.maxLabel > s.minLabel {
+			n += rand.IntN(s.maxLabel - s.minLabel + 1)
+		}
+		n = min(n, len(enc))
 		b.WriteString(enc[:n])
 		b.WriteByte('.')
 		enc = enc[n:]

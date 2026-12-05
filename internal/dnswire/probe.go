@@ -2,15 +2,35 @@
 
 package dnswire
 
+import "crypto/rand"
+
 // ProbeQuery returns the query a client sends when it polls the server: a
 // TXT query in z carrying no packets, from a fresh random client ID. A
 // resolver that returns a tunnel answer to it can carry the tunnel.
 func ProbeQuery(z Zone, p Profile) ([]byte, error) {
-	name, err := encodeName(p.AppendUpstream(nil, NewClientID(), nil), z)
+	name, err := fullShape.encode(p.AppendUpstream(nil, NewClientID(), nil), z)
 	if err != nil {
 		return nil, err
 	}
 	return buildQuery(name)
+}
+
+// LongestQueryName returns a random name in z, with its final dot, that is
+// as long as a tunnel query can get, stealth or not, and laid out like
+// one. A resolver that refuses it cannot carry the tunnel.
+func LongestQueryName(z Zone, stealth bool) (string, error) {
+	// Every label as short as the shape allows makes the longest name.
+	s := shapeFor(stealth)
+	s.maxLabel = s.minLabel
+	payload := make([]byte, s.capacity(z))
+	if _, err := rand.Read(payload); err != nil {
+		return "", err
+	}
+	name, err := s.encode(payload, z)
+	if err != nil {
+		return "", err
+	}
+	return name.String(), nil
 }
 
 // CheckTunnelResponse reports whether resp is a tunnel answer in z: a

@@ -262,8 +262,8 @@ func (compatProfile) ParseDownstream(b []byte) ([][]byte, error) {
 }
 
 // upstreamMTU is the largest single packet a client can send per query.
-func upstreamMTU(p Profile, z Zone) int {
-	capacity := maxUpstreamPayload(z)
+func upstreamMTU(p Profile, s shape, z Zone) int {
+	capacity := s.capacity(z)
 	empty := p.UpstreamSize([][]byte{{}})
 	return min(capacity-empty-1, p.MaxPacket()) // -1: a longer length prefix
 }

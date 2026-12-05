@@ -146,25 +146,29 @@ func TestEndToEnd(t *testing.T) {
 		mode      string
 		exit      string
 		resolvers int
-		// carrier holds further options for the DNS carrier.
+		// carrier and wire hold further options for those stages.
 		carrier map[string]any
+		wire    map[string]any
 	}{
 		// Novra's own format, the server relays.
-		{"native relay", "novra", server.ModeRelay, "relay", lossyUDP, nil},
+		{"native relay", "novra", server.ModeRelay, "relay", lossyUDP, nil, nil},
 		// dnstt-style deployment: the server pipes every stream to a
 		// SOCKS5 proxy, and the client speaks SOCKS5 through the tunnel.
-		{"dnstt pipe to socks5", "dnstt", server.ModePipe, "socks5", lossyUDP, nil},
+		{"dnstt pipe to socks5", "dnstt", server.ModePipe, "socks5", lossyUDP, nil, nil},
 		// One of the two resolvers never answers; the pool sets it aside.
-		{"native relay with a dead resolver", "novra", server.ModeRelay, "relay", withDeadUDP, nil},
+		{"native relay with a dead resolver", "novra", server.ModeRelay, "relay", withDeadUDP, nil, nil},
 		// Every query on a few TCP connections.
-		{"native relay over TCP", "novra", server.ModeRelay, "relay", overTCP, nil},
-		{"dnstt pipe to socks5 over TCP", "dnstt", server.ModePipe, "socks5", overTCP, nil},
+		{"native relay over TCP", "novra", server.ModeRelay, "relay", overTCP, nil, nil},
+		{"dnstt pipe to socks5 over TCP", "dnstt", server.ModePipe, "socks5", overTCP, nil, nil},
 		// Resolvers of both kinds share the work.
-		{"native relay over UDP and TCP", "novra", server.ModeRelay, "relay", mixed, nil},
+		{"native relay over UDP and TCP", "novra", server.ModeRelay, "relay", mixed, nil, nil},
 		// Cover lookups mixed in, and no resolver sent more than 150
 		// queries a second.
 		{"native relay with cover traffic and a rate limit", "novra", server.ModeRelay, "relay", lossyUDP,
-			map[string]any{"rate_limit": 150, "cover": map[string]any{"every_ms": 50}}},
+			map[string]any{"rate_limit": 150, "cover": map[string]any{"every_ms": 50}}, nil},
+		// Short, irregular query names; the server is not told.
+		{"native relay in stealth", "novra", server.ModeRelay, "relay", lossyUDP, nil, map[string]any{"stealth": true}},
+		{"dnstt pipe to socks5 in stealth", "dnstt", server.ModePipe, "socks5", overTCP, nil, map[string]any{"stealth": true}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -199,6 +203,10 @@ func TestEndToEnd(t *testing.T) {
 			}
 			if tc.carrier != nil {
 				p.Chains[0].Carrier = withOptions(t, p.Chains[0].Carrier, tc.carrier)
+			}
+			if tc.wire != nil {
+				wire := withOptions(t, *p.Chains[0].Wire, tc.wire)
+				p.Chains[0].Wire = &wire
 			}
 			link, err := config.EncodeLink(p)
 			if err != nil {
