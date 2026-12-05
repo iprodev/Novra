@@ -4,6 +4,8 @@ package warp
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -28,6 +30,8 @@ type fakeAPI struct {
 	// answer is the registration answer; status, if not 0, replaces 200.
 	answer string
 	status int
+	// masque is the answer to a MASQUE enrolment.
+	masque string
 }
 
 const goodAnswer = `{
@@ -64,6 +68,12 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, f.answer)
 	case r.Method == http.MethodPatch && r.URL.Path == "/"+apiVersion+"/reg/device-1":
 		f.patched, f.auth = parsed, r.Header.Get("Authorization")
+		if parsed["tunnel_type"] == "masque" {
+			// A MASQUE enrolment is answered like a registration, with
+			// the MASQUE endpoint.
+			io.WriteString(w, f.masque)
+			return
+		}
 		io.WriteString(w, `{"id": "device-1", "warp_enabled": true}`)
 	default:
 		w.WriteHeader(http.StatusNotFound)
@@ -149,5 +159,41 @@ func TestRegisterFailures(t *testing.T) {
 		if (tc.status != 0) != errors.Is(err, ErrAPI) {
 			t.Errorf("%s: ErrAPI is %v", name, errors.Is(err, ErrAPI))
 		}
+	}
+}
+
+func TestEnrollMASQUE(t *testing.T) {
+	api := &fakeAPI{answer: goodAnswer, masque: `{"id": "device-1",
+	  "config": {"peers": [{"public_key": "-----BEGIN PUBLIC KEY-----\nMFkw…\n-----END PUBLIC KEY-----\n", "endpoint": {"v4": "162.159.198.2:0"}}],
+	             "interface": {"addresses": {"v4": "172.16.0.2", "v6": "2606:4700:110:8a36:df92:102a:9602:fa18"}}}}`}
+	srv := httptest.NewServer(api)
+	defer srv.Close()
+	client := &Client{BaseURL: srv.URL}
+	d, err := client.Register(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := client.EnrollMASQUE(context.Background(), d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Endpoint.String() != "162.159.198.2:443" || len(m.Addresses) != 2 {
+		t.Errorf("MASQUE device %+v", m)
+	}
+	// What went up is the public half of the key that came back, as
+	// SubjectPublicKeyInfo, under the bearer token.
+	key, err := x509.ParsePKCS8PrivateKey(m.PrivateKey)
+	if err != nil {
+		t.Fatalf("private key: %v", err)
+	}
+	want, _ := x509.MarshalPKIXPublicKey(&key.(*ecdsa.PrivateKey).PublicKey)
+	if api.patched["key"] != base64.StdEncoding.EncodeToString(want) || api.patched["key_type"] != "secp256r1" ||
+		api.patched["tunnel_type"] != "masque" || api.auth != "Bearer secret-token" {
+		t.Errorf("enrolment: Authorization %q, body %v", api.auth, api.patched)
+	}
+
+	api.masque = `{"id": "device-1", "config": {"peers": [], "interface": {"addresses": {"v4": "172.16.0.2"}}}}`
+	if _, err := client.EnrollMASQUE(context.Background(), d); err == nil || !strings.Contains(err.Error(), "no usable peer") {
+		t.Errorf("enrolment answered without a peer: %v", err)
 	}
 }
