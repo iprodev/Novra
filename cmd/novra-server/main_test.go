@@ -38,7 +38,9 @@ func TestKeygenPubkeyLink(t *testing.T) {
 	}
 
 	status, link, stderr := execute("link", "-zone", "t.example.com", "-key", key,
-		"-resolver", "8.8.8.8", "-resolver", "udp://1.1.1.1:53", "-protocol", "dnstt", "-exit", "socks5")
+		"-resolver", "8.8.8.8", "-resolver", "udp://1.1.1.1:53", "-resolver", "tcp://9.9.9.9",
+		"-resolver", "tls://dns.example#9.9.9.9", "-resolver", "https://1.1.1.1",
+		"-protocol", "dnstt", "-exit", "socks5")
 	if status != 0 {
 		t.Fatalf("link: %d %s", status, stderr)
 	}
@@ -50,6 +52,16 @@ func TestKeygenPubkeyLink(t *testing.T) {
 	if p.ID != "t-example-com" || c.Exit.Type != "socks5" || !strings.Contains(string(c.Session.Options), strings.TrimSpace(pub)) ||
 		!strings.Contains(string(c.Wire.Options), `"compat"`) {
 		t.Errorf("unexpected profile: %+v", p)
+	}
+	want := `"resolvers":["8.8.8.8:53","1.1.1.1:53","tcp://9.9.9.9:53","tls://dns.example#9.9.9.9","https://1.1.1.1/dns-query"]`
+	if !strings.Contains(string(c.Carrier.Options), want) {
+		t.Errorf("carrier options %s, want %s", c.Carrier.Options, want)
+	}
+
+	// A resolver given by name needs its address.
+	status, _, stderr = execute("link", "-zone", "t.example.com", "-key", key, "-resolver", "https://dns.example/dns-query")
+	if status != 1 || !strings.Contains(stderr, "needs its IP address") {
+		t.Errorf("link with a resolver by name only: status %d, stderr %q", status, stderr)
 	}
 }
 

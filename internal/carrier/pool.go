@@ -3,10 +3,10 @@
 package carrier
 
 import (
+	"context"
 	"log/slog"
 	"math/rand/v2"
 	"net"
-	"net/netip"
 	"os"
 	"sync"
 	"time"
@@ -25,7 +25,7 @@ const (
 	// responseQueue bounds responses waiting for the reader.
 	responseQueue = 256
 
-	// A resolver is set aside after deadAfter timeouts in a row, for
+	// A resolver is set aside after deadAfter failures in a row, for
 	// minBackoff at first and up to maxBackoff, doubling each time it
 	// fails a probe. When the time is up it gets one probe query.
 	deadAfter  = 4
@@ -38,12 +38,13 @@ const (
 
 // resolver is one resolver and what the pool knows about it.
 type resolver struct {
-	addr netip.AddrPort
+	endpoint Endpoint
+	client   Client
 
 	mu        sync.Mutex
 	srtt      time.Duration // smoothed RTT; 0 until the first answer
 	loss      float64       // smoothed share of queries without answer
-	failures  int           // consecutive timeouts
+	failures  int           // consecutive queries without answer
 	deadUntil time.Time
 	backoff   time.Duration
 	sent      uint64
@@ -80,8 +81,8 @@ func (r *resolver) success(rtt time.Duration) (revived bool) {
 	return revived
 }
 
-// failure records a timeout. It returns true when the resolver has just
-// been set aside.
+// failure records a query without answer. It returns true when the
+// resolver has just been set aside.
 func (r *resolver) failure(now time.Time, minBackoff, maxBackoff time.Duration) (died bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -101,7 +102,7 @@ func (r *resolver) failure(now time.Time, minBackoff, maxBackoff time.Duration) 
 
 // ResolverStats is a snapshot of one resolver's health.
 type ResolverStats struct {
-	Addr     netip.AddrPort
+	Endpoint Endpoint
 	RTT      time.Duration
 	Loss     float64
 	Alive    bool
@@ -110,7 +111,7 @@ type ResolverStats struct {
 }
 
 // pool is the link returned by DNS.OpenLink: every written message is a
-// query sent to the best resolvers, each from its own UDP socket; matching
+// query sent to the best resolvers, each over its own transport; matching
 // answers are returned by ReadFrom in arrival order.
 type pool struct {
 	resolvers  []*resolver
@@ -123,31 +124,31 @@ type pool struct {
 	responses chan []byte
 	slots     chan struct{}
 
+	ctx    context.Context // done when the pool is closed
+	cancel context.CancelFunc
+
 	mu     sync.Mutex
-	conns  map[*net.UDPConn]struct{}
 	closed bool
 
-	done         chan struct{}
 	closeOnce    sync.Once
 	wg           sync.WaitGroup
 	readDeadline *deadline.Deadline
 }
 
-func newPool(addrs []netip.AddrPort, fanout int, timeout time.Duration, log *slog.Logger) *pool {
+func newPool(endpoints []Endpoint, fanout int, timeout time.Duration, opts Options, log *slog.Logger) *pool {
 	p := &pool{
-		fanout:       min(max(fanout, 1), len(addrs)),
+		fanout:       min(max(fanout, 1), len(endpoints)),
 		timeout:      timeout,
 		minBackoff:   minBackoff,
 		maxBackoff:   maxBackoff,
 		log:          log,
 		responses:    make(chan []byte, responseQueue),
 		slots:        make(chan struct{}, maxInFlight),
-		conns:        make(map[*net.UDPConn]struct{}),
-		done:         make(chan struct{}),
 		readDeadline: deadline.New(),
 	}
-	for _, a := range addrs {
-		p.resolvers = append(p.resolvers, &resolver{addr: a})
+	p.ctx, p.cancel = context.WithCancel(context.Background())
+	for _, e := range endpoints {
+		p.resolvers = append(p.resolvers, &resolver{endpoint: e, client: NewClient(e, opts)})
 	}
 	return p
 }
@@ -204,15 +205,12 @@ func (p *pool) pick(n int, now time.Time) []*resolver {
 	return picked
 }
 
-// WriteTo sends p as a query to the chosen resolvers. It never blocks.
+// WriteTo sends msg as a query to the chosen resolvers. It never blocks.
 func (p *pool) WriteTo(msg []byte, _ net.Addr) (int, error) {
-	select {
-	case <-p.done:
+	if p.ctx.Err() != nil {
 		return 0, net.ErrClosed
-	default:
 	}
-	q, err := parseQuestion(msg)
-	if err != nil {
+	if _, err := parseQuestion(msg); err != nil {
 		return 0, err
 	}
 	query := append([]byte(nil), msg...)
@@ -222,7 +220,7 @@ func (p *pool) WriteTo(msg []byte, _ net.Addr) (int, error) {
 		default:
 			return len(msg), nil // too many queries in flight: drop
 		}
-		if !p.start(func() { p.query(r, q, query) }) {
+		if !p.start(func() { p.query(r, query) }) {
 			<-p.slots
 			return 0, net.ErrClosed
 		}
@@ -247,35 +245,26 @@ func (p *pool) start(f func()) bool {
 	return true
 }
 
-func (p *pool) query(r *resolver, q question, msg []byte) {
-	conn, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(r.addr))
-	if err != nil {
-		return
-	}
-	if !p.track(conn) {
-		conn.Close()
-		return
-	}
-	defer p.untrack(conn)
+func (p *pool) query(r *resolver, msg []byte) {
+	ctx, cancel := context.WithTimeout(p.ctx, p.timeout)
+	defer cancel()
 
 	r.mu.Lock()
 	r.sent++
 	r.mu.Unlock()
 
-	resp, rtt, err := exchangeOn(conn, q, msg, time.Now().Add(p.timeout))
+	resp, rtt, err := r.client.Exchange(ctx, msg)
 	if err != nil {
-		select {
-		case <-p.done:
+		if p.ctx.Err() != nil {
 			return // closed under us; not the resolver's fault
-		default:
 		}
-		if err == ErrNoAnswer && r.failure(time.Now(), p.minBackoff, p.maxBackoff) {
-			p.log.Info("resolver not answering; setting it aside", "resolver", r.addr)
+		if r.failure(time.Now(), p.minBackoff, p.maxBackoff) {
+			p.log.Info("resolver not answering; setting it aside", "resolver", r.endpoint.String(), "err", err)
 		}
 		return
 	}
 	if r.success(rtt) {
-		p.log.Info("resolver answering again", "resolver", r.addr)
+		p.log.Info("resolver answering again", "resolver", r.endpoint.String())
 	}
 	select {
 	case p.responses <- resp:
@@ -283,46 +272,30 @@ func (p *pool) query(r *resolver, q question, msg []byte) {
 	}
 }
 
-func (p *pool) track(c *net.UDPConn) bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.closed {
-		return false
-	}
-	p.conns[c] = struct{}{}
-	return true
-}
-
-func (p *pool) untrack(c *net.UDPConn) {
-	p.mu.Lock()
-	delete(p.conns, c)
-	p.mu.Unlock()
-	c.Close()
-}
-
 // ReadFrom returns the next answer.
 func (p *pool) ReadFrom(b []byte) (int, net.Addr, error) {
 	select {
 	case resp := <-p.responses:
 		return copy(b, resp), transport.PeerAddr{}, nil
-	case <-p.done:
+	case <-p.ctx.Done():
 		return 0, nil, net.ErrClosed
 	case <-p.readDeadline.Done():
 		return 0, nil, os.ErrDeadlineExceeded
 	}
 }
 
-// Close stops all queries in flight.
+// Close stops all queries in flight and drops the connections to the
+// resolvers.
 func (p *pool) Close() error {
 	p.closeOnce.Do(func() {
-		close(p.done)
 		p.mu.Lock()
 		p.closed = true
-		for c := range p.conns {
-			c.Close()
-		}
 		p.mu.Unlock()
+		p.cancel()
 		p.wg.Wait()
+		for _, r := range p.resolvers {
+			r.client.Close()
+		}
 	})
 	return nil
 }
@@ -334,7 +307,7 @@ func (p *pool) Stats() []ResolverStats {
 	for _, r := range p.resolvers {
 		r.mu.Lock()
 		out = append(out, ResolverStats{
-			Addr: r.addr, RTT: r.srtt, Loss: r.loss, Alive: r.usable(now),
+			Endpoint: r.endpoint, RTT: r.srtt, Loss: r.loss, Alive: r.usable(now),
 			Sent: r.sent, Answered: r.answered,
 		})
 		r.mu.Unlock()

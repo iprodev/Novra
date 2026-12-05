@@ -31,7 +31,9 @@ const usage = `usage:
       print the public key of a private key file
   novra-server link -zone ZONE (-key FILE | -pubkey HEX) -resolver ADDR [-resolver ADDR...]
                     [-protocol novra|dnstt] [-exit relay|socks5] [-name NAME]
-      print a novra:// link for clients
+      print a novra:// link for clients; a resolver is an IP address for
+      DNS over UDP, or tcp://IP, tls://IP, tls://NAME#IP, https://IP/PATH or
+      https://NAME/PATH#IP
   novra-server run -zone ZONE -key FILE [-listen :53] [-protocol novra|dnstt]
                    [-mode relay|pipe] [-upstream HOST:PORT] [-allow-ports 80,443]
                    [-allow-private] [-v]

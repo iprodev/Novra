@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Package e2e runs a Novra client and server against each other over a
-// lossy, delayed network made of real loopback sockets.
+// lossy, delayed network made of real loopback sockets, and over TCP.
 package e2e
 
 import (
@@ -132,20 +132,32 @@ func TestEndToEnd(t *testing.T) {
 	}))
 	defer origin.Close()
 
+	// Which resolvers the client is given.
+	const (
+		lossyUDP    = iota // one, over 5 % loss and 30 ms delay
+		withDeadUDP        // the same, and one that never answers
+		overTCP            // the server's own TCP side
+		mixed              // the lossy one and the TCP one together
+	)
 	cases := []struct {
-		name         string
-		protocol     string
-		mode         string
-		exit         string
-		deadResolver bool
+		name      string
+		protocol  string
+		mode      string
+		exit      string
+		resolvers int
 	}{
 		// Novra's own format, the server relays.
-		{"native relay", "novra", server.ModeRelay, "relay", false},
+		{"native relay", "novra", server.ModeRelay, "relay", lossyUDP},
 		// dnstt-style deployment: the server pipes every stream to a
 		// SOCKS5 proxy, and the client speaks SOCKS5 through the tunnel.
-		{"dnstt pipe to socks5", "dnstt", server.ModePipe, "socks5", false},
+		{"dnstt pipe to socks5", "dnstt", server.ModePipe, "socks5", lossyUDP},
 		// One of the two resolvers never answers; the pool sets it aside.
-		{"native relay with a dead resolver", "novra", server.ModeRelay, "relay", true},
+		{"native relay with a dead resolver", "novra", server.ModeRelay, "relay", withDeadUDP},
+		// Every query on a few TCP connections.
+		{"native relay over TCP", "novra", server.ModeRelay, "relay", overTCP},
+		{"dnstt pipe to socks5 over TCP", "dnstt", server.ModePipe, "socks5", overTCP},
+		// Resolvers of both kinds share the work.
+		{"native relay over UDP and TCP", "novra", server.ModeRelay, "relay", mixed},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -156,11 +168,18 @@ func TestEndToEnd(t *testing.T) {
 			if tc.mode == server.ModePipe {
 				upstream = startSOCKS5(t, ctx)
 			}
-			serverAddr, pub := startServer(t, ctx, tc.protocol, tc.mode, upstream)
-			resolver := newImpairedPath(t, serverAddr, 0.05, 30*time.Millisecond)
-			resolvers := []string{resolver.String()}
-			if tc.deadResolver {
-				resolvers = append([]string{silentResolver(t)}, resolvers...)
+			udp, tcp, pub := startServer(t, ctx, tc.protocol, tc.mode, upstream)
+			lossy := newImpairedPath(t, udp, 0.05, 30*time.Millisecond).String()
+			var resolvers []string
+			switch tc.resolvers {
+			case lossyUDP:
+				resolvers = []string{lossy}
+			case withDeadUDP:
+				resolvers = []string{silentResolver(t), lossy}
+			case overTCP:
+				resolvers = []string{"tcp://" + tcp.String()}
+			case mixed:
+				resolvers = []string{lossy, "tcp://" + tcp.String()}
 			}
 
 			// Go through a share link, as a real client would.
@@ -193,7 +212,7 @@ func TestEndToEnd(t *testing.T) {
 			if sha256.Sum256(got) != sha256.Sum256(body) {
 				t.Fatalf("body differs: got %d bytes, want %d", len(got), len(body))
 			}
-			t.Logf("%d KiB in %v over 5%% loss and 30 ms delay", len(got)>>10, time.Since(start).Round(time.Millisecond))
+			t.Logf("%d KiB in %v", len(got)>>10, time.Since(start).Round(time.Millisecond))
 		})
 	}
 }
@@ -209,7 +228,9 @@ func silentResolver(t *testing.T) string {
 	return c.LocalAddr().String()
 }
 
-func startServer(t *testing.T, ctx context.Context, protocol, mode, upstream string) (*net.UDPAddr, []byte) {
+// startServer runs a server on UDP and TCP and returns both addresses and
+// its public key.
+func startServer(t *testing.T, ctx context.Context, protocol, mode, upstream string) (*net.UDPAddr, *net.TCPAddr, []byte) {
 	t.Helper()
 	priv, pub, err := noise.GenerateKey()
 	if err != nil {
@@ -219,13 +240,17 @@ func startServer(t *testing.T, ctx context.Context, protocol, mode, upstream str
 	if err != nil {
 		t.Fatal(err)
 	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
 	sctx, cancel := context.WithCancel(ctx)
 	done := make(chan error, 1)
 	go func() {
 		done <- server.Serve(sctx, server.Config{
 			Zone: zone, PrivateKey: priv, Protocol: protocol, Mode: mode, Upstream: upstream,
 			Policy: relay.Policy{AllowPrivate: true}, // the test origin is on loopback
-		}, conn, nil)
+		}, conn, ln)
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -233,7 +258,7 @@ func startServer(t *testing.T, ctx context.Context, protocol, mode, upstream str
 			t.Errorf("server: %v", err)
 		}
 	})
-	return conn.LocalAddr().(*net.UDPAddr), pub
+	return conn.LocalAddr().(*net.UDPAddr), ln.Addr().(*net.TCPAddr), pub
 }
 
 func startSOCKS5(t *testing.T, ctx context.Context) string {

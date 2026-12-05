@@ -35,11 +35,19 @@ const usage = `usage:
   novra scan (-link LINK | -zone ZONE [-protocol novra|dnstt])
              [-c 64] [-timeout 4s] [-all] [-top N] <file|->
                                     find resolvers that carry the tunnel; the
-                                    file lists IPs, IP:port or CIDR ranges.
+                                    file lists resolvers and CIDR ranges.
                                     With -link and -top N, print the link
                                     with the N fastest of them.
   novra link decode <link>          print the profile inside a novra:// link
   novra link encode <file|->        print the novra:// link for a profile JSON file
+
+resolvers:
+  192.0.2.1  192.0.2.1:5353         DNS over UDP
+  tcp://192.0.2.1                   DNS over TCP
+  tls://192.0.2.1                   DNS over TLS
+  tls://dns.example#192.0.2.1       the same, with a certificate for a name
+  https://192.0.2.1/dns-query       DNS over HTTPS
+  https://dns.example/dns-query#192.0.2.1
 `
 
 // buildTimeout bounds connecting one chain.

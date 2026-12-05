@@ -7,12 +7,9 @@ package carrier
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
-	"net/netip"
-	"strings"
 	"time"
 
 	"github.com/iprodev/novra/internal/transport"
@@ -30,9 +27,6 @@ var DNSSpec = transport.Spec{
 	New:      newDNS,
 }
 
-// ErrBadResolver is returned for resolver addresses this build cannot use.
-var ErrBadResolver = errors.New("carrier: invalid resolver")
-
 type dnsOptions struct {
 	Resolvers []string `json:"resolvers"`
 	// Fanout sends every query to this many resolvers at once (default 1).
@@ -44,7 +38,7 @@ type dnsOptions struct {
 
 // DNS is the DNS carrier stage.
 type DNS struct {
-	resolvers []netip.AddrPort
+	resolvers []Endpoint
 	fanout    int
 	timeout   time.Duration
 	log       *slog.Logger
@@ -74,45 +68,25 @@ func newDNS(_ context.Context, env transport.Env, _ transport.Stage, raw json.Ra
 	return d, nil
 }
 
-// NewDNS returns a DNS carrier for resolvers given as "udp://IP:port",
-// "IP:port" or a bare IP (port 53). Duplicates are removed.
+// NewDNS returns a DNS carrier for resolvers in any form ParseResolver
+// reads. Duplicates are removed.
 func NewDNS(resolvers []string) (*DNS, error) {
 	if len(resolvers) == 0 {
 		return nil, fmt.Errorf("%w: no resolvers", ErrBadResolver)
 	}
 	d := &DNS{fanout: 1, timeout: defaultQueryTimeout, log: slog.New(slog.DiscardHandler)}
-	seen := make(map[netip.AddrPort]bool)
+	seen := make(map[Endpoint]bool)
 	for _, r := range resolvers {
-		ap, err := ParseResolver(r)
+		e, err := ParseResolver(r)
 		if err != nil {
 			return nil, err
 		}
-		if !seen[ap] {
-			seen[ap] = true
-			d.resolvers = append(d.resolvers, ap)
+		if !seen[e] {
+			seen[e] = true
+			d.resolvers = append(d.resolvers, e)
 		}
 	}
 	return d, nil
-}
-
-// ParseResolver parses a resolver address: "udp://IP:port", "IP:port" or a
-// bare IP, which means port 53.
-func ParseResolver(s string) (netip.AddrPort, error) {
-	rest := strings.TrimSpace(s)
-	if scheme, after, ok := strings.Cut(rest, "://"); ok {
-		if scheme != "udp" {
-			return netip.AddrPort{}, fmt.Errorf("%w: %q: only udp:// resolvers are supported in this version", ErrBadResolver, s)
-		}
-		rest = after
-	}
-	if ip, err := netip.ParseAddr(rest); err == nil {
-		return netip.AddrPortFrom(ip.Unmap(), 53), nil
-	}
-	ap, err := netip.ParseAddrPort(rest)
-	if err != nil || ap.Port() == 0 {
-		return netip.AddrPort{}, fmt.Errorf("%w: %q: want an IP address and optional port", ErrBadResolver, s)
-	}
-	return netip.AddrPortFrom(ap.Addr().Unmap(), ap.Port()), nil
 }
 
 func (d *DNS) Name() string                       { return DNSName }
@@ -120,9 +94,8 @@ func (d *DNS) Capabilities() transport.Capability { return transport.CapLink }
 func (d *DNS) Close() error                       { return nil }
 
 // OpenLink returns a link that sends each query to the healthiest
-// resolvers, every query from its own UDP socket, and accepts only the
-// answers that match. Resolvers that stop answering are set aside and
-// probed again later.
+// resolvers and accepts only the answers that match. Resolvers that stop
+// answering are set aside and probed again later.
 func (d *DNS) OpenLink(_ context.Context) (net.PacketConn, error) {
-	return newPool(d.resolvers, d.fanout, d.timeout, d.log), nil
+	return newPool(d.resolvers, d.fanout, d.timeout, Options{}, d.log), nil
 }

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log/slog"
 	"net"
-	"net/netip"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -40,8 +39,8 @@ func newFakeResolver(t *testing.T, delay time.Duration) *fakeResolver {
 	return f
 }
 
-func (f *fakeResolver) addr() netip.AddrPort {
-	return f.conn.LocalAddr().(*net.UDPAddr).AddrPort()
+func (f *fakeResolver) addr() Endpoint {
+	return Endpoint{Scheme: SchemeUDP, Addr: f.conn.LocalAddr().(*net.UDPAddr).AddrPort()}
 }
 
 func (f *fakeResolver) serve() {
@@ -105,8 +104,8 @@ func query(t *testing.T) ([]byte, uint16) {
 	return msg, queryID
 }
 
-func testPool(addrs []netip.AddrPort, fanout int) *pool {
-	p := newPool(addrs, fanout, 300*time.Millisecond, discardLogger())
+func testPool(resolvers []Endpoint, fanout int) *pool {
+	p := newPool(resolvers, fanout, 300*time.Millisecond, Options{}, discardLogger())
 	p.minBackoff = 200 * time.Millisecond
 	p.maxBackoff = 400 * time.Millisecond
 	return p
@@ -130,9 +129,9 @@ func roundTrip(t *testing.T, p *pool) (uint16, bool) {
 	return got.id, got.id == id
 }
 
-func statsOf(p *pool, a netip.AddrPort) ResolverStats {
+func statsOf(p *pool, e Endpoint) ResolverStats {
 	for _, s := range p.Stats() {
-		if s.Addr == a {
+		if s.Endpoint == e {
 			return s
 		}
 	}
@@ -144,7 +143,7 @@ func TestPoolSetsDeadResolversAsideAndPrefersFastOnes(t *testing.T) {
 	slow := newFakeResolver(t, 120*time.Millisecond)
 	dead := newFakeResolver(t, 0)
 	dead.silent.Store(true)
-	p := testPool([]netip.AddrPort{fast.addr(), slow.addr(), dead.addr()}, 1)
+	p := testPool([]Endpoint{fast.addr(), slow.addr(), dead.addr()}, 1)
 	defer p.Close()
 
 	for i := 0; i < 80; i++ {
@@ -167,7 +166,7 @@ func TestPoolSetsDeadResolversAsideAndPrefersFastOnes(t *testing.T) {
 func TestPoolProbesAndRevivesAResolver(t *testing.T) {
 	r := newFakeResolver(t, 0)
 	r.silent.Store(true)
-	p := testPool([]netip.AddrPort{r.addr()}, 1)
+	p := testPool([]Endpoint{r.addr()}, 1)
 	p.minBackoff = time.Second
 	defer p.Close()
 
@@ -198,7 +197,7 @@ func TestPoolProbesAndRevivesAResolver(t *testing.T) {
 func TestPoolDropsForgedResponses(t *testing.T) {
 	r := newFakeResolver(t, 5*time.Millisecond)
 	r.forge.Store(true)
-	p := testPool([]netip.AddrPort{r.addr()}, 1)
+	p := testPool([]Endpoint{r.addr()}, 1)
 	defer p.Close()
 	for i := 0; i < 10; i++ {
 		id, ok := roundTrip(t, p)
@@ -210,7 +209,7 @@ func TestPoolDropsForgedResponses(t *testing.T) {
 
 func TestPoolFanout(t *testing.T) {
 	a, b := newFakeResolver(t, 5*time.Millisecond), newFakeResolver(t, 5*time.Millisecond)
-	p := testPool([]netip.AddrPort{a.addr(), b.addr()}, 2)
+	p := testPool([]Endpoint{a.addr(), b.addr()}, 2)
 	defer p.Close()
 	msg, _ := query(t)
 	p.WriteTo(msg, nil)
@@ -229,7 +228,7 @@ func TestPoolFanout(t *testing.T) {
 func TestPoolCloseStopsQueriesAndReads(t *testing.T) {
 	r := newFakeResolver(t, 0)
 	r.silent.Store(true)
-	p := testPool([]netip.AddrPort{r.addr()}, 1)
+	p := testPool([]Endpoint{r.addr()}, 1)
 	msg, _ := query(t)
 	p.WriteTo(msg, nil)
 	done := make(chan struct{})
@@ -250,13 +249,15 @@ func TestPoolCloseStopsQueriesAndReads(t *testing.T) {
 	}
 }
 
-func TestExchange(t *testing.T) {
+func TestUDPExchange(t *testing.T) {
 	r := newFakeResolver(t, 5*time.Millisecond)
 	r.forge.Store(true)
 	msg, id := query(t)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	resp, rtt, err := Exchange(ctx, r.addr(), msg)
+	client := NewClient(r.addr(), Options{})
+	defer client.Close()
+	resp, rtt, err := client.Exchange(ctx, msg)
 	if err != nil || rtt <= 0 {
 		t.Fatalf("Exchange: %v (rtt %v)", err, rtt)
 	}
@@ -267,7 +268,7 @@ func TestExchange(t *testing.T) {
 	r.silent.Store(true)
 	ctx, cancel = context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
-	if _, _, err := Exchange(ctx, r.addr(), msg); !errors.Is(err, ErrNoAnswer) {
+	if _, _, err := client.Exchange(ctx, msg); !errors.Is(err, ErrNoAnswer) {
 		t.Errorf("Exchange with a silent resolver: %v", err)
 	}
 }

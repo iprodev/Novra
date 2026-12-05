@@ -77,15 +77,20 @@ func TestScanWritesTheBestResolversIntoTheLink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
-		server.Serve(ctx, server.Config{Zone: "t.example.com", PrivateKey: priv}, conn, nil)
+		server.Serve(ctx, server.Config{Zone: "t.example.com", PrivateKey: priv}, conn, ln)
 		close(done)
 	}()
 	defer func() { cancel(); <-done }()
 
-	// The tunnel server itself works as a "resolver"; the other one is silent.
+	// The tunnel server itself works as a "resolver", over UDP and over
+	// TCP; the third one is silent.
 	silent, _ := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	defer silent.Close()
 	p, err := server.ClientProfile(server.LinkOptions{Zone: "t.example.com", PublicKey: pub, Resolvers: []string{"8.8.8.8"}})
@@ -93,13 +98,14 @@ func TestScanWritesTheBestResolversIntoTheLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	link, _ := config.EncodeLink(p)
-	list := conn.LocalAddr().String() + "\n" + silent.LocalAddr().String() + "  # silent\n"
+	overTCP := "tcp://" + ln.Addr().String()
+	list := conn.LocalAddr().String() + "\n" + silent.LocalAddr().String() + "  # silent\n" + overTCP + "\n"
 
 	status, out, stderr := execute(list, "scan", "-link", link, "-top", "3", "-timeout", "2s", "-")
 	if status != 0 {
 		t.Fatalf("scan: %d %s", status, stderr)
 	}
-	if !strings.Contains(stderr, "1 of 2 resolvers can carry the tunnel") {
+	if !strings.Contains(stderr, "2 of 3 resolvers can carry the tunnel") {
 		t.Errorf("stderr: %s", stderr)
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")
@@ -108,7 +114,8 @@ func TestScanWritesTheBestResolversIntoTheLink(t *testing.T) {
 	if err != nil {
 		t.Fatalf("output link: %v\n%s", err, out)
 	}
-	if opts := string(got.Chains[0].Carrier.Options); !strings.Contains(opts, conn.LocalAddr().String()) || strings.Contains(opts, "8.8.8.8") {
+	if opts := string(got.Chains[0].Carrier.Options); !strings.Contains(opts, `"`+conn.LocalAddr().String()+`"`) ||
+		!strings.Contains(opts, `"`+overTCP+`"`) || strings.Contains(opts, "8.8.8.8") {
 		t.Errorf("resolvers in the new link: %s", opts)
 	}
 

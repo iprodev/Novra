@@ -77,6 +77,10 @@ func scanCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 		return errors.New("no resolvers to scan")
 	}
 	fmt.Fprintf(stderr, "scanning %d resolvers for %s\n", len(targets), zone)
+	width := 0
+	for _, target := range targets {
+		width = max(width, len(target.String()))
+	}
 
 	var usable []scan.Result
 	scan.Scan(ctx, targets, scan.Options{Zone: zone, Profile: wire, Timeout: *timeout, Concurrency: *concurrency},
@@ -88,9 +92,9 @@ func scanCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 				if r.Hijacks {
 					note = "  (answers names that do not exist)"
 				}
-				fmt.Fprintf(stdout, "ok    %-22s %6dms%s\n", r.Resolver, r.RTT.Milliseconds(), note)
+				fmt.Fprintf(stdout, "ok    %-*s %6dms%s\n", width, r.Resolver, r.RTT.Milliseconds(), note)
 			case *all:
-				fmt.Fprintf(stdout, "fail  %-22s %v\n", r.Resolver, r.Err)
+				fmt.Fprintf(stdout, "fail  %-*s %v\n", width, r.Resolver, r.Err)
 			}
 		})
 	if ctx.Err() != nil {
