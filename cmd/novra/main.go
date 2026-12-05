@@ -22,6 +22,7 @@ import (
 	"github.com/iprodev/novra/internal/builtin"
 	"github.com/iprodev/novra/internal/chain"
 	"github.com/iprodev/novra/internal/config"
+	"github.com/iprodev/novra/internal/hostdns"
 	"github.com/iprodev/novra/internal/socks5"
 	"github.com/iprodev/novra/internal/transport"
 	"github.com/iprodev/novra/internal/version"
@@ -78,6 +79,7 @@ const buildTimeout = 60 * time.Second
 var errUsage = errors.New("usage")
 
 func main() {
+	hostdns.Install()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	os.Exit(run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
