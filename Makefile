@@ -16,7 +16,7 @@ TARGETS := linux/amd64 linux/arm64 linux/arm linux/mips/softfloat linux/mipsle/s
 
 SPDX := // SPDX-License-Identifier: AGPL-3.0-or-later
 
-.PHONY: all build test race vet fmt fmt-check license-check fuzz cross clean
+.PHONY: all build test race vet fmt fmt-check license-check header-check deps-check fuzz cross clean
 
 all: fmt-check license-check vet test build
 
@@ -39,13 +39,23 @@ fmt:
 fmt-check:
 	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 
-license-check:
+license-check: header-check deps-check
+
+# Every Go file starts with the SPDX line.
+header-check:
 	@bad=$$(find . -name '*.go' -not -path './.git/*' | sort | while read -r f; do \
 	  [ "$$(head -n 1 "$$f")" = "$(SPDX)" ] || echo "$$f"; done); \
 	if [ -n "$$bad" ]; then echo "missing SPDX header:"; echo "$$bad"; exit 1; fi
 
+# Every linked dependency is permissively licensed.
+deps-check:
+	@./scripts/check-dep-licenses.sh
+
+FUZZTIME ?= 30s
+
 fuzz:
-	$(GO) test -run '^$$' -fuzz FuzzDecodeLink -fuzztime 30s ./internal/config
+	$(GO) test -run '^$$' -fuzz FuzzDecodeLink -fuzztime $(FUZZTIME) ./internal/config
+	$(GO) test -run '^$$' -fuzz FuzzParse -fuzztime $(FUZZTIME) ./internal/dnswire
 
 cross:
 	@set -e; for t in $(TARGETS); do \
