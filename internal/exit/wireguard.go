@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"golang.zx2c4.com/wireguard/device"
-	"golang.zx2c4.com/wireguard/tun/netstack"
 
+	"github.com/iprodev/novra/internal/netstack"
 	"github.com/iprodev/novra/internal/transport"
 )
 
@@ -79,7 +79,7 @@ type wireGuardOptions struct {
 // wireGuard is the WireGuard exit stage.
 type wireGuard struct {
 	dev      *device.Device
-	net      *netstack.Net
+	net      *netstack.Stack
 	endpoint transport.Address
 }
 
@@ -147,14 +147,14 @@ func newWireGuard(_ context.Context, env transport.Env, below transport.Stage, r
 	}
 	log = log.With("component", WarpWGName)
 
-	tun, stack, err := netstack.CreateNetTUN(addresses, resolvers, mtu)
+	stack, err := netstack.New(addresses, resolvers, mtu)
 	if err != nil {
 		return nil, fmt.Errorf("exit %s: %w", WarpWGName, err)
 	}
 	bind := newLinkBind(func(ctx context.Context) (net.PacketConn, error) {
 		return dialer.DialPacket(ctx, endpoint)
 	}, endpoint.String(), reserved, log)
-	dev := device.NewDevice(tun, bind, &device.Logger{
+	dev := device.NewDevice(stack.TUN(), bind, &device.Logger{
 		Verbosef: func(format string, args ...any) { log.Debug(fmt.Sprintf(format, args...)) },
 		Errorf:   func(format string, args ...any) { log.Warn(fmt.Sprintf(format, args...)) },
 	})

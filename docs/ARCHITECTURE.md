@@ -527,9 +527,13 @@ over that virtual connection.
   of Novra's own, which opens the path when the tunnel is set up, reopens it
   when it is lost, and keeps WARP's three reserved bytes. Handshake
   obfuscation is planned.
-- A user-space netstack (gVisor) inside either exit turns the tunnel's
-  packets back into the streams and datagrams asked for; names are looked up
-  inside the tunnel.
+- A user-space netstack (gVisor, set up in `internal/netstack`) inside
+  either exit turns the tunnel's packets back into the streams and datagrams
+  asked for; names are looked up inside the tunnel. Its TCP finds loss by
+  duplicate acknowledgements and the retransmission timer, with RACK turned
+  off: gVisor's RACK does badly on the loss a tunnel produces, to the point
+  of uploads that hang for good (the reasons and numbers are with the option
+  in the code).
 - **Exits on exits.** A chain may name further exits below the top one with
   `"via"`, top down: `warp-wg` via `relay` is WireGuard through the relay,
   and `warp-masque` via `relay` is QUIC through it.
@@ -748,7 +752,7 @@ internal/
   warp/             WARP registration, handshake probe and endpoint scan
   masque/           WARP's MASQUE tunnel: QUIC, and the HTTP/3 it needs
   hostdns/          host name lookups on Android, where Go finds no resolver
-  netstack/         gVisor glue, TUN abstraction
+  netstack/         the user-space TCP/IP stack (gVisor) as exits use it; TUN later
   ingress/          tun, socks5, httpproxy
   router/           rules and decisions
   discovery/        resolver scanner, edge scanner, ladder
