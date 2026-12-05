@@ -52,7 +52,7 @@ These rules exist so the codebase reads as one thing written by one mind.
    `VpnService` shim.
 2. **No subprocesses, no vendored forks, no submodules.** Third-party code
    enters only through `go.mod` with a pinned version and a permissive licence
-   (MIT, BSD, Apache-2.0, ISC, CC0).
+   compatible with Novra's AGPL-3.0 (MIT, BSD, Apache-2.0, ISC, CC0); see §16.4.
 3. **Composition over special cases.** Every layer consumes the capabilities of
    the layer below and offers capabilities upward (§4). A new protocol means one
    new implementation, registered by name.
@@ -548,7 +548,8 @@ code; the tree never holds empty placeholders.
 
 ### 16.1 Planned Go dependencies
 
-Each is added in the milestone that first needs it; CI checks licences.
+Each is added in the milestone that first needs it, after its licence is
+checked against §16.4.
 
 | Module                              | Use                          | Licence    |
 |-------------------------------------|------------------------------|------------|
@@ -574,6 +575,20 @@ description (public domain).
 
 Oblivion, Aether, dnstt, dnstt_xyz_app, SlipNet, NoizDNS, VayDNS,
 slipstream-rust, SlipStreamGUI.
+
+### 16.4 Licence
+
+Novra is licensed under **AGPL-3.0-or-later**.
+
+- Every Go file starts with `// SPDX-License-Identifier: AGPL-3.0-or-later`;
+  `make license-check` enforces it in CI.
+- Dependencies must be permissively licensed (MIT, BSD, Apache-2.0, ISC, CC0).
+  GPL-only or proprietary dependencies are not accepted.
+- The AGPL's network clause applies to `novra-server`: whoever runs a modified
+  server that others connect to must offer those users the modified source.
+  Unmodified builds need nothing beyond a link to this repository.
+- Copyright is held collectively as "The Novra Authors"; no personal names
+  appear in source headers.
 
 ---
 
@@ -624,6 +639,5 @@ slipstream-rust, SlipStreamGUI.
 
 ## 20. Open decisions
 
-- Licence for Novra itself.
 - Distribution channels (GitHub releases, Telegram, F-Droid, direct APK sharing).
 - Whether `compat` ships in M1 or M2.

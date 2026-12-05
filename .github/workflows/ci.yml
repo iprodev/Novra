@@ -18,6 +18,8 @@ jobs:
           go-version-file: go.mod
       - name: gofmt
         run: make fmt-check
+      - name: licence headers
+        run: make license-check
       - name: vet
         run: make vet
       - name: test

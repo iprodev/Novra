@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Command novra is the Novra command-line client.
 //
 // In milestone M0 it handles share links; connecting arrives with the

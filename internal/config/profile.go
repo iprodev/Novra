@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Package config defines the profile schema shared by every frontend, the
 // engine and share links. See docs/ARCHITECTURE.md, section 12.
 package config

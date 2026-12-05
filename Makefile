@@ -14,9 +14,11 @@ COMMANDS  := $(notdir $(wildcard cmd/*))
 TARGETS := linux/amd64 linux/arm64 linux/arm linux/mips/softfloat linux/mipsle/softfloat \
            windows/amd64 windows/arm64 darwin/amd64 darwin/arm64 android/arm64
 
-.PHONY: all build test race vet fmt fmt-check fuzz cross clean
+SPDX := // SPDX-License-Identifier: AGPL-3.0-or-later
 
-all: fmt-check vet test build
+.PHONY: all build test race vet fmt fmt-check license-check fuzz cross clean
+
+all: fmt-check license-check vet test build
 
 build:
 	@mkdir -p bin
@@ -36,6 +38,11 @@ fmt:
 
 fmt-check:
 	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+
+license-check:
+	@bad=$$(find . -name '*.go' -not -path './.git/*' | sort | while read -r f; do \
+	  [ "$$(head -n 1 "$$f")" = "$(SPDX)" ] || echo "$$f"; done); \
+	if [ -n "$$bad" ]; then echo "missing SPDX header:"; echo "$$bad"; exit 1; fi
 
 fuzz:
 	$(GO) test -run '^$$' -fuzz FuzzDecodeLink -fuzztime 30s ./internal/config

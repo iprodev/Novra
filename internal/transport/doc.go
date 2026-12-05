@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Package transport defines the vocabulary every Novra connection is built
 // from: addresses, capabilities, stages and the registry that turns profile
 // names into stage constructors.

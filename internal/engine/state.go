@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Package engine owns the lifecycle of a connection: which chain is active,
 // how it got there and what happens when it breaks.
 //

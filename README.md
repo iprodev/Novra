@@ -55,4 +55,10 @@ engine and server are Go; the app UI is Flutter; Android adds a thin Kotlin
 
 ## Licence
 
-To be decided.
+Copyright © 2026 The Novra Authors.
+
+Novra is free software under the [GNU Affero General Public License v3.0 or
+later](LICENSE). You may use, study, change and share it. If you distribute it,
+or run a modified version that others use over a network (for example a
+modified `novra-server`), you must offer them the source code of your version
+under the same licence.
