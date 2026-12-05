@@ -3,11 +3,16 @@
 package warp
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"io"
 	"net/http"
@@ -163,9 +168,19 @@ func TestRegisterFailures(t *testing.T) {
 }
 
 func TestEnrollMASQUE(t *testing.T) {
-	api := &fakeAPI{answer: goodAnswer, masque: `{"id": "device-1",
-	  "config": {"peers": [{"public_key": "-----BEGIN PUBLIC KEY-----\nMFkw…\n-----END PUBLIC KEY-----\n", "endpoint": {"v4": "162.159.198.2:0"}}],
-	             "interface": {"addresses": {"v4": "172.16.0.2", "v6": "2606:4700:110:8a36:df92:102a:9602:fa18"}}}}`}
+	// The endpoint's key, the way the API gives it for a MASQUE device.
+	endpointKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spki, _ := x509.MarshalPKIXPublicKey(&endpointKey.PublicKey)
+	inPEM, _ := json.Marshal(string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: spki})))
+	answer := func(publicKey string) string {
+		return `{"id": "device-1",
+	  "config": {"peers": [{"public_key": ` + publicKey + `, "endpoint": {"v4": "162.159.198.2:0"}}],
+	             "interface": {"addresses": {"v4": "172.16.0.2", "v6": "2606:4700:110:8a36:df92:102a:9602:fa18"}}}}`
+	}
+	api := &fakeAPI{answer: goodAnswer, masque: answer(string(inPEM))}
 	srv := httptest.NewServer(api)
 	defer srv.Close()
 	client := &Client{BaseURL: srv.URL}
@@ -180,6 +195,11 @@ func TestEnrollMASQUE(t *testing.T) {
 	if m.Endpoint.String() != "162.159.198.2:443" || len(m.Addresses) != 2 {
 		t.Errorf("MASQUE device %+v", m)
 	}
+	// The endpoint's key comes back as the pin a certificate with that
+	// key has.
+	if pin := sha256.Sum256(spki); !bytes.Equal(m.EndpointPin, pin[:]) {
+		t.Errorf("endpoint pin %x, want %x", m.EndpointPin, pin)
+	}
 	// What went up is the public half of the key that came back, as
 	// SubjectPublicKeyInfo, under the bearer token.
 	key, err := x509.ParsePKCS8PrivateKey(m.PrivateKey)
@@ -190,6 +210,16 @@ func TestEnrollMASQUE(t *testing.T) {
 	if api.patched["key"] != base64.StdEncoding.EncodeToString(want) || api.patched["key_type"] != "secp256r1" ||
 		api.patched["tunnel_type"] != "masque" || api.auth != "Bearer secret-token" {
 		t.Errorf("enrolment: Authorization %q, body %v", api.auth, api.patched)
+	}
+
+	// A key that cannot be read is no reason to fail: the tunnel has the
+	// pins it knows.
+	for _, key := range []string{`""`, `"bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo="`, `"-----BEGIN PUBLIC KEY-----\nMFkw\n-----END PUBLIC KEY-----\n"`} {
+		api.masque = answer(key)
+		m, err := client.EnrollMASQUE(context.Background(), d)
+		if err != nil || m.EndpointPin != nil {
+			t.Errorf("endpoint key %s: pin %x, %v", key, m.EndpointPin, err)
+		}
 	}
 
 	api.masque = `{"id": "device-1", "config": {"peers": [], "interface": {"addresses": {"v4": "172.16.0.2"}}}}`

@@ -14,11 +14,13 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -240,6 +242,11 @@ type MASQUE struct {
 	Endpoint netip.AddrPort
 	// Addresses are the device's addresses inside the tunnel.
 	Addresses []netip.Addr
+	// EndpointPin is the SHA-256 of the SubjectPublicKeyInfo of the key
+	// the API says the endpoint presents, or nil if it named none that
+	// can be read. No authority signs the endpoint's certificate, so
+	// this is what there is to know it by.
+	EndpointPin []byte
 }
 
 // EnrollMASQUE gives a registered device a fresh key for MASQUE and returns
@@ -272,6 +279,15 @@ func (c *Client) EnrollMASQUE(ctx context.Context, d *Device) (*MASQUE, error) {
 	}
 	if m.Addresses, err = acc.addresses(); err != nil {
 		return nil, err
+	}
+	// For a MASQUE device the peer's key is a public key in PEM.
+	if block, _ := pem.Decode([]byte(acc.Config.Peers[0].PublicKey)); block != nil {
+		if key, err := x509.ParsePKIXPublicKey(block.Bytes); err == nil {
+			if der, err := x509.MarshalPKIXPublicKey(key); err == nil {
+				pin := sha256.Sum256(der)
+				m.EndpointPin = pin[:]
+			}
+		}
 	}
 	return m, nil
 }
