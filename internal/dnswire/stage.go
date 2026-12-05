@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package dnswire
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"strings"
+
+	"github.com/iprodev/novra/internal/transport"
+)
+
+// StageName is the name of the DNS wire stage in profiles.
+const StageName = "dns"
+
+// StageSpec registers the DNS wire stage: it turns a link to resolvers into
+// a link to the tunnel server.
+var StageSpec = transport.Spec{
+	Kind:     transport.KindWire,
+	Name:     StageName,
+	Requires: transport.CapLink,
+	Provides: transport.CapLink,
+	New:      newStage,
+}
+
+// stageOptions are the profile options of the wire stage.
+type stageOptions struct {
+	Profile string `json:"profile"`
+	Zone    string `json:"zone"`
+	// Record is the downstream record type. Only TXT exists in this
+	// version; the field is accepted so profiles can name it.
+	Record string `json:"record"`
+}
+
+type stage struct {
+	below transport.Linker
+	cfg   ClientConfig
+}
+
+func newStage(_ context.Context, env transport.Env, below transport.Stage, raw json.RawMessage) (transport.Stage, error) {
+	linker, ok := below.(transport.Linker)
+	if !ok {
+		return nil, fmt.Errorf("dnswire: stage below (%T) offers no link", below)
+	}
+	var opts stageOptions
+	if err := transport.DecodeOptions(raw, &opts); err != nil {
+		return nil, err
+	}
+	zone, err := ParseZone(opts.Zone)
+	if err != nil {
+		return nil, err
+	}
+	profile, err := ProfileByName(opts.Profile)
+	if err != nil {
+		return nil, err
+	}
+	if r := strings.ToUpper(opts.Record); r != "" && r != "TXT" {
+		return nil, fmt.Errorf("dnswire: record type %q is not supported yet", opts.Record)
+	}
+	logger := env.Logger
+	if logger != nil {
+		logger = logger.With("component", "dnswire", "zone", zone.String())
+	}
+	return &stage{below: linker, cfg: ClientConfig{Zone: zone, Profile: profile, Logger: logger}}, nil
+}
+
+func (s *stage) Name() string                       { return StageName }
+func (s *stage) Capabilities() transport.Capability { return transport.CapLink }
+func (s *stage) Close() error                       { return nil }
+
+// OpenLink opens a link from the stage below and runs a tunnel client over
+// it. Each link has its own client ID.
+func (s *stage) OpenLink(ctx context.Context) (net.PacketConn, error) {
+	link, err := s.below.OpenLink(ctx)
+	if err != nil {
+		return nil, err
+	}
+	conn, err := NewClientConn(link, s.cfg)
+	if err != nil {
+		link.Close()
+		return nil, err
+	}
+	return conn, nil
+}
