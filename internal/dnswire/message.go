@@ -195,6 +195,20 @@ func buildResponse(q query, rcode dnsmessage.RCode, authoritative bool, txt []by
 	return b.Finish()
 }
 
+// headerTC is the TC (truncated) bit in the third byte of a DNS header.
+const headerTC = 0x02
+
+// buildTruncated answers q with no records and the TC bit set, which tells
+// the requester to ask again over TCP.
+func buildTruncated(q query) ([]byte, error) {
+	resp, err := buildResponse(q, dnsmessage.RCodeSuccess, true, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp[2] |= headerTC
+	return resp, nil
+}
+
 // splitTXT splits p into TXT character-strings of at most 255 bytes. An
 // empty p becomes one empty string, because TXT RDATA holds at least one.
 func splitTXT(p []byte) []string {

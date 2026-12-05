@@ -80,7 +80,7 @@ func TestScanWritesTheBestResolversIntoTheLink(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
-		server.Serve(ctx, server.Config{Zone: "t.example.com", PrivateKey: priv}, conn)
+		server.Serve(ctx, server.Config{Zone: "t.example.com", PrivateKey: priv}, conn, nil)
 		close(done)
 	}()
 	defer func() { cancel(); <-done }()

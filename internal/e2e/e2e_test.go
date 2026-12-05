@@ -225,7 +225,7 @@ func startServer(t *testing.T, ctx context.Context, protocol, mode, upstream str
 		done <- server.Serve(sctx, server.Config{
 			Zone: zone, PrivateKey: priv, Protocol: protocol, Mode: mode, Upstream: upstream,
 			Policy: relay.Policy{AllowPrivate: true}, // the test origin is on loopback
-		}, conn)
+		}, conn, nil)
 	}()
 	t.Cleanup(func() {
 		cancel()

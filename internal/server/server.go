@@ -32,7 +32,7 @@ const (
 // Config configures a server.
 type Config struct {
 	Zone string
-	// Listen is the UDP address for DNS, normally ":53".
+	// Listen is the address for DNS, on both UDP and TCP, normally ":53".
 	Listen     string
 	PrivateKey []byte
 	// Protocol is session.ProtocolNovra or session.ProtocolDnstt. It
@@ -85,7 +85,8 @@ func profileFor(protocol string) (dnswire.Profile, error) {
 	return nil, fmt.Errorf("unknown protocol %q", protocol)
 }
 
-// Run listens on cfg.Listen and serves until ctx is cancelled.
+// Run listens on cfg.Listen, on UDP and TCP, and serves until ctx is
+// cancelled.
 func Run(ctx context.Context, cfg Config) error {
 	if err := cfg.Validate(); err != nil {
 		return err
@@ -98,13 +99,25 @@ func Run(ctx context.Context, cfg Config) error {
 	if err != nil {
 		return err
 	}
-	return Serve(ctx, cfg, conn)
+	ln, err := net.Listen("tcp", listen)
+	if err != nil {
+		conn.Close()
+		return err
+	}
+	return Serve(ctx, cfg, conn, ln)
 }
 
-// Serve serves on an already open DNS socket, which it closes on return.
-func Serve(ctx context.Context, cfg Config, conn net.PacketConn) error {
-	if err := cfg.Validate(); err != nil {
+// Serve serves on an already open DNS socket and, unless ln is nil, on a
+// TCP listener as well. It closes both on return.
+func Serve(ctx context.Context, cfg Config, conn net.PacketConn, ln net.Listener) error {
+	closeAll := func() {
 		conn.Close()
+		if ln != nil {
+			ln.Close()
+		}
+	}
+	if err := cfg.Validate(); err != nil {
+		closeAll()
 		return err
 	}
 	log := cfg.Logger
@@ -116,10 +129,10 @@ func Serve(ctx context.Context, cfg Config, conn net.PacketConn) error {
 	prologue, _ := session.PrologueFor(cfg.Protocol)
 
 	dns, err := dnswire.NewServer(conn, dnswire.ServerConfig{
-		Zone: zone, Profile: profile, Logger: log.With("component", "dnswire"),
+		Zone: zone, Profile: profile, Listener: ln, Logger: log.With("component", "dnswire"),
 	})
 	if err != nil {
-		conn.Close()
+		closeAll()
 		return err
 	}
 
