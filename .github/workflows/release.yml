@@ -1,0 +1,107 @@
+name: release
+
+# Releases are cut from the Actions tab or the REST API (workflow_dispatch).
+# The workflow creates the tag itself, then tests, builds and publishes in
+# the same run: a tag pushed with GITHUB_TOKEN would not trigger another
+# workflow. Pushing a tag by hand also works.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version part to increase when no exact version is given
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      version:
+        description: Exact version, e.g. v0.2.0 (empty = bump the latest)
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: v
+        env:
+          EVENT: ${{ github.event_name }}
+          BUMP: ${{ inputs.bump }}
+          EXACT: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = push ]; then
+            tag="$GITHUB_REF_NAME"
+          elif [ -n "$EXACT" ]; then
+            tag="$EXACT"
+            [[ "$tag" == v* ]] || tag="v$tag"
+          else
+            last=$(git tag -l 'v*.*.*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
+            IFS=. read -r major minor patch <<<"${last:-v0.0.0}"
+            major=${major#v}
+            case "$BUMP" in
+              major) major=$((major + 1)); minor=0; patch=0 ;;
+              minor) minor=$((minor + 1)); patch=0 ;;
+              *)     patch=$((patch + 1)) ;;
+            esac
+            tag="v$major.$minor.$patch"
+          fi
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
+            echo "not a semantic version: $tag" >&2
+            exit 1
+          fi
+          if [ "$EVENT" != push ]; then
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              echo "tag $tag already exists" >&2
+              exit 1
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$tag" -m "$tag"
+            git push origin "$tag"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: check
+        run: make fmt-check license-check vet race
+      - name: build
+        run: |
+          set -euo pipefail
+          make cross VERSION="$TAG" DATE="$(git log -1 --format=%cI)"
+          cd dist
+          sha256sum * > sha256sums.txt
+          cat sha256sums.txt
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          flags=(--verify-tag --generate-notes --title "Novra $TAG")
+          # Tags like v0.2.0-rc1 are pre-releases; plain versions become
+          # "latest", so releases/latest/download/<file> links keep working.
+          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" dist/* "${flags[@]}"

@@ -28,6 +28,21 @@ wire format and works with stock dnstt clients and servers in both
 directions. Next up: resolver pools, DoH/DoT and the resolver scanner (M2),
 then WARP (M3). See the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
 
+## Download
+
+Every release on the [Releases page](https://github.com/iprodev/Novra/releases)
+has static binaries for Linux (including MIPS routers), Windows, macOS and
+Android, with SHA-256 checksums in `sha256sums.txt`. On a phone, the Android
+binary runs in [Termux](https://termux.dev):
+
+```sh
+curl -LO https://github.com/iprodev/Novra/releases/latest/download/novra-android-arm64
+chmod +x novra-android-arm64
+./novra-android-arm64 connect 'novra://…'
+```
+
+On a 64-bit Linux server, take `novra-server-linux-amd64` (or `-arm64`).
+
 ## Quick start
 
 **Server** (a VPS outside the censored network). Point an `NS` record for the
