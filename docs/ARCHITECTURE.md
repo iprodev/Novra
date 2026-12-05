@@ -115,7 +115,7 @@ stage below it.
 | Stage       | Question it answers                         | Implemented (M1)   | Planned                                    |
 |-------------|---------------------------------------------|--------------------|--------------------------------------------|
 | **Carrier** | How do bytes physically leave the device?   | `dns` (UDP)        | `direct`; `dns` over TCP, DoT, DoH         |
-| **Wire**    | How are datagrams encoded on that carrier?  | `dns` (`native`, `compat`, stealth names) | more record types |
+| **Wire**    | How are datagrams encoded on that carrier?  | `dns` (`native`, `compat`, stealth names, TXT or AAAA answers) | further record types |
 | **Session** | Reliability, encryption, multiplexing       | `noise-kcp`        | `quic`                                     |
 | **Exit**    | Who finally talks to the internet?          | `relay`, `socks5`  | `warp-masque`, `warp-wg`, `direct`         |
 
@@ -190,10 +190,15 @@ stages up, validates the chain, builds it bottom-up and warms it.
   TUN device into TCP streams and UDP flows. The TUN file descriptor comes from
   `VpnService` on Android, Wintun on Windows, `utun` on macOS and
   `/dev/net/tun` on Linux.
-- **SOCKS5** with `CONNECT` and `UDP ASSOCIATE`, and **HTTP CONNECT**, for
-  per-app use and for sharing over the LAN.
-- **LAN sharing** binds the proxies to a chosen interface. It is off by default
-  and requires a username and password when enabled.
+- **SOCKS5** with `CONNECT` and `UDP ASSOCIATE` (implemented), and
+  **HTTP CONNECT** (planned), for per-app use and for sharing over the LAN.
+  With `UDP ASSOCIATE` every destination a client sends to gets a flow of its
+  own through the tunnel, up to 64 at a time and closed after a minute of
+  silence; answers come only from where datagrams were sent. Fragments are
+  not supported.
+- **LAN sharing** binds the proxy to a chosen address. It is off by default
+  and requires a username and password (RFC 1929):
+  `novra connect -listen 0.0.0.0:1080 -auth USER:PASSWORD`.
 
 ### 5.2 DNS inside the tunnel
 
@@ -381,8 +386,25 @@ Downstream payload: repeated `{ uvarint length, bytes }`.
   packet size is 140 (`native`) or 133 (`compat`, the same as dnstt). A
   response carries up to 932 bytes of downstream packets.
 
-Downstream data is carried in a `TXT` answer. Other record types (`NULL`,
-`CNAME`, `A`/`AAAA`) are planned for resolvers that mangle TXT.
+**Record types.** The client chooses the type of record its answers come in by
+the type of its queries (`"record"` on the wire stage), and the server answers
+in kind without any setting:
+
+| Record | Packets per response | Why                                                         |
+|--------|----------------------|-------------------------------------------------------------|
+| `txt`  | 932 bytes            | The most room. Default.                                     |
+| `aaaa` | 458 bytes            | Gets through resolvers that block or throttle TXT, which is also what rules against tunnels look at first; every device asks for AAAA all the time. |
+
+An AAAA record carries data as an address: a lead byte (`26`) that keeps it in
+global unicast space, where no resolver filters it out as private; the
+position of the record among its siblings, because resolvers reorder record
+sets and drop duplicates; and 14 bytes of data. The data of all records in
+order is a two-byte length, the payload, and zero padding. A set with a record
+missing, doubled or foreign is refused. Because clients of both kinds share a
+server, the largest downstream packet is decided per client.
+
+`NULL` and `CNAME` are not planned for now: `NULL` is rarer in real traffic
+than TXT, and `CNAME` answers make resolvers chase the target.
 
 ### 7.3 Answering like an ordinary server
 
@@ -391,14 +413,17 @@ The server only ever answers like an authoritative server would:
 | Query                                         | Answer                      |
 |-----------------------------------------------|-----------------------------|
 | outside the zone                              | `REFUSED`                   |
-| inside the zone, type other than TXT, or apex | `NOERROR`, no data          |
+| inside the zone, type other than TXT and AAAA, or apex | `NOERROR`, no data |
 | TXT that does not decode as tunnel traffic    | `NXDOMAIN`                  |
+| AAAA that does not decode as tunnel traffic   | `NOERROR`, no data          |
 | tunnel query over UDP, requester takes < 1232 bytes | truncated (`TC`), no data |
-| tunnel query                                  | `NOERROR` with a TXT answer |
+| tunnel query                                  | `NOERROR` with TXT or AAAA records, as asked |
 
 Answering "no data" rather than `NXDOMAIN` for other types matters: resolvers
 that minimise query names (RFC 9156) first ask for the shorter names, and an
-`NXDOMAIN` there would stop them from ever sending the tunnel query.
+`NXDOMAIN` there would stop them from ever sending the tunnel query. For
+the same reason an AAAA name that does not decode has no data instead of not
+existing: address types are what minimising resolvers ask with.
 
 The server answers on UDP and on TCP (RFC 7766). On TCP, many queries may be
 under way on one connection and each is answered when it is ready, in any
@@ -439,7 +464,12 @@ over that virtual connection.
   means is up to the exit above it:
   - **`relay`** starts each stream with a request (version, command, address)
     and waits for a one-byte reply code; the codes are SOCKS5's, so a local
-    SOCKS5 client sees the server's real error.
+    SOCKS5 client sees the server's real error. Command 1 makes the stream a
+    TCP connection to the address. Command 2 makes it carry datagrams to and
+    from the address, each with a two-byte length in front: the server opens
+    a UDP socket connected to that one destination, under the same policy as
+    TCP, and closes it after two minutes of silence. So the exit offers
+    datagrams (`CapDatagram`) as well as streams.
   - **`socks5`** speaks SOCKS5 over the stream, for servers that forward to a
     SOCKS5 proxy, as dnstt deployments usually do.
 - UDP over the tunnel is planned.
@@ -498,7 +528,7 @@ probes, stopping at the first that fails:
 |--------------|--------------------------------------------------------------------------------|
 | reach        | an `A` query for a random name in the zone comes back `NOERROR`; only the tunnel server answers that way (§7.3), so the resolver reaches it |
 | long names   | the same with the longest name the tunnel will send: 253 characters, or about half with stealth names |
-| tunnel       | a real tunnel poll comes back with a TXT answer, so answers of the tunnel's type and size get through |
+| tunnel       | a real tunnel poll comes back with an answer in the record type the tunnel will use (TXT or AAAA), so answers of its type and size get through |
 | hijacking    | informational: whether a name under `.invalid` gets invented records           |
 
 Every name is random, so caching cannot fake a pass. Input is a list of
@@ -638,7 +668,7 @@ novra-server link -zone t.example.com -key server.key -resolver 8.8.8.8 -resolve
 ```
 
 A client connects with `novra connect 'novra://…'` and gets a SOCKS5 proxy on
-`127.0.0.1:1080`.
+`127.0.0.1:1080`, for TCP and, with the relay exit, UDP.
 
 ---
 
@@ -815,7 +845,7 @@ Novra is licensed under **AGPL-3.0-or-later**.
 | **M2a**   | Resolver pool with health scoring, setting aside, probing and fan-out; resolver scanner and `novra scan`; release workflow. | done |
 | **M2b**   | Resolvers over TCP, DoT and DoH; pool exploration; server on TCP/53, with truncation so that requesters with small UDP sizes come back over TCP. | done |
 | **M2c**   | Browser TLS handshake towards TLS and HTTPS resolvers (uTLS); stealth query names; cover traffic; per-resolver rate limit. | done |
-| **M2d**   | More record types for answers; UDP over the tunnel; SOCKS5 authentication for LAN sharing. |        |
+| **M2d**   | Answers in AAAA records; UDP over the tunnel (relay command, datagram capability, SOCKS5 `UDP ASSOCIATE`); SOCKS5 username and password for LAN sharing. | done |
 | **M3**    | WARP registration; `warp-masque` over HTTP/3 and HTTP/2; `warp-wg`; WARP over DNS.      |        |
 | **M4**    | `novrad` service; control API; TUN ingress with netstack; router with domestic bypass.  |        |
 | **M5**    | Android: Kotlin shim, gomobile bindings, Flutter UI (Persian and English, RTL).         |        |
