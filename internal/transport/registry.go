@@ -3,24 +3,56 @@
 package transport
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"sync"
 )
 
-// Errors returned by Registry.
+// Errors returned by Registry and DecodeOptions.
 var (
-	ErrDuplicate = errors.New("transport: stage already registered")
-	ErrUnknown   = errors.New("transport: unknown stage")
-	ErrBadSpec   = errors.New("transport: invalid stage spec")
+	ErrDuplicate  = errors.New("transport: stage already registered")
+	ErrUnknown    = errors.New("transport: unknown stage")
+	ErrBadSpec    = errors.New("transport: invalid stage spec")
+	ErrBadOptions = errors.New("transport: invalid stage options")
 )
+
+// Env carries what every stage may need from its surroundings.
+type Env struct {
+	Logger *slog.Logger
+}
 
 // Factory builds a stage on top of below, which is nil for carriers.
 // options is the stage's JSON object from the profile.
-type Factory func(ctx context.Context, below Stage, options json.RawMessage) (Stage, error)
+type Factory func(ctx context.Context, env Env, below Stage, options json.RawMessage) (Stage, error)
+
+// DecodeOptions decodes a stage's JSON options into v, rejecting unknown
+// fields. The "type" field, which names the stage, is ignored. Empty
+// options leave v unchanged.
+func DecodeOptions(options json.RawMessage, v any) error {
+	if len(bytes.TrimSpace(options)) == 0 {
+		return nil
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(options, &fields); err != nil {
+		return fmt.Errorf("%w: %v", ErrBadOptions, err)
+	}
+	delete(fields, "type")
+	rest, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	dec := json.NewDecoder(bytes.NewReader(rest))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return fmt.Errorf("%w: %v", ErrBadOptions, err)
+	}
+	return nil
+}
 
 // Spec describes a stage implementation to the registry.
 type Spec struct {
