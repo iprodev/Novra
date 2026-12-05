@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package warp
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+)
+
+// fakeAPI answers like the registration API is known to. It records what
+// it was asked.
+type fakeAPI struct {
+	mu       sync.Mutex
+	requests []string       // "METHOD path"
+	posted   map[string]any // body of the registration
+	patched  map[string]any // body of the update
+	auth     string         // Authorization of the update
+	wrong    []string       // headers that were not as expected
+
+	// answer is the registration answer; status, if not 0, replaces 200.
+	answer string
+	status int
+}
+
+const goodAnswer = `{
+  "id": "device-1", "token": "secret-token", "type": "a", "extra": {"ignored": true},
+  "account": {"id": "account-1", "account_type": "free"},
+  "config": {
+    "client_id": "AQID",
+    "peers": [{"public_key": "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=",
+               "endpoint": {"v4": "162.159.192.5:0", "v6": "[2606:4700:d0::a29f:c005]:0", "host": "engage.cloudflareclient.com:2408"}}],
+    "interface": {"addresses": {"v4": "172.16.0.2", "v6": "2606:4700:110:8a36:df92:102a:9602:fa18"}}
+  }
+}`
+
+func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.requests = append(f.requests, r.Method+" "+r.URL.Path)
+	for header, want := range map[string]string{
+		"User-Agent": userAgent, "CF-Client-Version": clientVersion, "Content-Type": "application/json; charset=UTF-8",
+	} {
+		if got := r.Header.Get(header); got != want {
+			f.wrong = append(f.wrong, header+": "+got)
+		}
+	}
+	body, _ := io.ReadAll(r.Body)
+	var parsed map[string]any
+	json.Unmarshal(body, &parsed)
+	switch {
+	case r.Method == http.MethodPost && r.URL.Path == "/"+apiVersion+"/reg":
+		f.posted = parsed
+		if f.status != 0 {
+			w.WriteHeader(f.status)
+		}
+		io.WriteString(w, f.answer)
+	case r.Method == http.MethodPatch && r.URL.Path == "/"+apiVersion+"/reg/device-1":
+		f.patched, f.auth = parsed, r.Header.Get("Authorization")
+		io.WriteString(w, `{"id": "device-1", "warp_enabled": true}`)
+	default:
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
+func TestRegister(t *testing.T) {
+	api := &fakeAPI{answer: goodAnswer}
+	srv := httptest.NewServer(api)
+	defer srv.Close()
+
+	d, err := (&Client{BaseURL: srv.URL}).Register(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(api.requests, ", "); got != "POST /v0a4471/reg, PATCH /v0a4471/reg/device-1" {
+		t.Errorf("requests: %s", got)
+	}
+	if len(api.wrong) != 0 {
+		t.Errorf("headers: %v", api.wrong)
+	}
+
+	// What was sent: a fresh WireGuard key and the fields the API wants.
+	key, _ := base64.StdEncoding.DecodeString(api.posted["key"].(string))
+	if len(key) != 32 || len(d.PrivateKey) != 32 {
+		t.Errorf("registered a key of %d bytes for a private key of %d", len(key), len(d.PrivateKey))
+	}
+	for field, want := range map[string]string{
+		"key_type": "curve25519", "tunnel_type": "wireguard", "model": "PC", "locale": "en_US", "install_id": "", "fcm_token": "",
+	} {
+		if got, ok := api.posted[field].(string); !ok || got != want {
+			t.Errorf("registration field %s = %v, want %q", field, api.posted[field], want)
+		}
+	}
+	if tos, _ := api.posted["tos"].(string); len(tos) != 24 || !strings.HasSuffix(tos, "Z") {
+		t.Errorf("tos = %q", tos)
+	}
+	if serial, _ := api.posted["serial_number"].(string); len(serial) != 16 {
+		t.Errorf("serial_number = %q", serial)
+	}
+	if api.auth != "Bearer secret-token" || api.patched["warp_enabled"] != true {
+		t.Errorf("update: Authorization %q, body %v", api.auth, api.patched)
+	}
+
+	// What came back.
+	if d.ID != "device-1" || d.Token != "secret-token" || d.Endpoint.String() != "162.159.192.5:2408" ||
+		d.Reserved != [3]byte{1, 2, 3} || len(d.PeerPublicKey) != 32 ||
+		len(d.Addresses) != 2 || d.Addresses[0].String() != "172.16.0.2" || !d.Addresses[1].Is6() {
+		t.Errorf("device %+v", d)
+	}
+
+	// Two registrations do not share a key.
+	again, err := (&Client{BaseURL: srv.URL}).Register(context.Background())
+	if err != nil || string(again.PrivateKey) == string(d.PrivateKey) {
+		t.Errorf("second registration: %v, same key: %v", err, err == nil)
+	}
+}
+
+func TestRegisterFailures(t *testing.T) {
+	cases := map[string]struct {
+		status int
+		answer string
+		want   string
+	}{
+		"refused":           {429, `{"success": false, "errors": [{"code": 1015, "message": "Too many requests"}]}`, "Too many requests (code 1015)"},
+		"blocked":           {403, `error code: 1020`, "HTTP 403: error code: 1020"},
+		"not JSON":          {0, `<html>`, "not what was expected"},
+		"no peer":           {0, `{"id": "device-1", "token": "t", "config": {"interface": {"addresses": {"v4": "172.16.0.2"}}}}`, "no usable peer"},
+		"no token":          {0, strings.Replace(goodAnswer, `"token": "secret-token",`, "", 1), "no usable device ID and token"},
+		"bad key":           {0, strings.Replace(goodAnswer, "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=", "AAAA", 1), "no usable peer key"},
+		"bad endpoint":      {0, strings.Replace(goodAnswer, "162.159.192.5:0", "engage:0", 1), "no usable endpoint"},
+		"no addresses":      {0, strings.Replace(strings.Replace(goodAnswer, `"v4": "172.16.0.2", `, "", 1), `"v6": "2606:4700:110:8a36:df92:102a:9602:fa18"`, "", 1), "no usable tunnel address"},
+		"strange client ID": {0, strings.Replace(goodAnswer, "AQID", "AQIDBA==", 1), "no usable client ID"},
+	}
+	for name, tc := range cases {
+		api := &fakeAPI{answer: tc.answer, status: tc.status}
+		srv := httptest.NewServer(api)
+		_, err := (&Client{BaseURL: srv.URL}).Register(context.Background())
+		srv.Close()
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: error %v, want one about %q", name, err, tc.want)
+		}
+		if (tc.status != 0) != errors.Is(err, ErrAPI) {
+			t.Errorf("%s: ErrAPI is %v", name, errors.Is(err, ErrAPI))
+		}
+	}
+}

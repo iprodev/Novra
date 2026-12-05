@@ -5,12 +5,18 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/iprodev/novra/internal/config"
 	"github.com/iprodev/novra/internal/noise"
+	"github.com/iprodev/novra/internal/relay"
 	"github.com/iprodev/novra/internal/server"
 )
 
@@ -125,5 +131,111 @@ func TestScanWritesTheBestResolversIntoTheLink(t *testing.T) {
 
 	if status, _, _ := execute("", "scan", "-zone", "t.example.com", "-top", "1", "-"); status != 2 {
 		t.Errorf("-top without -link: status %d, want 2", status)
+	}
+}
+
+// warpAnswer is what the registration API answers with, as far as novra
+// reads it.
+const warpAnswer = `{"id": "device-1", "token": "secret-token",
+  "config": {"client_id": "AQID",
+    "peers": [{"public_key": "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=", "endpoint": {"v4": "162.159.192.5:0"}}],
+    "interface": {"addresses": {"v4": "172.16.0.2", "v6": "2606:4700:110:8a36:df92:102a:9602:fa18"}}}}`
+
+func TestWarpRegister(t *testing.T) {
+	var calls atomic.Int64
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		io.WriteString(w, warpAnswer)
+	}))
+	defer api.Close()
+
+	// Straight from this network.
+	status, out, stderr := execute("", "warp", "register", "-api", api.URL)
+	if status != 0 {
+		t.Fatalf("warp register: %d %s", status, stderr)
+	}
+	if !strings.Contains(stderr, "terms of service") || !strings.Contains(stderr, "do not share") {
+		t.Errorf("stderr: %s", stderr)
+	}
+	p, err := config.DecodeLink(strings.TrimSpace(out))
+	if err != nil {
+		t.Fatalf("output link: %v\n%s", err, out)
+	}
+	c := p.Chains[0]
+	var wg struct {
+		PrivateKey string   `json:"private_key"`
+		Endpoint   string   `json:"endpoint"`
+		Addresses  []string `json:"addresses"`
+		Reserved   []int    `json:"reserved"`
+	}
+	if err := json.Unmarshal(c.Exit.Options, &wg); err != nil {
+		t.Fatal(err)
+	}
+	if c.Exit.Type != "warp-wg" || c.Carrier.Type != "direct" || len(c.Via) != 0 || c.Session != nil ||
+		len(wg.PrivateKey) != 44 || wg.Endpoint != "162.159.192.5:2408" || len(wg.Addresses) != 2 ||
+		len(wg.Reserved) != 3 || wg.Reserved[2] != 3 {
+		t.Errorf("profile %+v with WireGuard options %+v", p, wg)
+	}
+	// Another endpoint than the one the API names.
+	status, out, _ = execute("", "warp", "register", "-api", api.URL, "-endpoint", "188.114.96.1:894")
+	if p, err := config.DecodeLink(strings.TrimSpace(out)); status != 0 || err != nil ||
+		!strings.Contains(string(p.Chains[0].Exit.Options), `"endpoint":"188.114.96.1:894"`) {
+		t.Errorf("warp register -endpoint: status %d, %v", status, err)
+	}
+
+	// Through the tunnel of another link: the registration itself goes
+	// through it, and the new link puts WARP on top of its relay exit.
+	priv, pub, err := noise.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		server.Serve(ctx, server.Config{
+			Zone: "t.example.com", PrivateKey: priv, Policy: relay.Policy{AllowPrivate: true},
+		}, conn, nil)
+		close(done)
+	}()
+	defer func() { cancel(); <-done }()
+	tunnel, err := server.ClientProfile(server.LinkOptions{Zone: "t.example.com", PublicKey: pub, Resolvers: []string{conn.LocalAddr().String()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	link, _ := config.EncodeLink(tunnel)
+	before := calls.Load()
+	status, out, stderr = execute("", "warp", "register", "-api", api.URL, "-over", link)
+	if status != 0 {
+		t.Fatalf("warp register -over: %d %s", status, stderr)
+	}
+	if calls.Load() != before+2 {
+		t.Errorf("%d API calls through the tunnel, want 2", calls.Load()-before)
+	}
+	p, err = config.DecodeLink(strings.TrimSpace(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c = p.Chains[0]
+	if c.Exit.Type != "warp-wg" || len(c.Via) != 1 || c.Via[0].Type != "relay" || c.Session == nil || c.Wire == nil ||
+		c.Carrier.Type != "dns" || p.ID != "warp-t-example-com" {
+		t.Errorf("profile over a tunnel: %+v", p)
+	}
+
+	// A link that ends in the socks5 exit cannot carry WARP.
+	socksTunnel, _ := server.ClientProfile(server.LinkOptions{
+		Zone: "t.example.com", PublicKey: pub, Exit: "socks5", Resolvers: []string{"8.8.8.8"},
+	})
+	link, _ = config.EncodeLink(socksTunnel)
+	if status, _, stderr := execute("", "warp", "register", "-api", api.URL, "-over", link); status != 1 || !strings.Contains(stderr, "relay exit") {
+		t.Errorf("warp register over a socks5 link: status %d, %s", status, stderr)
+	}
+	for _, args := range [][]string{{"warp"}, {"warp", "status"}, {"warp", "register", "extra"}, {"warp", "register", "-endpoint", "nowhere"}} {
+		if status, _, _ := execute("", args...); status != 2 {
+			t.Errorf("novra %v: status %d, want 2", args, status)
+		}
 	}
 }
