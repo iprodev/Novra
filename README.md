@@ -21,9 +21,39 @@ your apps
 
 ## Status
 
-**Milestone M0 — foundations.** The architecture, core interfaces, connection
-state machine, profile schema and `novra://` share links are in place, with
-tests and CI. Nothing connects yet; see the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
+**Milestone M1 — DNS tunnel.** A client and server tunnel TCP through DNS
+queries sent via ordinary recursive resolvers, encrypted with Noise and made
+reliable with KCP. The client offers a SOCKS5 proxy. Novra also speaks dnstt's
+wire format and works with stock dnstt clients and servers in both
+directions. Next up: resolver pools, DoH/DoT and the resolver scanner (M2),
+then WARP (M3). See the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
+
+## Quick start
+
+**Server** (a VPS outside the censored network). Point an `NS` record for the
+tunnel zone, for example `t.example.com`, at a name that resolves to the
+server, open UDP port 53, then:
+
+```sh
+novra-server keygen -key server.key
+novra-server run -zone t.example.com -key server.key
+```
+
+Make a link for clients, listing the resolvers they should use:
+
+```sh
+novra-server link -zone t.example.com -key server.key -resolver 8.8.8.8 -resolver 1.1.1.1
+```
+
+**Client.** Connect with the link and point applications at the SOCKS5 proxy
+on `127.0.0.1:1080`:
+
+```sh
+novra connect 'novra://…'
+```
+
+To use an existing dnstt server that forwards to a SOCKS5 proxy, make the link
+with `-protocol dnstt -exit socks5 -pubkey <its public key>`.
 
 ## Documentation
 
@@ -34,17 +64,10 @@ tests and CI. Nothing connects yet; see the [roadmap](docs/ARCHITECTURE.md#19-ro
 Requires Go (version in [`go.mod`](go.mod)). No C toolchain is needed.
 
 ```sh
-make            # gofmt check, vet, tests, build into ./bin
+make            # checks, tests, and a build into ./bin
 make race       # tests with the race detector
+make fuzz       # fuzz the link and DNS decoders
 make cross      # static binaries for every release target into ./dist
-```
-
-Try the CLI:
-
-```sh
-./bin/novra version
-./bin/novra link encode profile.json
-./bin/novra link decode 'novra://...'
 ```
 
 ## Platforms
