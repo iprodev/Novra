@@ -26,15 +26,16 @@ your apps
 
 ## وضعیت
 
-**مرحله‌های M1 و M2a — تونل DNS، مجموعه‌ی resolverها و اسکنر.** کلاینت و سرور، اتصال‌های TCP را از طریق کوئری‌های DNS
-که از resolverهای معمولی عبور می‌کنند تونل می‌کنند. داده با Noise رمز می‌شود و KCP
-تحویل مطمئن آن را تضمین می‌کند. کوئری‌ها بین مجموعه‌ای از resolverها پخش می‌شوند که
-بر اساس سرعت و افت امتیاز می‌گیرند، و resolverهای از کار افتاده خودکار کنار گذاشته
-می‌شوند؛ `novra scan` هم resolverهای کارا را پیدا می‌کند. کلاینت یک پراکسی SOCKS5 در
-اختیار برنامه‌ها می‌گذارد.
-Novra قالب سیم dnstt را هم پشتیبانی می‌کند و در هر دو جهت با کلاینت و سرور اصلی
-dnstt کار می‌کند. مرحله‌ی بعد: اتصال به resolverها از راه TCP، DoT و
-DoH (M2b)، و بعد WARP (M3). [نقشه‌ی راه](docs/ARCHITECTURE.md#19-roadmap) را ببینید.
+**مرحله‌های M1، M2a و M2b — تونل DNS، مجموعه‌ی resolverها، اسکنر و resolverهای
+رمزشده.** کلاینت و سرور، اتصال‌های TCP را از طریق کوئری‌های DNS که از resolverهای
+معمولی عبور می‌کنند تونل می‌کنند. داده با Noise رمز می‌شود و KCP تحویل مطمئن آن را
+تضمین می‌کند. به resolverها می‌شود از راه UDP، TCP، DNS over TLS یا DNS over HTTPS
+وصل شد. کوئری‌ها بین مجموعه‌ای از resolverها پخش می‌شوند که بر اساس سرعت و افت
+امتیاز می‌گیرند، و resolverهای از کار افتاده خودکار کنار گذاشته می‌شوند؛
+`novra scan` هم resolverهای کارا را پیدا می‌کند. کلاینت یک پراکسی SOCKS5 در اختیار
+برنامه‌ها می‌گذارد. Novra قالب سیم dnstt را هم پشتیبانی می‌کند و در هر دو جهت با
+کلاینت و سرور اصلی dnstt کار می‌کند. مرحله‌ی بعد: سخت‌تر کردن تشخیص ترافیک (M2c)،
+و بعد WARP (M3). [نقشه‌ی راه](docs/ARCHITECTURE.md#19-roadmap) را ببینید.
 
 ## دانلود
 
@@ -58,8 +59,8 @@ chmod +x novra-android-arm64
 ## شروع سریع
 
 **سرور** (یک VPS بیرون از شبکه‌ی سانسورشده). یک رکورد `NS` برای zone تونل، مثلاً
-`t.example.com`، بسازید که به نامی اشاره کند که به IP سرور می‌رسد. پورت UDP 53 را باز
-کنید و بعد:
+`t.example.com`، بسازید که به نامی اشاره کند که به IP سرور می‌رسد. پورت 53 را برای
+UDP و TCP باز کنید و بعد:
 
 </div>
 
@@ -80,6 +81,21 @@ novra-server link -zone t.example.com -key server.key -resolver 8.8.8.8 -resolve
 
 <div dir="rtl">
 
+به هر resolver از چهار راه می‌شود وصل شد. می‌توانید آن‌ها را با هم بدهید؛ کلاینت
+از هر کدام که بهتر جواب بدهد بیشتر استفاده می‌کند:
+
+| resolver                                  | راه اتصال                  |
+|-------------------------------------------|----------------------------|
+| `192.0.2.1`                               | UDP                        |
+| `tcp://192.0.2.1`                         | TCP                        |
+| `tls://192.0.2.1`                         | DNS over TLS               |
+| `tls://dns.example#192.0.2.1`             | DNS over TLS با نام        |
+| `https://192.0.2.1/dns-query`             | DNS over HTTPS             |
+| `https://dns.example/dns-query#192.0.2.1` | DNS over HTTPS با نام      |
+
+اگر resolver را با نام می‌دهید، IP آن را هم بعد از `#` بنویسید: Novra هیچ‌وقت نام
+resolver را از سیستم نمی‌پرسد، چون جواب ممکن است جعلی باشد.
+
 **کلاینت.** با لینک وصل شوید و برنامه‌ها را روی پراکسی SOCKS5 در
 `127.0.0.1:1080` تنظیم کنید:
 
@@ -95,8 +111,8 @@ novra connect 'novra://…'
 `-protocol dnstt -exit socks5 -pubkey <کلید عمومی آن سرور>` بسازید.
 
 **پیدا کردن resolverهای کارا.** resolverهای پیشنهادی را در یک فایل بنویسید، در هر
-خط یک یا چند مورد (IP، `IP:port` یا بازه‌ی CIDR)، و بگذارید `novra scan` آن‌ها را با
-سرور شما امتحان کند. با `-top`، لینک شما را دوباره با سریع‌ترین‌ها چاپ می‌کند:
+خط یک یا چند مورد (هر کدام از شکل‌های بالا، یا بازه‌ی CIDR مثل `192.0.2.0/24` و
+`tcp://192.0.2.0/24`)، و بگذارید `novra scan` آن‌ها را با سرور شما امتحان کند. با `-top`، لینک شما را دوباره با سریع‌ترین‌ها چاپ می‌کند:
 
 </div>
 
@@ -119,7 +135,7 @@ novra scan -link 'novra://…' -top 10 resolvers.txt
 ```sh
 make            # checks, tests, and a build into ./bin
 make race       # tests with the race detector
-make fuzz       # fuzz the link and DNS decoders
+make fuzz       # fuzz the link, DNS and resolver-address parsers
 make cross      # static binaries for every release target into ./dist
 ```
 

@@ -225,22 +225,60 @@ Plain UDP and TCP sockets. Loop prevention:
 ### 6.2 `dns`
 
 A pool of recursive resolvers presented to the layer above as **one** virtual
-`net.PacketConn`. The layer above never knows how many resolvers exist.
+`net.PacketConn`. The layer above never knows how many resolvers exist, or how
+each one is reached.
+
+A resolver is written as an address with an optional scheme:
+
+| Resolver                                                                 | Transport                               |
+|--------------------------------------------------------------------------|-----------------------------------------|
+| `192.0.2.1`, `192.0.2.1:5353`, `udp://192.0.2.1`                         | DNS over UDP, port 53                   |
+| `tcp://192.0.2.1`                                                        | DNS over TCP (RFC 7766), port 53        |
+| `tls://192.0.2.1`, `tls://dns.example#192.0.2.1`                         | DNS over TLS (RFC 7858), port 853       |
+| `https://192.0.2.1/dns-query`, `https://dns.example/dns-query#192.0.2.1` | DNS over HTTPS (RFC 8484), port 443     |
+
+A resolver given by name carries its IP address after `#`, and the address is
+all Novra connects to. **Novra never asks the system to look up a resolver's
+name**: the answer could be forged, the question tells an observer what is
+being set up, and a static binary on Android has nobody to ask. The name is
+only what the certificate is checked against and what HTTP is told.
+
+Over TLS and HTTPS, whoever sits between the device and the resolver no longer
+sees the query names, only that encrypted DNS is in use. TCP helps where UDP
+is throttled or dropped.
 
 Implemented:
 
-- **A fresh UDP socket per query**, connected to the resolver, so the kernel
+- **UDP: a fresh socket per query**, connected to the resolver, so the kernel
   drops datagrams from anyone else, and strict matching of the response to the
   query (ID and question); anything else on the socket is treated as forged and
-  dropped. Queries time out after `timeout_ms` (default 5000).
+  dropped.
+- **TCP and TLS: a few persistent connections per resolver** (up to four), each
+  with many queries under way and answers accepted in any order. Queries get
+  message IDs of their own on the connection, so repeated IDs from above cannot
+  be confused, and answers must still match the question. A query whose
+  connection is lost — resolvers close idle connections — is sent once more on
+  another. Connections idle for 30 s are closed, and so is one on which
+  nothing at all arrived while an answer was awaited: after a change of
+  network, old connections die without anyone saying so.
+- **HTTPS: one POST per query over HTTP/2**, with the message ID zeroed as
+  RFC 8484 asks, no `User-Agent`, and no proxy taken from the environment. A
+  connection that went quiet for 10 s is checked with a ping.
+- **Certificates** are verified against the resolver's name, or its IP address
+  when it has no name, with the system's root certificates.
 - **Health scoring.** Each resolver keeps a smoothed RTT and a smoothed loss
   rate; its score is `rtt × (1 + 4 × loss)`. Each query goes to the better of
   two randomly chosen usable resolvers ("power of two choices"), which favours
-  good resolvers without putting all load on one.
-- **Setting aside and probing.** Four timeouts in a row set a resolver aside
-  for 10 s, doubling up to 2 min each time a probe fails; when the time is up
-  it gets one probe query. If every resolver is set aside, the one whose time
-  ends first is probed, so the tunnel never stalls on its own.
+  good resolvers without putting all load on one. Scores are comparable across
+  transports: only the time to an answer counts.
+- **Exploring.** One query in 32 goes to a resolver chosen without regard to
+  its score, so that a resolver not tried yet, or one that looked bad a while
+  ago, can prove better than the ones in use.
+- **Setting aside and probing.** Four failures in a row — no answer in
+  `timeout_ms` (default 5000), a refused connection, a failed handshake — set a
+  resolver aside for 10 s, doubling up to 2 min each time a probe fails; when
+  the time is up it gets one probe query. If every resolver is set aside, the
+  one whose time ends first is probed, so the tunnel never stalls on its own.
 - **Fan-out.** With `fanout: N` every query goes to N resolvers at once.
   Duplicates are harmless because KCP drops them; the fastest answer wins.
 - At most 256 queries are in flight; beyond that, queries are dropped like
@@ -248,8 +286,8 @@ Implemented:
 
 Planned:
 
-- Transports per resolver: TCP/53, DoT (RFC 7858) and DoH (RFC 8484), with
-  uTLS so the TLS fingerprint matches a common browser.
+- A TLS fingerprint that matches a common browser (uTLS). Go's own handshake
+  is recognisable to a censor that looks for it.
 - Optional per-resolver rate limit (token bucket) for resolvers that throttle.
 - Optional **cover traffic**: ordinary lookups of popular domains at random
   intervals, so tunnel queries are a smaller share of what each resolver sees.
@@ -321,12 +359,20 @@ The server only ever answers like an authoritative server would:
 | outside the zone                              | `REFUSED`                   |
 | inside the zone, type other than TXT, or apex | `NOERROR`, no data          |
 | TXT that does not decode as tunnel traffic    | `NXDOMAIN`                  |
-| tunnel query without EDNS(0) ≥ 1232           | `FORMERR`                   |
+| tunnel query over UDP, requester takes < 1232 bytes | truncated (`TC`), no data |
 | tunnel query                                  | `NOERROR` with a TXT answer |
 
 Answering "no data" rather than `NXDOMAIN` for other types matters: resolvers
 that minimise query names (RFC 9156) first ask for the shorter names, and an
 `NXDOMAIN` there would stop them from ever sending the tunnel query.
+
+The server answers on UDP and on TCP (RFC 7766). On TCP, many queries may be
+under way on one connection and each is answered when it is ready, in any
+order; connections are closed after 30 s without a query. A tunnel query over
+UDP from a requester that cannot take a full answer — no EDNS(0), or a small
+payload size — is answered truncated and otherwise ignored, so that the
+requester repeats it over TCP, where the size it advertised does not matter.
+(A server set up without TCP answers `FORMERR` instead.)
 
 A tunnel query waits up to one second for downstream data, but any newer query
 ends the wait, so answers keep flowing. Each response that carried data lets
@@ -418,12 +464,13 @@ probes, stopping at the first that fails:
 |--------------|--------------------------------------------------------------------------------|
 | reach        | an `A` query for a random name in the zone comes back `NOERROR`; only the tunnel server answers that way (§7.3), so the resolver reaches it |
 | long names   | the same with a 253-character name, as tunnel queries use                     |
-| tunnel       | a real tunnel poll comes back with a TXT answer; the server requires EDNS(0) ≥ 1232, so this also proves the answer size |
+| tunnel       | a real tunnel poll comes back with a TXT answer, so answers of the tunnel's type and size get through |
 | hijacking    | informational: whether a name under `.invalid` gets invented records           |
 
-Every name is random, so caching cannot fake a pass. Input is a list of IPs,
-`IP:port` or CIDR ranges (up to 65 536 addresses per scan), probed 64 at a
-time. With `-link` and `-top N`, the scan prints the link again with the N
+Every name is random, so caching cannot fake a pass. Input is a list of
+resolvers in any form of §6.2, each probed over its own transport, and CIDR
+ranges, which may have `tcp://` or `tls://` in front (up to 65 536 addresses
+per scan), probed 64 at a time. With `-link` and `-top N`, the scan prints the link again with the N
 fastest working resolvers.
 
 Planned: bundled per-country lists, and results remembered per network so a
@@ -509,7 +556,9 @@ stage down:
       "session": { "type": "noise-kcp", "protocol": "novra",
                    "server_key": "<64 hex digits>" },
       "wire":    { "type": "dns", "profile": "native", "zone": "t.example.com" },
-      "carrier": { "type": "dns", "resolvers": ["udp://10.0.0.1:53", "8.8.8.8"] }
+      "carrier": { "type": "dns",
+                   "resolvers": ["10.0.0.1", "tcp://10.0.0.2",
+                                 "https://dns.example/dns-query#192.0.2.1"] }
     }
   ]
 }
@@ -531,8 +580,8 @@ private keys).
 
 `novra-server` is one static binary:
 
-- Authoritative DNS for a tunnel zone on UDP 53 (TCP 53 planned), answering
-  as described in §7.3.
+- Authoritative DNS for a tunnel zone on UDP and TCP port 53, answering as
+  described in §7.3.
 - `-protocol novra` (native wire, Novra prologue) or `-protocol dnstt`
   (compat wire, dnstt prologue). One process serves one protocol.
 - Terminates `noise-kcp` sessions (`quic` planned).
@@ -542,7 +591,8 @@ private keys).
 - A systemd unit and a one-command installer script are planned.
 
 Operator setup: point an `NS` record for the tunnel zone (for example
-`t.example.com`) at a name that resolves to the server, open UDP 53, then:
+`t.example.com`) at a name that resolves to the server, open port 53 for UDP
+and TCP, then:
 
 ```sh
 novra-server keygen -key server.key
@@ -585,7 +635,7 @@ internal/
   transport/        Address, capabilities, stage interfaces, registry, Join
   chain/            builds a profile chain from the registry
   builtin/          registers every compiled-in stage
-  carrier/          dns (health-scored resolver pool); direct
+  carrier/          dns (resolver pool over UDP, TCP, TLS and HTTPS); direct
   deadline/         resettable deadlines for channel-based connections
   scan/             resolver scanner
   dnswire/          DNS wire profiles, tunnel client and server, wire stage
@@ -649,7 +699,8 @@ Planned:
 
 ### 16.2 Specifications implemented
 
-RFC 1035 (DNS), RFC 6891 (EDNS(0)), RFC 7858 (DoT), RFC 8484 (DoH),
+RFC 1035 (DNS), RFC 6891 (EDNS(0)), RFC 7766 (DNS over TCP), RFC 7858 (DoT),
+RFC 8484 (DoH),
 RFC 4648 (base32), RFC 9000/9001 (QUIC), RFC 9221 (QUIC datagrams),
 RFC 9114 (HTTP/3), RFC 8441 and RFC 9220 (Extended CONNECT),
 RFC 9297 (HTTP Datagrams and Capsules), RFC 9484 (CONNECT-IP),
@@ -706,6 +757,11 @@ Novra is licensed under **AGPL-3.0-or-later**.
 - Active probing resistance: the server answers non-tunnel queries like any
   other authoritative server, and sessions cannot be opened without the
   server's public key.
+- Resolvers are reached by IP address only; the system resolver is never asked
+  (§6.2). Encrypted resolvers must present a certificate that verifies.
+- What a resolver sees is the tunnel zone and opaque names under it. The
+  payload is encrypted end to end between client and server whatever the
+  transport to the resolver.
 
 ---
 
@@ -716,8 +772,8 @@ Novra is licensed under **AGPL-3.0-or-later**.
 | **M0**    | Repository skeleton, core interfaces, state machine, config schema, CI.                  | done   |
 | **M1**    | DNS wire (`native`, `compat`) with fuzzing; DNS carrier over UDP with round-robin resolvers; `noise-kcp` session; `relay` and `socks5` exits; chain builder; `novra connect` (SOCKS5) and `novra-server` (`relay`, `pipe`); end-to-end tests over a lossy network; interop with stock dnstt. | done |
 | **M2a**   | Resolver pool with health scoring, setting aside, probing and fan-out; resolver scanner and `novra scan`; release workflow. | done |
-| **M2b**   | TCP/53, DoT and DoH with uTLS; server TCP/53.                                            |        |
-| **M2c**   | `stealth` profile and cover traffic; more record types; per-resolver rate limits.       |        |
+| **M2b**   | Resolvers over TCP, DoT and DoH; pool exploration; server on TCP/53, with truncation so that requesters with small UDP sizes come back over TCP. | done |
+| **M2c**   | Browser TLS fingerprint (uTLS); `stealth` profile and cover traffic; more record types; per-resolver rate limits. |        |
 | **M2d**   | UDP over the tunnel; SOCKS5 authentication for LAN sharing.                             |        |
 | **M3**    | WARP registration; `warp-masque` over HTTP/3 and HTTP/2; `warp-wg`; WARP over DNS.      |        |
 | **M4**    | `novrad` service; control API; TUN ingress with netstack; router with domestic bypass.  |        |
