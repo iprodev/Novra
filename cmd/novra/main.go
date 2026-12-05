@@ -87,7 +87,7 @@ func main() {
 	hostdns.Install()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	os.Exit(run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	os.Exit(run(ctx, cli.Args(), os.Stdin, os.Stdout, os.Stderr))
 }
 
 // run executes the command line and returns the process exit status.
