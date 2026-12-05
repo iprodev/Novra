@@ -29,9 +29,12 @@ import (
 
 const usage = `usage:
   novra version                     print build information
-  novra connect [-listen ADDR] [-v] <link|file|->
+  novra connect [-listen ADDR] [-auth USER:PASSWORD] [-v] <link|file|->
                                     connect with a profile and serve SOCKS5
-                                    on ADDR (default 127.0.0.1:1080)
+                                    on ADDR (default 127.0.0.1:1080). To
+                                    share the tunnel with other devices,
+                                    listen on a network address, which
+                                    needs -auth.
   novra scan (-link LINK | -zone ZONE [-protocol novra|dnstt])
              [-c 64] [-timeout 4s] [-fingerprint NAME] [-stealth]
              [-record txt|aaaa] [-all] [-top N] <file|->
@@ -107,12 +110,19 @@ func connect(ctx context.Context, args []string, stdin io.Reader, stderr io.Writ
 	fs := flag.NewFlagSet("connect", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	listen := fs.String("listen", "127.0.0.1:1080", "")
+	auth := fs.String("auth", "", "")
 	verbose := fs.Bool("v", false, "")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 1 {
 		return errUsage
 	}
-	if err := requireLoopback(*listen); err != nil {
+	username, password, err := parseAuth(*auth)
+	if err != nil {
 		return err
+	}
+	if username == "" {
+		if err := requireLoopback(*listen); err != nil {
+			return err
+		}
 	}
 	p, err := loadProfile(fs.Arg(0), stdin)
 	if err != nil {
@@ -140,7 +150,9 @@ func connect(ctx context.Context, args []string, stdin io.Reader, stderr io.Writ
 		return err
 	}
 	log.Info("connected", "profile", p.Name, "chain", ch.String(), "socks5", ln.Addr().String())
-	return (&socks5.Server{Dialer: dialer, Logger: log.With("component", "socks5")}).Serve(ctx, ln)
+	return (&socks5.Server{
+		Dialer: dialer, Username: username, Password: password, Logger: log.With("component", "socks5"),
+	}).Serve(ctx, ln)
 }
 
 // buildFirst connects the profile's chains in order of preference and
@@ -165,8 +177,8 @@ func buildFirst(ctx context.Context, p config.Profile, log *slog.Logger) (*chain
 	return nil, fmt.Errorf("no chain could connect: %w", errors.Join(errs...))
 }
 
-// requireLoopback refuses listen addresses outside this device: the SOCKS5
-// server has no authentication yet.
+// requireLoopback refuses listen addresses outside this device, where the
+// SOCKS5 server must not be open to everyone.
 func requireLoopback(listen string) error {
 	host, _, err := net.SplitHostPort(listen)
 	if err != nil {
@@ -178,7 +190,20 @@ func requireLoopback(listen string) error {
 	if ip, err := netip.ParseAddr(host); err == nil && ip.IsLoopback() {
 		return nil
 	}
-	return fmt.Errorf("-listen %s: only loopback addresses are allowed until SOCKS5 authentication exists", listen)
+	return fmt.Errorf("-listen %s: an address other devices can reach needs -auth USER:PASSWORD", listen)
+}
+
+// parseAuth splits "user:password". The empty string means no
+// authentication.
+func parseAuth(s string) (username, password string, err error) {
+	if s == "" {
+		return "", "", nil
+	}
+	username, password, ok := strings.Cut(s, ":")
+	if !ok || username == "" || password == "" || len(username) > 255 || len(password) > 255 {
+		return "", "", fmt.Errorf("%w: -auth wants USER:PASSWORD, each of 1 to 255 bytes", errUsage)
+	}
+	return username, password, nil
 }
 
 // loadProfile reads a novra:// link, a profile JSON file, or JSON on stdin.
