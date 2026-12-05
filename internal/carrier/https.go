@@ -5,12 +5,15 @@ package carrier
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"time"
+
+	"golang.org/x/net/http2"
 )
 
 // dnsMessageType is the media type of DNS messages (RFC 8484).
@@ -26,36 +29,42 @@ const (
 // errBadAnswer reports a response that does not answer the query sent.
 var errBadAnswer = errors.New("carrier: resolver returned something else than the answer")
 
-// httpsClient speaks DNS over HTTPS (RFC 8484): every query is a POST.
-// HTTP/2 carries many queries on one connection.
+// errNoHTTP2 reports an HTTPS resolver that does not speak HTTP/2.
+var errNoHTTP2 = errors.New("carrier: resolver does not speak HTTP/2")
+
+// httpsClient speaks DNS over HTTPS (RFC 8484): every query is a POST over
+// HTTP/2, which carries many queries on one connection.
 type httpsClient struct {
 	url       string
-	transport *http.Transport
+	transport *http2.Transport
 }
 
 func newHTTPSClient(e Endpoint, o Options) *httpsClient {
-	addr := e.Addr.String()
 	return &httpsClient{
 		url: e.url(),
-		transport: &http.Transport{
+		transport: &http2.Transport{
 			// Connect to the endpoint's address whatever the URL names;
-			// nothing is looked up and no proxy is taken from the
-			// environment.
-			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				var d net.Dialer
-				return d.DialContext(ctx, "tcp", addr)
+			// nothing is looked up and no proxy is used.
+			DialTLSContext: func(ctx context.Context, _, _ string, _ *tls.Config) (net.Conn, error) {
+				ctx, cancel := context.WithTimeout(ctx, dialTimeout)
+				defer cancel()
+				conn, protocol, err := o.dialTLS(ctx, e, nil)
+				if err != nil {
+					return nil, err
+				}
+				if protocol != "h2" {
+					conn.Close()
+					return nil, errNoHTTP2
+				}
+				return conn, nil
 			},
-			TLSClientConfig:     o.tlsConfig(e),
-			ForceAttemptHTTP2:   true,
-			TLSHandshakeTimeout: dialTimeout,
-			IdleConnTimeout:     idleTimeout,
-			MaxConnsPerHost:     streamConns,
-			MaxIdleConnsPerHost: streamConns,
-			DisableCompression:  true,
+			DisableCompression: true,
+			IdleConnTimeout:    idleTimeout,
 			// A connection that went quiet is checked with a ping and
 			// dropped if that goes unanswered: after a change of
 			// network, old connections die without anyone saying so.
-			HTTP2: &http.HTTP2Config{SendPingTimeout: pingAfter, PingTimeout: pingTimeout},
+			ReadIdleTimeout: pingAfter,
+			PingTimeout:     pingTimeout,
 		},
 	}
 }

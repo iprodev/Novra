@@ -34,6 +34,10 @@ type dnsOptions struct {
 	Fanout int `json:"fanout"`
 	// TimeoutMS is how long a query waits for its answer (default 5000).
 	TimeoutMS int `json:"timeout_ms"`
+	// Fingerprint is the TLS client imitated towards tls:// and https://
+	// resolvers: chrome (the default), firefox, safari, or go for Go's
+	// own handshake.
+	Fingerprint string `json:"fingerprint"`
 }
 
 // DNS is the DNS carrier stage.
@@ -41,6 +45,7 @@ type DNS struct {
 	resolvers []Endpoint
 	fanout    int
 	timeout   time.Duration
+	options   Options
 	log       *slog.Logger
 }
 
@@ -56,6 +61,11 @@ func newDNS(_ context.Context, env transport.Env, _ transport.Stage, raw json.Ra
 	if opts.Fanout < 0 || opts.TimeoutMS < 0 {
 		return nil, fmt.Errorf("%w: fanout and timeout_ms must not be negative", transport.ErrBadOptions)
 	}
+	fingerprint, err := ParseFingerprint(opts.Fingerprint)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", transport.ErrBadOptions, err)
+	}
+	d.options.Fingerprint = fingerprint
 	if opts.Fanout > 0 {
 		d.fanout = opts.Fanout
 	}
@@ -97,5 +107,5 @@ func (d *DNS) Close() error                       { return nil }
 // resolvers and accepts only the answers that match. Resolvers that stop
 // answering are set aside and probed again later.
 func (d *DNS) OpenLink(_ context.Context) (net.PacketConn, error) {
-	return newPool(d.resolvers, d.fanout, d.timeout, Options{}, d.log), nil
+	return newPool(d.resolvers, d.fanout, d.timeout, d.options, d.log), nil
 }

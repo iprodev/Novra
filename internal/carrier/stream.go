@@ -5,7 +5,6 @@ package carrier
 import (
 	"bufio"
 	"context"
-	"crypto/tls"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -37,8 +36,7 @@ var errConnLost = errors.New("carrier: connection to resolver lost")
 // with a two-byte length in front, many queries under way on each
 // connection, answers in any order.
 type streamClient struct {
-	endpoint Endpoint
-	tls      *tls.Config // nil for plain TCP
+	connect func(context.Context) (net.Conn, error)
 
 	ctx    context.Context // done when the client is closed
 	cancel context.CancelFunc
@@ -49,8 +47,10 @@ type streamClient struct {
 	closed bool
 }
 
-func newStreamClient(e Endpoint, tlsConfig *tls.Config) *streamClient {
-	c := &streamClient{endpoint: e, tls: tlsConfig}
+// newStreamClient returns a client for a resolver that connect reaches,
+// with or without TLS.
+func newStreamClient(connect func(context.Context) (net.Conn, error)) *streamClient {
+	c := &streamClient{connect: connect}
 	c.ctx, c.cancel = context.WithCancel(context.Background())
 	return c
 }
@@ -140,17 +140,7 @@ func (c *streamClient) open() *streamConn {
 func (c *streamClient) dial() (net.Conn, error) {
 	ctx, cancel := context.WithTimeout(c.ctx, dialTimeout)
 	defer cancel()
-	var d net.Dialer
-	conn, err := d.DialContext(ctx, "tcp", c.endpoint.Addr.String())
-	if err != nil || c.tls == nil {
-		return conn, err
-	}
-	tc := tls.Client(conn, c.tls)
-	if err := tc.HandshakeContext(ctx); err != nil {
-		conn.Close()
-		return nil, err
-	}
-	return tc, nil
+	return c.connect(ctx)
 }
 
 func (c *streamClient) forget(sc *streamConn) {
