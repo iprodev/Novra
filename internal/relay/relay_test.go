@@ -18,12 +18,12 @@ import (
 func TestRequestReplyRoundTrip(t *testing.T) {
 	dst, _ := transport.ParseAddress("example.com:443")
 	var buf bytes.Buffer
-	if err := WriteRequest(&buf, dst); err != nil {
+	if err := WriteRequest(&buf, CmdConnect, dst); err != nil {
 		t.Fatal(err)
 	}
-	got, err := ReadRequest(&buf)
-	if err != nil || got != dst {
-		t.Fatalf("ReadRequest = %v, %v", got, err)
+	command, got, err := ReadRequest(&buf)
+	if err != nil || got != dst || command != CmdConnect {
+		t.Fatalf("ReadRequest = %d, %v, %v", command, got, err)
 	}
 
 	WriteReply(&buf, transport.DialOK)
@@ -37,13 +37,13 @@ func TestRequestReplyRoundTrip(t *testing.T) {
 }
 
 func TestReadRequestErrors(t *testing.T) {
-	if _, err := ReadRequest(bytes.NewReader([]byte{2, 1})); !errors.Is(err, ErrVersion) {
+	if _, _, err := ReadRequest(bytes.NewReader([]byte{2, 1})); !errors.Is(err, ErrVersion) {
 		t.Errorf("wrong version: %v", err)
 	}
-	if _, err := ReadRequest(bytes.NewReader([]byte{1, 9})); transport.CodeOf(err) != transport.DialCommandNotSupported {
+	if _, _, err := ReadRequest(bytes.NewReader([]byte{1, 9})); transport.CodeOf(err) != transport.DialCommandNotSupported {
 		t.Errorf("unknown command: %v", err)
 	}
-	if _, err := ReadRequest(bytes.NewReader([]byte{1, 1, 7, 0})); transport.CodeOf(err) != transport.DialAddrTypeUnsupported {
+	if _, _, err := ReadRequest(bytes.NewReader([]byte{1, 1, 7, 0})); transport.CodeOf(err) != transport.DialAddrTypeUnsupported {
 		t.Errorf("unknown address type: %v", err)
 	}
 }
@@ -134,5 +134,76 @@ func TestServerRelaysAndEnforcesPolicy(t *testing.T) {
 	stream = serve(t, &Server{Policy: Policy{AllowPrivate: true}})
 	if code := transport.CodeOf(Connect(stream, closedAddr)); code != transport.DialConnectionRefused {
 		t.Errorf("closed port: %v, want connection refused", code)
+	}
+}
+
+// udpEcho answers every datagram with itself, in upper case.
+func udpEcho(t *testing.T) *net.UDPAddr {
+	t.Helper()
+	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	go func() {
+		buf := make([]byte, MaxDatagram)
+		for {
+			n, from, err := conn.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			conn.WriteTo(bytes.ToUpper(buf[:n]), from)
+		}
+	}()
+	return conn.LocalAddr().(*net.UDPAddr)
+}
+
+func TestServerRelaysDatagrams(t *testing.T) {
+	echo := udpEcho(t)
+	dst := transport.AddressFromAddrPort(echo.AddrPort())
+
+	// Loopback is private: refused unless allowed, like TCP.
+	stream := serve(t, &Server{})
+	if err := Packet(stream, dst); transport.CodeOf(err) != transport.DialNotAllowed {
+		t.Errorf("datagrams to loopback without AllowPrivate: %v", err)
+	}
+	stream = serve(t, &Server{Policy: Policy{AllowPrivate: true, Ports: []uint16{53}}})
+	if err := Packet(stream, dst); transport.CodeOf(err) != transport.DialNotAllowed {
+		t.Errorf("datagrams to a port outside the allowed ones: %v", err)
+	}
+
+	stream = serve(t, &Server{Policy: Policy{AllowPrivate: true}})
+	if err := Packet(stream, dst); err != nil {
+		t.Fatalf("Packet: %v", err)
+	}
+	conn := NewPacketConn(stream)
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(3 * time.Second))
+	buf := make([]byte, 2048)
+	for _, size := range []int{0, 1, 500, 1400} {
+		msg := bytes.Repeat([]byte("a"), size)
+		if n, err := conn.WriteTo(msg, nil); err != nil || n != size {
+			t.Fatalf("WriteTo(%d bytes) = %d, %v", size, n, err)
+		}
+		n, from, err := conn.ReadFrom(buf)
+		if err != nil || !bytes.Equal(buf[:n], bytes.ToUpper(msg)) {
+			t.Fatalf("echo of %d bytes: %d bytes, %v", size, n, err)
+		}
+		if _, ok := from.(transport.PeerAddr); !ok {
+			t.Errorf("ReadFrom address %v", from)
+		}
+	}
+	// A datagram longer than the buffer is cut short, and the next one is
+	// still whole.
+	conn.WriteTo(bytes.Repeat([]byte("b"), 100), nil)
+	conn.WriteTo([]byte("next"), nil)
+	if n, _, err := conn.ReadFrom(buf[:10]); err != nil || n != 10 {
+		t.Errorf("short read = %d, %v", n, err)
+	}
+	if n, _, err := conn.ReadFrom(buf); err != nil || string(buf[:n]) != "NEXT" {
+		t.Errorf("datagram after a short read: %q, %v", buf[:n], err)
+	}
+	if _, err := conn.WriteTo(make([]byte, MaxDatagram+1), nil); !errors.Is(err, ErrDatagramTooLarge) {
+		t.Errorf("oversized datagram: %v", err)
 	}
 }
