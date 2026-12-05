@@ -61,10 +61,17 @@ func TestKeygenPubkeyLink(t *testing.T) {
 	if strings.Contains(string(c.Wire.Options), "stealth") {
 		t.Errorf("wire options %s mention stealth without -stealth", c.Wire.Options)
 	}
-	status, link, stderr = execute("link", "-zone", "t.example.com", "-key", key, "-resolver", "8.8.8.8", "-stealth")
+	if strings.Contains(string(c.Wire.Options), "record") {
+		t.Errorf("wire options %s name a record type without -record", c.Wire.Options)
+	}
+	status, link, stderr = execute("link", "-zone", "t.example.com", "-key", key, "-resolver", "8.8.8.8", "-stealth", "-record", "AAAA")
 	if p, err := config.DecodeLink(strings.TrimSpace(link)); status != 0 || err != nil ||
-		!strings.Contains(string(p.Chains[0].Wire.Options), `"stealth":true`) {
-		t.Errorf("link -stealth: status %d, %v, %s", status, err, stderr)
+		!strings.Contains(string(p.Chains[0].Wire.Options), `"stealth":true`) ||
+		!strings.Contains(string(p.Chains[0].Wire.Options), `"record":"aaaa"`) {
+		t.Errorf("link -stealth -record AAAA: status %d, %v, %s", status, err, stderr)
+	}
+	if status, _, _ := execute("link", "-zone", "t.example.com", "-key", key, "-resolver", "8.8.8.8", "-record", "null"); status == 0 {
+		t.Error("link accepted an unknown record type")
 	}
 
 	// A resolver given by name needs its address.

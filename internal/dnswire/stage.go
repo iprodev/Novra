@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
-	"strings"
 
 	"github.com/iprodev/novra/internal/transport"
 )
@@ -32,8 +31,8 @@ type stageOptions struct {
 	// Stealth makes query names shorter and their labels irregular, at
 	// the cost of most of the upstream capacity.
 	Stealth bool `json:"stealth"`
-	// Record is the downstream record type. Only TXT exists in this
-	// version; the field is accepted so profiles can name it.
+	// Record is the type of record answers come in: txt (the default)
+	// or aaaa.
 	Record string `json:"record"`
 }
 
@@ -59,14 +58,15 @@ func newStage(_ context.Context, env transport.Env, below transport.Stage, raw j
 	if err != nil {
 		return nil, err
 	}
-	if r := strings.ToUpper(opts.Record); r != "" && r != "TXT" {
-		return nil, fmt.Errorf("dnswire: record type %q is not supported yet", opts.Record)
+	record, err := RecordByName(opts.Record)
+	if err != nil {
+		return nil, err
 	}
 	logger := env.Logger
 	if logger != nil {
 		logger = logger.With("component", "dnswire", "zone", zone.String())
 	}
-	return &stage{below: linker, cfg: ClientConfig{Zone: zone, Profile: profile, Stealth: opts.Stealth, Logger: logger}}, nil
+	return &stage{below: linker, cfg: ClientConfig{Zone: zone, Profile: profile, Stealth: opts.Stealth, Record: record, Logger: logger}}, nil
 }
 
 func (s *stage) Name() string                       { return StageName }

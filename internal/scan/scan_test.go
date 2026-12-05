@@ -110,6 +110,13 @@ func reply(q []byte, rcode dnsmessage.RCode, a netip.Addr) []byte {
 	return msg
 }
 
+func queryType(q []byte) dnsmessage.Type {
+	var p dnsmessage.Parser
+	p.Start(q)
+	question, _ := p.Question()
+	return question.Type
+}
+
 func queryName(q []byte) string {
 	var p dnsmessage.Parser
 	p.Start(q)
@@ -140,6 +147,25 @@ func TestScan(t *testing.T) {
 	})
 	silent := fakeResolver(t, func([]byte) []byte { return nil })
 	elsewhere := fakeResolver(t, func(q []byte) []byte { return reply(q, dnsmessage.RCodeNameError, netip.Addr{}) })
+
+	// Like resolvers that keep IPv6 addresses from clients on IPv4: fine
+	// for a tunnel with TXT answers, useless for one with AAAA answers.
+	noAAAA := fakeResolver(t, func(q []byte) []byte {
+		resp := forwarder(server)(q)
+		if queryType(q) == dnsmessage.TypeAAAA {
+			return reply(q, dnsmessage.RCodeSuccess, netip.Addr{})
+		}
+		return resp
+	})
+	for record, usable := range map[dnswire.Record]bool{dnswire.RecordTXT: true, dnswire.RecordAAAA: false} {
+		Scan(context.Background(), []carrier.Endpoint{noAAAA, good},
+			Options{Zone: zone, Profile: dnswire.Native, Timeout: 500 * time.Millisecond, Record: record},
+			func(r Result) {
+				if want := usable || r.Resolver == good; r.Usable() != want {
+					t.Errorf("%s answers through %s: usable %v, want %v (%v)", record, r.Resolver, r.Usable(), want, r.Err)
+				}
+			})
+	}
 
 	// Over TCP: the tunnel server itself, and a port nothing listens on.
 	refusing := carrier.Endpoint{Scheme: carrier.SchemeTCP, Addr: netip.MustParseAddrPort("127.0.0.1:1")}

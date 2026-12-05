@@ -12,8 +12,9 @@
 //  2. long names: the same with the longest name the tunnel will send:
 //     the full 253 characters, or about half of that in stealth. Some
 //     resolvers refuse long names.
-//  3. tunnel: a real tunnel poll must come back with a TXT answer, which
-//     proves that responses of the tunnel's size and type get through.
+//  3. tunnel: a real tunnel poll must come back with an answer in the
+//     record type the tunnel will use, which proves that responses of the
+//     tunnel's size and type get through.
 //  4. hijacking: a name under .invalid cannot exist. Resolvers that answer it
 //     with records anyway are reported, but not rejected for it.
 package scan
@@ -53,6 +54,9 @@ type Options struct {
 	// Stealth probes with the shorter names of a stealth tunnel, which
 	// more resolvers accept.
 	Stealth bool
+	// Record is the type of record the tunnel's answers come in; zero
+	// means TXT.
+	Record dnswire.Record
 }
 
 // Result is what a scan learned about one resolver.
@@ -89,6 +93,9 @@ func Scan(ctx context.Context, resolvers []carrier.Endpoint, opts Options, repor
 	}
 	if opts.Concurrency <= 0 {
 		opts.Concurrency = defaultConcurrency
+	}
+	if opts.Record == 0 {
+		opts.Record = dnswire.RecordTXT
 	}
 
 	jobs := make(chan carrier.Endpoint)
@@ -168,14 +175,14 @@ func probe(ctx context.Context, r carrier.Endpoint, opts Options) Result {
 	res.LongNames = true
 
 	// 3. A real tunnel poll.
-	q, err = dnswire.ProbeQuery(opts.Zone, opts.Profile)
+	q, err = dnswire.ProbeQuery(opts.Zone, opts.Profile, opts.Record)
 	if err != nil {
 		res.Err = err
 		return res
 	}
 	resp, _, err = exchange(q)
 	if err == nil {
-		err = dnswire.CheckTunnelResponse(resp, opts.Zone)
+		err = dnswire.CheckTunnelResponse(resp, opts.Zone, opts.Record)
 	}
 	if err != nil {
 		res.Err = fmt.Errorf("%w (%s)", ErrTunnel, describe(resp, err))

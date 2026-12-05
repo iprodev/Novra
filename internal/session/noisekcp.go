@@ -251,7 +251,10 @@ type ServerConfig struct {
 	PrivateKey []byte
 	Prologue   string
 	// MTU is the largest packet the link carries towards clients.
-	MTU    int
+	MTU int
+	// MTUFor, if set, gives the largest packet for one client, when that
+	// differs between clients.
+	MTUFor func(client net.Addr) int
 	Logger *slog.Logger
 }
 
@@ -282,7 +285,11 @@ func Serve(ctx context.Context, pc net.PacketConn, cfg ServerConfig, handle func
 			}
 			return err
 		}
-		if err := configureKCP(conn, cfg.MTU); err != nil {
+		mtu := cfg.MTU
+		if cfg.MTUFor != nil {
+			mtu = cfg.MTUFor(conn.RemoteAddr())
+		}
+		if err := configureKCP(conn, mtu); err != nil {
 			conn.Close()
 			return err
 		}

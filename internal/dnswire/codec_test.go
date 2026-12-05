@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -124,6 +125,62 @@ func TestClientRejectsAZoneWithoutRoomForPackets(t *testing.T) {
 	defer link.Close()
 	if _, err := NewClientConn(link, ClientConfig{Zone: z, Profile: Native}); err == nil {
 		t.Error("client started over a zone without room for packets")
+	}
+}
+
+// Payloads survive the trip through AAAA records in any order, and a set
+// that lost a record, got one twice or holds a foreign one is refused.
+func TestAAAARecords(t *testing.T) {
+	for _, n := range []int{0, 1, 11, 12, 13, 26, 500} {
+		payload := make([]byte, n)
+		rand.Read(payload)
+		addrs := aaaaEncode(payload)
+		if want := (n + 2 + aaaaChunk - 1) / aaaaChunk; len(addrs) != want {
+			t.Errorf("%d bytes took %d records, want %d", n, len(addrs), want)
+		}
+		for i, a := range addrs {
+			if a[0] != aaaaLead || int(a[1]) != i {
+				t.Fatalf("record %d of %d bytes starts %x", i, n, a[:2])
+			}
+		}
+		slices.Reverse(addrs) // resolvers reorder record sets
+		got, err := aaaaDecode(addrs)
+		if err != nil || !bytes.Equal(got, payload) {
+			t.Errorf("round trip of %d bytes: %d bytes, %v", n, len(got), err)
+		}
+	}
+
+	addrs := aaaaEncode(make([]byte, 40)) // three records
+	bad := map[string][][16]byte{
+		"nothing":   nil,
+		"a missing": addrs[:2],
+		"a doubled": {addrs[0], addrs[1], addrs[1]},
+		"a foreign": {addrs[0], addrs[1], {0x20, 2}},
+	}
+	short := aaaaEncode(nil)
+	short[0][3] = 200 // claims more than it holds
+	bad["a lying"] = short
+	for what, set := range bad {
+		if _, err := aaaaDecode(set); err == nil {
+			t.Errorf("decoded a set with %s record", what)
+		}
+	}
+
+	// What fits in a response: the room after the question and EDNS(0)
+	// of the longest query is about 950 bytes.
+	if got := RecordAAAA.capacity(28 * 3); got != 3*14-2 {
+		t.Errorf("AAAA capacity of room for three records = %d", got)
+	}
+	if got := RecordAAAA.capacity(27); got != 0 {
+		t.Errorf("AAAA capacity without room for a record = %d", got)
+	}
+	for _, name := range []string{"", "txt", "TXT", "aaaa", "AAAA"} {
+		if _, err := RecordByName(name); err != nil {
+			t.Errorf("RecordByName(%q): %v", name, err)
+		}
+	}
+	if _, err := RecordByName("null"); err == nil {
+		t.Error("accepted an unknown record type")
 	}
 }
 
@@ -285,6 +342,14 @@ func FuzzParse(f *testing.F) {
 			p.ParseDownstream(b)
 		}
 		parseQuery(b)
-		parseResponse(b, Zone{name: "t.example.com"})
+		parseResponse(b, Zone{name: "t.example.com"}, RecordTXT)
+		parseResponse(b, Zone{name: "t.example.com"}, RecordAAAA)
+		// Whatever number of whole addresses b makes must decode or be
+		// rejected, never panic.
+		addrs := make([][16]byte, len(b)/16)
+		for i := range addrs {
+			copy(addrs[i][:], b[i*16:])
+		}
+		aaaaDecode(addrs)
 	})
 }

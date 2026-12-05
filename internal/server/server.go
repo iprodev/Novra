@@ -162,6 +162,7 @@ func Serve(ctx context.Context, cfg Config, conn net.PacketConn, ln net.Listener
 			PrivateKey: cfg.PrivateKey,
 			Prologue:   prologue,
 			MTU:        dns.MaxPacketSize(),
+			MTUFor:     dns.MaxPacketSizeFor,
 			Logger:     log.With("component", "session"),
 		}, handle)
 		cancel()
@@ -210,6 +211,9 @@ type LinkOptions struct {
 	// Stealth makes the client's query names shorter and less regular,
 	// at the cost of most of its upstream capacity.
 	Stealth bool
+	// Record is the type of record answers come in: "txt" (the default)
+	// or "aaaa".
+	Record string
 }
 
 // ClientProfile returns the profile a client needs to reach this server.
@@ -267,6 +271,13 @@ func ClientProfile(o LinkOptions) (config.Profile, error) {
 	wire := map[string]any{"type": "dns", "zone": zone.String(), "profile": profile.Name()}
 	if o.Stealth {
 		wire["stealth"] = true
+	}
+	record, err := dnswire.RecordByName(o.Record)
+	if err != nil {
+		return config.Profile{}, err
+	}
+	if record != dnswire.RecordTXT {
+		wire["record"] = record.String()
 	}
 	wireStage, err := stage(wire)
 	if err != nil {
