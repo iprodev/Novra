@@ -21,12 +21,13 @@ your apps
 
 ## Status
 
-**Milestone M1 — DNS tunnel.** A client and server tunnel TCP through DNS
+**Milestones M1 and M2a — DNS tunnel, resolver pool and scanner.** A client and server tunnel TCP through DNS
 queries sent via ordinary recursive resolvers, encrypted with Noise and made
-reliable with KCP. The client offers a SOCKS5 proxy. Novra also speaks dnstt's
+reliable with KCP. Queries are spread over a pool of resolvers that are
+scored by speed and loss, and dead ones are set aside on their own;
+`novra scan` finds resolvers that work. The client offers a SOCKS5 proxy. Novra also speaks dnstt's
 wire format and works with stock dnstt clients and servers in both
-directions. Next up: resolver pools, DoH/DoT and the resolver scanner (M2),
-then WARP (M3). See the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
+directions. Next up: TCP, DoT and DoH to resolvers (M2b), then WARP (M3). See the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
 
 ## Download
 
@@ -69,6 +70,15 @@ novra connect 'novra://…'
 
 To use an existing dnstt server that forwards to a SOCKS5 proxy, make the link
 with `-protocol dnstt -exit socks5 -pubkey <its public key>`.
+
+**Finding resolvers that work.** Put candidate resolvers in a file, one or
+more per line (IPs, `IP:port` or CIDR ranges), and let `novra scan` test them
+against your server. With `-top`, it prints your link again with the fastest
+ones:
+
+```sh
+novra scan -link 'novra://…' -top 10 resolvers.txt
+```
 
 ## Documentation
 

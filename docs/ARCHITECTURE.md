@@ -227,18 +227,29 @@ Plain UDP and TCP sockets. Loop prevention:
 A pool of recursive resolvers presented to the layer above as **one** virtual
 `net.PacketConn`. The layer above never knows how many resolvers exist.
 
-Today (M1) the carrier sends each query to the next resolver in turn over one
-UDP socket and accepts responses only from configured resolvers. The rest of
-this section is M2:
+Implemented:
 
-- Transports per resolver: UDP/53, TCP/53, DoT (RFC 7858) and DoH (RFC 8484).
-  DoT and DoH use uTLS so the TLS fingerprint matches a common browser.
-- Fresh UDP source port per query, and strict matching of the response to the
-  query (ID, question, source); anything else is treated as forged and dropped.
-- **Fan-out with health scoring.** Each resolver has an EWMA of RTT, a loss
-  rate and a state (`alive`, `suspect`, `dead`). Queries go to the best
-  resolvers; dead ones are re-probed periodically. Duplicates are harmless
-  because the session layer de-duplicates.
+- **A fresh UDP socket per query**, connected to the resolver, so the kernel
+  drops datagrams from anyone else, and strict matching of the response to the
+  query (ID and question); anything else on the socket is treated as forged and
+  dropped. Queries time out after `timeout_ms` (default 5000).
+- **Health scoring.** Each resolver keeps a smoothed RTT and a smoothed loss
+  rate; its score is `rtt × (1 + 4 × loss)`. Each query goes to the better of
+  two randomly chosen usable resolvers ("power of two choices"), which favours
+  good resolvers without putting all load on one.
+- **Setting aside and probing.** Four timeouts in a row set a resolver aside
+  for 10 s, doubling up to 2 min each time a probe fails; when the time is up
+  it gets one probe query. If every resolver is set aside, the one whose time
+  ends first is probed, so the tunnel never stalls on its own.
+- **Fan-out.** With `fanout: N` every query goes to N resolvers at once.
+  Duplicates are harmless because KCP drops them; the fastest answer wins.
+- At most 256 queries are in flight; beyond that, queries are dropped like
+  packets on a full link and KCP retransmits.
+
+Planned:
+
+- Transports per resolver: TCP/53, DoT (RFC 7858) and DoH (RFC 8484), with
+  uTLS so the TLS fingerprint matches a common browser.
 - Optional per-resolver rate limit (token bucket) for resolvers that throttle.
 - Optional **cover traffic**: ordinary lookups of popular domains at random
   intervals, so tunnel queries are a smaller share of what each resolver sees.
@@ -400,20 +411,23 @@ in `docs/protocols/warp.md` during milestone M3.
 
 ### 9.1 Resolver scanner
 
-Each candidate resolver is graded with these probes:
+`novra scan` (package `internal/scan`) grades each resolver with up to four
+probes, stopping at the first that fails:
 
-| Probe              | Passes when                                                       |
-|--------------------|-------------------------------------------------------------------|
-| reachability       | an ordinary `A` query is answered within the timeout              |
-| NXDOMAIN integrity | a random non-existent name returns `NXDOMAIN`, not a hijack page  |
-| EDNS(0)            | an OPT record comes back and the advertised size is recorded      |
-| TXT / NULL         | the record types used by the profile come back intact             |
-| long QNAME         | a full-length random QNAME under the zone is forwarded            |
-| no caching         | two unique QNAMEs reach the server as two queries                 |
-| end to end         | a tunnel handshake with our own server completes                  |
+| Probe        | Passes when                                                                    |
+|--------------|--------------------------------------------------------------------------------|
+| reach        | an `A` query for a random name in the zone comes back `NOERROR`; only the tunnel server answers that way (§7.3), so the resolver reaches it |
+| long names   | the same with a 253-character name, as tunnel queries use                     |
+| tunnel       | a real tunnel poll comes back with a TXT answer; the server requires EDNS(0) ≥ 1232, so this also proves the answer size |
+| hijacking    | informational: whether a name under `.invalid` gets invented records           |
 
-Sources: resolvers already known to work, bundled per-country lists, and
-optional scans of IP ranges. Results are scored and persisted per network.
+Every name is random, so caching cannot fake a pass. Input is a list of IPs,
+`IP:port` or CIDR ranges (up to 65 536 addresses per scan), probed 64 at a
+time. With `-link` and `-top N`, the scan prints the link again with the N
+fastest working resolvers.
+
+Planned: bundled per-country lists, and results remembered per network so a
+reconnect starts from what worked.
 
 ### 9.2 WARP edge scanner
 
@@ -571,7 +585,9 @@ internal/
   transport/        Address, capabilities, stage interfaces, registry, Join
   chain/            builds a profile chain from the registry
   builtin/          registers every compiled-in stage
-  carrier/          dns (resolver pool); direct
+  carrier/          dns (health-scored resolver pool); direct
+  deadline/         resettable deadlines for channel-based connections
+  scan/             resolver scanner
   dnswire/          DNS wire profiles, tunnel client and server, wire stage
   noise/            Noise NK channel and keys
   session/          noise-kcp; quic
@@ -699,7 +715,10 @@ Novra is licensed under **AGPL-3.0-or-later**.
 |-----------|-----------------------------------------------------------------------------------------|--------|
 | **M0**    | Repository skeleton, core interfaces, state machine, config schema, CI.                  | done   |
 | **M1**    | DNS wire (`native`, `compat`) with fuzzing; DNS carrier over UDP with round-robin resolvers; `noise-kcp` session; `relay` and `socks5` exits; chain builder; `novra connect` (SOCKS5) and `novra-server` (`relay`, `pipe`); end-to-end tests over a lossy network; interop with stock dnstt. | done |
-| **M2**    | Resolver pool with health scoring and fan-out; TCP/53, DoT and DoH with uTLS; server TCP/53; resolver scanner; `stealth` profile and cover traffic; more record types; UDP over the tunnel; SOCKS5 authentication for LAN sharing. | |
+| **M2a**   | Resolver pool with health scoring, setting aside, probing and fan-out; resolver scanner and `novra scan`; release workflow. | done |
+| **M2b**   | TCP/53, DoT and DoH with uTLS; server TCP/53.                                            |        |
+| **M2c**   | `stealth` profile and cover traffic; more record types; per-resolver rate limits.       |        |
+| **M2d**   | UDP over the tunnel; SOCKS5 authentication for LAN sharing.                             |        |
 | **M3**    | WARP registration; `warp-masque` over HTTP/3 and HTTP/2; `warp-wg`; WARP over DNS.      |        |
 | **M4**    | `novrad` service; control API; TUN ingress with netstack; router with domestic bypass.  |        |
 | **M5**    | Android: Kotlin shim, gomobile bindings, Flutter UI (Persian and English, RTL).         |        |
