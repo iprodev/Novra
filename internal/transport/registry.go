@@ -1,0 +1,98 @@
+package transport
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+	"sync"
+)
+
+// Errors returned by Registry.
+var (
+	ErrDuplicate = errors.New("transport: stage already registered")
+	ErrUnknown   = errors.New("transport: unknown stage")
+	ErrBadSpec   = errors.New("transport: invalid stage spec")
+)
+
+// Factory builds a stage on top of below, which is nil for carriers.
+// options is the stage's JSON object from the profile.
+type Factory func(ctx context.Context, below Stage, options json.RawMessage) (Stage, error)
+
+// Spec describes a stage implementation to the registry.
+type Spec struct {
+	Kind Kind
+	Name string
+	// Requires is what the stage needs from the stage below it.
+	// Carriers require nothing.
+	Requires Capability
+	// Provides is what the stage offers to the stage above it.
+	Provides Capability
+	New      Factory
+}
+
+type specKey struct {
+	kind Kind
+	name string
+}
+
+// Registry maps stage names used in profiles to their Specs.
+// The zero value is not usable; call NewRegistry. A Registry is safe for
+// concurrent use.
+type Registry struct {
+	mu    sync.RWMutex
+	specs map[specKey]Spec
+}
+
+// NewRegistry returns an empty Registry.
+func NewRegistry() *Registry {
+	return &Registry{specs: make(map[specKey]Spec)}
+}
+
+// Register adds spec. Registering the same kind and name twice is an error.
+func (r *Registry) Register(spec Spec) error {
+	if spec.Kind < KindCarrier || spec.Kind > KindExit || spec.Name == "" || spec.New == nil {
+		return fmt.Errorf("%w: %s %q", ErrBadSpec, spec.Kind, spec.Name)
+	}
+	if spec.Kind == KindCarrier && spec.Requires != 0 {
+		return fmt.Errorf("%w: carrier %q cannot require capabilities", ErrBadSpec, spec.Name)
+	}
+	if spec.Provides == 0 {
+		return fmt.Errorf("%w: %s %q provides nothing", ErrBadSpec, spec.Kind, spec.Name)
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	key := specKey{spec.Kind, spec.Name}
+	if _, ok := r.specs[key]; ok {
+		return fmt.Errorf("%w: %s %q", ErrDuplicate, spec.Kind, spec.Name)
+	}
+	r.specs[key] = spec
+	return nil
+}
+
+// Lookup returns the Spec registered under kind and name.
+func (r *Registry) Lookup(kind Kind, name string) (Spec, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	spec, ok := r.specs[specKey{kind, name}]
+	if !ok {
+		return Spec{}, fmt.Errorf("%w: %s %q", ErrUnknown, kind, name)
+	}
+	return spec, nil
+}
+
+// Names returns the registered names of kind, sorted.
+func (r *Registry) Names(kind Kind) []string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var names []string
+	for key := range r.specs {
+		if key.kind == kind {
+			names = append(names, key.name)
+		}
+	}
+	sort.Strings(names)
+	return names
+}
