@@ -28,6 +28,7 @@ const (
 	methodUserPass = 0x02 // RFC 1929
 	methodNone     = 0xff
 	cmdConnect     = 1
+	cmdAssociate   = 3 // UDP ASSOCIATE
 	// userPassVersion is the version of the username/password exchange.
 	userPassVersion = 1
 
@@ -48,6 +49,9 @@ var ErrAuth = errors.New("socks5: authentication failed")
 // fit to listen on a network.
 type Server struct {
 	Dialer transport.StreamDialer
+	// PacketDialer, if set, lets clients send UDP as well (UDP
+	// ASSOCIATE).
+	PacketDialer transport.PacketDialer
 	// Username and Password, if Username is set, are required of every
 	// client.
 	Username, Password string
@@ -96,13 +100,17 @@ func (s *Server) handle(ctx context.Context, conn net.Conn) {
 	}
 	conn.SetDeadline(time.Now().Add(timeout))
 
-	dst, err := s.readRequest(conn)
+	command, dst, err := s.readRequest(conn)
 	if err != nil {
 		var de *transport.DialError
 		if errors.As(err, &de) {
 			writeReply(conn, de.Code)
 		}
 		s.Logger.Debug("socks5 request rejected", "err", err)
+		return
+	}
+	if command == cmdAssociate {
+		s.associate(ctx, conn)
 		return
 	}
 
@@ -124,18 +132,19 @@ func (s *Server) handle(ctx context.Context, conn net.Conn) {
 	transport.Join(ctx, conn, upstream)
 }
 
-// readRequest runs the greeting and reads the CONNECT request.
-func (s *Server) readRequest(conn net.Conn) (transport.Address, error) {
+// readRequest runs the greeting and reads the request: its command and
+// address.
+func (s *Server) readRequest(conn net.Conn) (byte, transport.Address, error) {
 	var hdr [2]byte
 	if _, err := io.ReadFull(conn, hdr[:]); err != nil {
-		return transport.Address{}, err
+		return 0, transport.Address{}, err
 	}
 	if hdr[0] != version5 {
-		return transport.Address{}, fmt.Errorf("%w: version %d", ErrProtocol, hdr[0])
+		return 0, transport.Address{}, fmt.Errorf("%w: version %d", ErrProtocol, hdr[0])
 	}
 	methods := make([]byte, hdr[1])
 	if _, err := io.ReadFull(conn, methods); err != nil {
-		return transport.Address{}, err
+		return 0, transport.Address{}, err
 	}
 	want := byte(methodNoAuth)
 	if s.Username != "" {
@@ -146,32 +155,40 @@ func (s *Server) readRequest(conn net.Conn) (transport.Address, error) {
 		chosen = want
 	}
 	if _, err := conn.Write([]byte{version5, chosen}); err != nil || chosen == methodNone {
-		return transport.Address{}, fmt.Errorf("%w: no acceptable method", ErrProtocol)
+		return 0, transport.Address{}, fmt.Errorf("%w: no acceptable method", ErrProtocol)
 	}
 	if chosen == methodUserPass {
 		if err := s.authenticate(conn); err != nil {
-			return transport.Address{}, err
+			return 0, transport.Address{}, err
 		}
 	}
 
 	var req [3]byte
 	if _, err := io.ReadFull(conn, req[:]); err != nil {
-		return transport.Address{}, err
+		return 0, transport.Address{}, err
 	}
 	if req[0] != version5 {
-		return transport.Address{}, fmt.Errorf("%w: version %d", ErrProtocol, req[0])
+		return 0, transport.Address{}, fmt.Errorf("%w: version %d", ErrProtocol, req[0])
 	}
-	if req[1] != cmdConnect {
-		return transport.Address{}, &transport.DialError{Code: transport.DialCommandNotSupported}
+	if req[1] != cmdConnect && !(req[1] == cmdAssociate && s.PacketDialer != nil) {
+		return 0, transport.Address{}, &transport.DialError{Code: transport.DialCommandNotSupported}
+	}
+	if req[1] == cmdAssociate {
+		// The address says where the client will send from; clients
+		// that do not know yet leave it all zeros. It is not needed.
+		if err := skipAddress(conn); err != nil {
+			return 0, transport.Address{}, &transport.DialError{Code: transport.DialGeneralFailure, Err: err}
+		}
+		return cmdAssociate, transport.Address{}, nil
 	}
 	dst, err := transport.ReadAddress(conn)
 	if errors.Is(err, transport.ErrAddrType) {
-		return dst, &transport.DialError{Code: transport.DialAddrTypeUnsupported, Err: err}
+		return 0, dst, &transport.DialError{Code: transport.DialAddrTypeUnsupported, Err: err}
 	}
 	if err != nil {
-		return dst, &transport.DialError{Code: transport.DialGeneralFailure, Err: err}
+		return 0, dst, &transport.DialError{Code: transport.DialGeneralFailure, Err: err}
 	}
-	return dst, nil
+	return req[1], dst, nil
 }
 
 // authenticate runs the username/password exchange of RFC 1929.

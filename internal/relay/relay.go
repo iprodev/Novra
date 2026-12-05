@@ -30,8 +30,11 @@ import (
 
 const (
 	// Version is the relay protocol version.
-	Version    = 1
-	cmdConnect = 1
+	Version = 1
+	// CmdConnect asks for a TCP connection to the address; CmdPacket for
+	// datagrams to be exchanged with it.
+	CmdConnect = 1
+	CmdPacket  = 2
 
 	defaultDialTimeout    = 15 * time.Second
 	requestTimeout        = 30 * time.Second
@@ -41,31 +44,31 @@ const (
 // ErrVersion is returned for a request or reply of another version.
 var ErrVersion = errors.New("relay: unsupported version")
 
-// WriteRequest asks for a TCP connection to dst.
-func WriteRequest(w io.Writer, dst transport.Address) error {
-	b := transport.AppendAddress([]byte{Version, cmdConnect}, dst)
+// WriteRequest asks for what command says to be done with dst.
+func WriteRequest(w io.Writer, command byte, dst transport.Address) error {
+	b := transport.AppendAddress([]byte{Version, command}, dst)
 	_, err := w.Write(b)
 	return err
 }
 
 // ReadRequest reads a request. An unknown command or address type comes
 // back as a *transport.DialError carrying the reply code to send.
-func ReadRequest(r io.Reader) (transport.Address, error) {
+func ReadRequest(r io.Reader) (command byte, dst transport.Address, err error) {
 	var hdr [2]byte
 	if _, err := io.ReadFull(r, hdr[:]); err != nil {
-		return transport.Address{}, err
+		return 0, transport.Address{}, err
 	}
 	if hdr[0] != Version {
-		return transport.Address{}, fmt.Errorf("%w: %d", ErrVersion, hdr[0])
+		return 0, transport.Address{}, fmt.Errorf("%w: %d", ErrVersion, hdr[0])
 	}
-	if hdr[1] != cmdConnect {
-		return transport.Address{}, &transport.DialError{Code: transport.DialCommandNotSupported}
+	if hdr[1] != CmdConnect && hdr[1] != CmdPacket {
+		return 0, transport.Address{}, &transport.DialError{Code: transport.DialCommandNotSupported}
 	}
-	dst, err := transport.ReadAddress(r)
+	dst, err = transport.ReadAddress(r)
 	if errors.Is(err, transport.ErrAddrType) {
-		return dst, &transport.DialError{Code: transport.DialAddrTypeUnsupported, Err: err}
+		return hdr[1], dst, &transport.DialError{Code: transport.DialAddrTypeUnsupported, Err: err}
 	}
-	return dst, err
+	return hdr[1], dst, err
 }
 
 // WriteReply sends the outcome of a request.
@@ -90,9 +93,20 @@ func ReadReply(r io.Reader) error {
 	return nil
 }
 
-// Connect runs the client side of the protocol on a fresh stream.
+// Connect runs the client side of the protocol on a fresh stream, asking
+// for a TCP connection to dst. After it the stream is that connection.
 func Connect(stream io.ReadWriter, dst transport.Address) error {
-	if err := WriteRequest(stream, dst); err != nil {
+	if err := WriteRequest(stream, CmdConnect, dst); err != nil {
+		return err
+	}
+	return ReadReply(stream)
+}
+
+// Packet runs the client side of the protocol on a fresh stream, asking
+// for datagrams to be exchanged with dst. After it the stream carries
+// them, each with its length in front; NewPacketConn speaks that.
+func Packet(stream io.ReadWriter, dst transport.Address) error {
+	if err := WriteRequest(stream, CmdPacket, dst); err != nil {
 		return err
 	}
 	return ReadReply(stream)
@@ -147,7 +161,7 @@ func (s *Server) Handle(ctx context.Context, stream net.Conn) {
 	}
 
 	stream.SetReadDeadline(time.Now().Add(requestTimeout))
-	dst, err := ReadRequest(stream)
+	command, dst, err := ReadRequest(stream)
 	stream.SetReadDeadline(time.Time{})
 	if err != nil {
 		var de *transport.DialError
@@ -158,6 +172,18 @@ func (s *Server) Handle(ctx context.Context, stream net.Conn) {
 		return
 	}
 
+	if command == CmdPacket {
+		conn, err := s.dialPacket(ctx, dst)
+		if err := WriteReply(stream, transport.CodeOf(err)); err != nil || conn == nil {
+			if conn != nil {
+				conn.Close()
+			}
+			log.Debug("relay failed", "dst", dst, "err", err)
+			return
+		}
+		relayPackets(ctx, stream, conn)
+		return
+	}
 	conn, err := s.dial(ctx, dst)
 	if err := WriteReply(stream, transport.CodeOf(err)); err != nil || conn == nil {
 		if conn != nil {
@@ -167,6 +193,19 @@ func (s *Server) Handle(ctx context.Context, stream net.Conn) {
 		return
 	}
 	transport.Join(ctx, stream, conn)
+}
+
+// dialPacket opens a UDP socket connected to the first permitted address
+// of dst, so that only dst can answer on it.
+func (s *Server) dialPacket(ctx context.Context, dst transport.Address) (*net.UDPConn, error) {
+	if !s.Policy.AllowsPort(dst.Port()) {
+		return nil, &transport.DialError{Code: transport.DialNotAllowed}
+	}
+	candidates, err := s.resolve(ctx, dst)
+	if err != nil {
+		return nil, err
+	}
+	return net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(candidates[0], dst.Port())))
 }
 
 func (s *Server) dial(ctx context.Context, dst transport.Address) (net.Conn, error) {

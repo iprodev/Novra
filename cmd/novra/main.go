@@ -150,9 +150,14 @@ func connect(ctx context.Context, args []string, stdin io.Reader, stderr io.Writ
 		return err
 	}
 	log.Info("connected", "profile", p.Name, "chain", ch.String(), "socks5", ln.Addr().String())
-	return (&socks5.Server{
+	proxy := &socks5.Server{
 		Dialer: dialer, Username: username, Password: password, Logger: log.With("component", "socks5"),
-	}).Serve(ctx, ln)
+	}
+	// UDP too, where the chain carries datagrams.
+	if packets, ok := ch.PacketDialer(); ok {
+		proxy.PacketDialer = packets
+	}
+	return proxy.Serve(ctx, ln)
 }
 
 // buildFirst connects the profile's chains in order of preference and

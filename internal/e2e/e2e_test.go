@@ -349,3 +349,74 @@ func fetchThroughSOCKS5(t *testing.T, ctx context.Context, proxy, url string) []
 	}
 	return buf.Bytes()
 }
+
+// TestDatagramsEndToEnd sends UDP through the tunnel: over the relay exit a
+// chain dials datagram sockets, and the server exchanges the datagrams with
+// the destination.
+func TestDatagramsEndToEnd(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	echo, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer echo.Close()
+	go func() {
+		buf := make([]byte, 4096)
+		for {
+			n, from, err := echo.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			echo.WriteTo(bytes.ToUpper(buf[:n]), from)
+		}
+	}()
+
+	build := func(protocol, mode, exit, upstream string) *chain.Chain {
+		udp, _, pub := startServer(t, ctx, protocol, mode, upstream)
+		lossy := newImpairedPath(t, udp, 0.05, 30*time.Millisecond).String()
+		p, err := server.ClientProfile(server.LinkOptions{
+			Zone: zone, PublicKey: pub, Protocol: protocol, Exit: exit, Resolvers: []string{lossy},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ch, err := chain.Build(ctx, builtin.Registry(), transport.Env{}, p.Chains[0])
+		if err != nil {
+			t.Fatalf("Build: %v", err)
+		}
+		t.Cleanup(func() { ch.Close() })
+		return ch
+	}
+
+	ch := build("novra", server.ModeRelay, "relay", "")
+	packets, ok := ch.PacketDialer()
+	if !ok {
+		t.Fatal("a chain ending in the relay exit carries no datagrams")
+	}
+	conn, err := packets.DialPacket(ctx, transport.AddressFromAddrPort(echo.LocalAddr().(*net.UDPAddr).AddrPort()))
+	if err != nil {
+		t.Fatalf("DialPacket: %v", err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(30 * time.Second))
+	start := time.Now()
+	buf := make([]byte, 4096)
+	for i := 0; i < 20; i++ {
+		msg := bytes.Repeat([]byte{'a' + byte(i)}, 1+i*60)
+		if _, err := conn.WriteTo(msg, nil); err != nil {
+			t.Fatalf("datagram %d: %v", i, err)
+		}
+		n, _, err := conn.ReadFrom(buf)
+		if err != nil || !bytes.Equal(buf[:n], bytes.ToUpper(msg)) {
+			t.Fatalf("echo of datagram %d: %d bytes, %v", i, n, err)
+		}
+	}
+	t.Logf("20 datagrams there and back in %v", time.Since(start).Round(time.Millisecond))
+
+	// The SOCKS5 exit, whose far end is some SOCKS5 proxy, carries none.
+	if _, ok := build("dnstt", server.ModePipe, "socks5", startSOCKS5(t, ctx)).PacketDialer(); ok {
+		t.Error("a chain ending in the socks5 exit claims to carry datagrams")
+	}
+}

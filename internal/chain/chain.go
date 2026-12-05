@@ -80,6 +80,16 @@ func (c *Chain) Dialer() (transport.StreamDialer, error) {
 	return d, nil
 }
 
+// PacketDialer returns the top stage as a dialer of datagram sockets, and
+// whether the chain carries datagrams at all.
+func (c *Chain) PacketDialer() (transport.PacketDialer, bool) {
+	d, ok := c.stages[0].(transport.PacketDialer)
+	if !ok || !c.stages[0].Capabilities().Has(transport.CapDatagram) {
+		return nil, false
+	}
+	return d, true
+}
+
 // String lists the stages from the top down, for logs.
 func (c *Chain) String() string {
 	names := make([]string, 0, len(c.stages))

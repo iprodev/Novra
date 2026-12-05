@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"net"
+	"sync"
 	"testing"
 	"time"
 
@@ -169,5 +170,166 @@ func TestServerRejectsUnsupportedRequests(t *testing.T) {
 	rep := make([]byte, 10)
 	if _, err := io.ReadFull(conn, rep); err != nil || rep[1] != byte(transport.DialCommandNotSupported) {
 		t.Errorf("BIND reply = %v, %v", rep, err)
+	}
+}
+
+// echoPackets is a packet dialer whose sockets answer every datagram with
+// itself, prefixed by the destination they were dialled for.
+type echoPackets struct {
+	dialled chan transport.Address
+}
+
+func (d *echoPackets) DialPacket(_ context.Context, dst transport.Address) (net.PacketConn, error) {
+	d.dialled <- dst
+	if dst.Port() == 9 {
+		return nil, &transport.DialError{Code: transport.DialNotAllowed}
+	}
+	return &echoConn{dst: dst.String(), in: make(chan []byte, 16), closed: make(chan struct{})}, nil
+}
+
+type echoConn struct {
+	dst    string
+	in     chan []byte
+	closed chan struct{}
+	once   sync.Once
+}
+
+func (c *echoConn) WriteTo(p []byte, _ net.Addr) (int, error) {
+	c.in <- append([]byte(c.dst+" "), p...)
+	return len(p), nil
+}
+
+func (c *echoConn) ReadFrom(p []byte) (int, net.Addr, error) {
+	select {
+	case m := <-c.in:
+		return copy(p, m), transport.PeerAddr{}, nil
+	case <-c.closed:
+		return 0, nil, net.ErrClosed
+	}
+}
+
+func (c *echoConn) Close() error                     { c.once.Do(func() { close(c.closed) }); return nil }
+func (c *echoConn) LocalAddr() net.Addr              { return transport.PeerAddr{} }
+func (c *echoConn) SetDeadline(time.Time) error      { return nil }
+func (c *echoConn) SetReadDeadline(time.Time) error  { return nil }
+func (c *echoConn) SetWriteDeadline(time.Time) error { return nil }
+
+func TestUDPAssociate(t *testing.T) {
+	packets := &echoPackets{dialled: make(chan transport.Address, 8)}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		(&Server{Dialer: &pipeDialer{got: make(chan transport.Address, 1)}, PacketDialer: packets}).Serve(ctx, ln)
+		close(done)
+	}()
+	defer func() { cancel(); <-done }()
+
+	// Ask for an association and learn where to send datagrams.
+	control, err := net.Dial("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	control.SetDeadline(time.Now().Add(3 * time.Second))
+	control.Write([]byte{5, 1, 0})
+	io.ReadFull(control, make([]byte, 2))
+	control.Write([]byte{5, 3, 0, 1, 0, 0, 0, 0, 0, 0})
+	rep := make([]byte, 3)
+	if _, err := io.ReadFull(control, rep); err != nil || rep[1] != 0 {
+		t.Fatalf("UDP ASSOCIATE reply %v, %v", rep, err)
+	}
+	relay, err := transport.ReadAddress(control)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ip, ok := relay.IP(); !ok || !ip.IsLoopback() || relay.Port() == 0 {
+		t.Fatalf("relay address %s", relay)
+	}
+
+	socket, err := net.Dial("udp", relay.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer socket.Close()
+	socket.SetDeadline(time.Now().Add(3 * time.Second))
+	// datagram wraps data in the header for dst.
+	datagram := func(dst string, data string) []byte {
+		addr, _ := transport.ParseAddress(dst)
+		return append(transport.AppendAddress([]byte{0, 0, 0}, addr), data...)
+	}
+	// exchange sends one datagram and returns the source and data of the
+	// answer.
+	exchange := func(dst, data string) (string, string) {
+		t.Helper()
+		if _, err := socket.Write(datagram(dst, data)); err != nil {
+			t.Fatal(err)
+		}
+		buf := make([]byte, 2048)
+		n, err := socket.Read(buf)
+		if err != nil {
+			t.Fatalf("no answer from %s: %v", dst, err)
+		}
+		src, payload, err := parseDatagram(buf[:n])
+		if err != nil {
+			t.Fatalf("answer header: %v", err)
+		}
+		return src.String(), string(payload)
+	}
+
+	for _, dst := range []string{"192.0.2.1:53", "example.org:443", "[2001:db8::1]:123"} {
+		for i := 0; i < 3; i++ {
+			src, data := exchange(dst, "hello")
+			if src != dst || data != dst+" hello" {
+				t.Errorf("to %s: answer %q from %s", dst, data, src)
+			}
+		}
+		// One flow for the three datagrams.
+		if got := <-packets.dialled; got.String() != dst {
+			t.Errorf("dialled %s, want %s", got, dst)
+		}
+	}
+	if len(packets.dialled) != 0 {
+		t.Errorf("%d more flows dialled than destinations", len(packets.dialled))
+	}
+
+	// Fragments and garbage are dropped; a destination that cannot be
+	// dialled gets no answer; none of that disturbs the others.
+	frag := datagram("192.0.2.1:53", "fragment")
+	frag[2] = 1
+	socket.Write(frag)
+	socket.Write([]byte{0, 0})
+	socket.Write(datagram("192.0.2.9:9", "refused"))
+	if src, data := exchange("192.0.2.1:53", "again"); src != "192.0.2.1:53" || data != "192.0.2.1:53 again" {
+		t.Errorf("after bad datagrams: %q from %s", data, src)
+	}
+
+	// The association ends with its TCP connection.
+	control.Close()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		socket.Write(datagram("192.0.2.1:53", "late"))
+		socket.SetReadDeadline(time.Now().Add(50 * time.Millisecond))
+		if _, err := socket.Read(make([]byte, 64)); err != nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("association still answering after its TCP connection closed")
+		}
+	}
+}
+
+func TestUDPAssociateNeedsAPacketDialer(t *testing.T) {
+	addr := startServer(t, &pipeDialer{got: make(chan transport.Address, 1)})
+	conn, _ := net.Dial("tcp", addr)
+	defer conn.Close()
+	conn.Write([]byte{5, 1, 0})
+	io.ReadFull(conn, make([]byte, 2))
+	conn.Write([]byte{5, 3, 0, 1, 0, 0, 0, 0, 0, 0})
+	rep := make([]byte, 10)
+	if _, err := io.ReadFull(conn, rep); err != nil || rep[1] != byte(transport.DialCommandNotSupported) {
+		t.Errorf("UDP ASSOCIATE without a packet dialer: %v, %v", rep, err)
 	}
 }
