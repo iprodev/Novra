@@ -46,8 +46,11 @@ const (
 	// wireGuardKeepalive keeps the path open through NATs and, over a
 	// tunnel that polls, keeps answers coming.
 	wireGuardKeepalive = 25 * time.Second
-	// handshakePoll is how often Warm looks for the first handshake.
-	handshakePoll = 50 * time.Millisecond
+	// handshakePoll is how often Warm looks for the first handshake, and
+	// wireGuardHandshakeTimeout how long it waits for it: WireGuard tries
+	// again every five seconds, so this is three tries.
+	handshakePoll             = 50 * time.Millisecond
+	wireGuardHandshakeTimeout = 15 * time.Second
 )
 
 // defaultWireGuardDNS are the resolvers used inside the tunnel for names
@@ -210,6 +213,8 @@ func (w *wireGuard) Close() error {
 // Warm waits for the first handshake with the peer, which proves the keys
 // and the path. The keepalive set on the peer starts it.
 func (w *wireGuard) Warm(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, wireGuardHandshakeTimeout)
+	defer cancel()
 	t := time.NewTicker(handshakePoll)
 	defer t.Stop()
 	for {

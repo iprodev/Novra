@@ -3,14 +3,17 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
+	"time"
 
 	"github.com/iprodev/novra/internal/carrier"
 	"github.com/iprodev/novra/internal/config"
@@ -21,15 +24,26 @@ import (
 
 // warpCmd handles "novra warp".
 func warpCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
-	if len(args) == 0 || args[0] != "register" {
+	if len(args) == 0 {
 		return errUsage
 	}
+	switch args[0] {
+	case "register":
+		return warpRegister(ctx, args[1:], stdin, stdout, stderr)
+	case "scan":
+		return warpScan(ctx, args[1:], stdin, stdout, stderr)
+	}
+	return errUsage
+}
+
+// warpRegister registers a device and prints a link that exits through it.
+func warpRegister(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("warp register", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	over := fs.String("over", "", "")
 	endpoint := fs.String("endpoint", "", "")
 	api := fs.String("api", warp.DefaultAPI, "")
-	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 {
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return errUsage
 	}
 	if *endpoint != "" {
@@ -111,6 +125,109 @@ func warpCmd(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 		return err
 	}
 	fmt.Fprintln(stderr, "the link below holds this device's private key: it is yours alone, do not share it")
+	_, err = fmt.Fprintln(stdout, link)
+	return err
+}
+
+// warpScan probes WARP endpoints with the device of a link and can write
+// the fastest into the link.
+func warpScan(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("warp scan", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	count := fs.Int("n", 256, "")
+	timeout := fs.Duration("timeout", 2*time.Second, "")
+	all := fs.Bool("all", false, "")
+	set := fs.Bool("set", false, "")
+	if err := fs.Parse(args); err != nil || fs.NArg() < 1 || fs.NArg() > 2 || *count < 0 {
+		return errUsage
+	}
+	profile, err := loadProfile(fs.Arg(0), stdin)
+	if err != nil {
+		return err
+	}
+	c := profile.Chains[0]
+	if c.Exit.Type != exit.WarpWGName {
+		return fmt.Errorf("the link exits through %s, not WARP; make one with novra warp register", c.Exit.Type)
+	}
+	if len(c.Via) > 0 || c.Carrier.Type != carrier.DirectName {
+		return errors.New("this link reaches WARP through a tunnel: the endpoint is reached from the far end of it, so there is nothing to find from here")
+	}
+	var device struct {
+		PrivateKey    string `json:"private_key"`
+		PeerPublicKey string `json:"peer_public_key"`
+		Reserved      []int  `json:"reserved"`
+	}
+	if err := json.Unmarshal(c.Exit.Options, &device); err != nil {
+		return err
+	}
+	prober := &warp.Prober{}
+	if prober.PrivateKey, err = base64.StdEncoding.DecodeString(device.PrivateKey); err != nil {
+		return fmt.Errorf("the link's private key: %v", err)
+	}
+	if prober.PeerPublicKey, err = base64.StdEncoding.DecodeString(device.PeerPublicKey); err != nil {
+		return fmt.Errorf("the link's peer key: %v", err)
+	}
+	for i := 0; i < len(device.Reserved) && i < len(prober.Reserved); i++ {
+		prober.Reserved[i] = byte(device.Reserved[i])
+	}
+
+	candidates := warp.Candidates(*count)
+	if fs.NArg() == 2 {
+		raw, err := readInput(fs.Arg(1), stdin)
+		if err != nil {
+			return err
+		}
+		if candidates, err = warp.ParseEndpoints(bytes.NewReader(raw)); err != nil {
+			return err
+		}
+	}
+	if len(candidates) == 0 {
+		return errors.New("no endpoints to probe")
+	}
+	fmt.Fprintf(stderr, "probing %d WARP endpoints\n", len(candidates))
+
+	var best *warp.ScanResult
+	answered := 0
+	warp.Scan(ctx, candidates, prober, *timeout, func(r warp.ScanResult) {
+		switch {
+		case r.Err == nil:
+			answered++
+			if best == nil || r.RTT < best.RTT {
+				best = &r
+			}
+			fmt.Fprintf(stdout, "ok    %-22s %5dms\n", r.Endpoint, r.RTT.Milliseconds())
+		case *all:
+			fmt.Fprintf(stdout, "fail  %-22s %v\n", r.Endpoint, r.Err)
+		}
+	})
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	fmt.Fprintf(stderr, "%d of %d endpoints answered the handshake\n", answered, len(candidates))
+	if !*set {
+		return nil
+	}
+	if best == nil {
+		return errors.New("no endpoint answered; the link is unchanged")
+	}
+
+	// The link again, with the fastest endpoint.
+	fields := map[string]json.RawMessage{}
+	if err := json.Unmarshal(c.Exit.Options, &fields); err != nil {
+		return err
+	}
+	if fields["endpoint"], err = json.Marshal(best.Endpoint.String()); err != nil {
+		return err
+	}
+	options, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	profile.Chains[0].Exit = config.Stage{Type: c.Exit.Type, Options: options}
+	link, err := config.EncodeLink(profile)
+	if err != nil {
+		return err
+	}
 	_, err = fmt.Fprintln(stdout, link)
 	return err
 }
