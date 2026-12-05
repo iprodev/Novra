@@ -30,8 +30,15 @@ Queries are spread over a pool of resolvers that are scored by speed and loss,
 and dead ones are set aside on their own; `novra scan` finds resolvers that
 work. The client offers a SOCKS5 proxy for TCP and UDP, which can be shared
 with other devices behind a password. Novra also speaks dnstt's wire format
-and works with stock dnstt clients and servers in both directions. Next up:
-WARP as an exit (M3). See the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
+and works with stock dnstt clients and servers in both directions.
+
+**Milestone M3a — WARP over WireGuard.** `novra warp register` creates a
+Cloudflare WARP device and gives a link that exits through WARP, directly or
+on top of a DNS tunnel, so the address the world sees is Cloudflare's and the
+tunnel server sees only WireGuard. This part has been tested against a real
+WireGuard peer but not yet against Cloudflare itself; see
+[what is known about WARP](docs/protocols/warp.md). Next up: MASQUE (M3b).
+See the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
 
 ## Download
 
@@ -109,6 +116,15 @@ novra connect -listen 0.0.0.0:1080 -auth USER:PASSWORD 'novra://…'
 
 To use an existing dnstt server that forwards to a SOCKS5 proxy, make the link
 with `-protocol dnstt -exit socks5 -pubkey <its public key>`.
+
+**Exiting through Cloudflare WARP.** Register a device once and keep the link
+it prints; it holds the device's private key, so it is yours alone:
+
+```sh
+novra warp register                      # WARP straight from this network
+novra warp register -over 'novra://…'    # WARP on top of a DNS tunnel
+novra connect 'novra://…the new link…'
+```
 
 **Finding resolvers that work.** Put candidate resolvers in a file, one or
 more per line (any of the forms above, or CIDR ranges such as `192.0.2.0/24`
