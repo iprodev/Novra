@@ -102,11 +102,37 @@ a link from the link of a DNS tunnel, and registers through that tunnel.
 WireGuard here rides a reliable stream, which is slower than UDP and
 degrades badly under loss; it is the path of last resort.
 
+## Finding endpoints that answer
+
+Many of WARP's endpoints are blocked in censored networks, and which ones
+differs between networks and over time. `novra warp scan <link>` finds
+endpoints that answer the device of a WARP link:
+
+- **Where it looks.** By default a random sample of what Cloudflare's
+  firewall documentation gives for WARP over WireGuard: `162.159.192.0/24`
+  (the consumer service) and `162.159.193.0/24` (Zero Trust), on UDP 2408
+  and the fallback ports 500, 1701 and 4500. Other candidates can be given
+  in a file. Whether a consumer device is accepted throughout both ranges is
+  not known; the scan tells.
+- **How it asks.** One WireGuard handshake initiation per endpoint, built by
+  hand (Noise IKpsk2, WireGuard's prologue, message layout and MAC1) with
+  the link's reserved bytes. An endpoint counts only if its response
+  verifies, which takes the peer's private key and an endpoint that knows
+  the device. No tunnel is set up.
+- **Pacing.** Probes start 30 ms apart: a WireGuard responder ignores
+  handshakes from one peer within 20 ms of the last, and endpoints may share
+  what they remember of a device.
+- **Timestamps** are rounded down the way WireGuard rounds them, so a probe
+  never looks newer than a tunnel started right after.
+
+This is verified against a real WireGuard implementation, not against
+Cloudflare. And a handshake that verifies is not proof that data passes: a
+censor may let handshakes through and drop what follows. The scan does not
+yet send data through a tunnel to each endpoint it reports.
+
 ## Not yet
 
 - **MASQUE** (`warp-masque`): the tunnel WARP's newer clients use, over
   HTTP/3 or HTTP/2, with a device key of type `secp256r1` and
-  `tunnel_type: masque`. Planned for M3b.
-- **Endpoint scanning**: many WARP endpoints are blocked in censored
-  networks; finding ones that answer is planned with the edge scanner.
+  `tunnel_type: masque`. Planned for M3c.
 - **WARP+ licences and Zero Trust** teams.

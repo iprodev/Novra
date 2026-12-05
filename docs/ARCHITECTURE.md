@@ -554,8 +554,18 @@ reconnect starts from what worked.
 
 ### 9.2 WARP edge scanner
 
-Probes MASQUE (HTTP/3 and HTTP/2) and WireGuard endpoints and only trusts an
-endpoint after real data passes through it, not merely after a handshake.
+`novra warp scan` (package `internal/warp`, implemented for WireGuard) finds
+WARP endpoints that answer the device of a WARP link. It starts one WireGuard
+handshake with each candidate and counts an endpoint only if its response
+verifies; probes are paced 30 ms apart; candidates are a random sample of the
+ranges and ports Cloudflare documents, or come from a file. With `-set` it
+prints the link again with the fastest endpoint. Details and what is not
+known are in [`docs/protocols/warp.md`](protocols/warp.md).
+
+A handshake that verifies is not proof that data passes: a censor may let
+handshakes through and drop what follows. Trusting an endpoint only after
+real data has gone through a tunnel to it is planned, as is the same scan for
+MASQUE endpoints (a QUIC handshake).
 
 ### 9.3 Ladder
 
@@ -859,7 +869,8 @@ Novra is licensed under **AGPL-3.0-or-later**.
 | **M2c**   | Browser TLS handshake towards TLS and HTTPS resolvers (uTLS); stealth query names; cover traffic; per-resolver rate limit. | done |
 | **M2d**   | Answers in AAAA records; UDP over the tunnel (relay command, datagram capability, SOCKS5 `UDP ASSOCIATE`); SOCKS5 username and password for LAN sharing. | done |
 | **M3a**   | `direct` carrier; `warp-wg` exit (WireGuard in user space, also through the relay over a DNS tunnel); exits on exits (`via`); WARP registration and `novra warp register`. | done |
-| **M3b**   | `warp-masque` over HTTP/3 and HTTP/2; WARP endpoint scanner.                            |        |
+| **M3b**   | WARP endpoint scanner (`novra warp scan`): a WireGuard handshake probe, paced, over the documented ranges and ports. | done |
+| **M3c**   | `warp-masque` over HTTP/3 and HTTP/2.                                                    |        |
 | **M4**    | `novrad` service; control API; TUN ingress with netstack; router with domestic bypass.  |        |
 | **M5**    | Android: Kotlin shim, gomobile bindings, Flutter UI (Persian and English, RTL).         |        |
 | **M6**    | `quic` session; connection ladder; desktop UI; OpenWrt packaging; installer script.     |        |
