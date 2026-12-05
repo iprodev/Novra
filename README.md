@@ -21,17 +21,17 @@ your apps
 
 ## Status
 
-**Milestones M1 and M2a–M2c — DNS tunnel, resolver pool, scanner, encrypted
-resolvers and harder-to-spot traffic.** A client and server tunnel TCP through DNS queries sent
+**Milestones M1 and M2 — DNS tunnel, resolver pool, scanner, encrypted
+resolvers, harder-to-spot traffic, UDP.** A client and server tunnel TCP through DNS queries sent
 via ordinary recursive resolvers, encrypted with Noise and made reliable with
 KCP. Resolvers are reached over UDP, TCP, DNS over TLS or DNS over HTTPS, the
 last two with the TLS handshake of a browser.
 Queries are spread over a pool of resolvers that are scored by speed and loss,
 and dead ones are set aside on their own; `novra scan` finds resolvers that
-work. The client offers a SOCKS5 proxy. Novra also speaks dnstt's wire format
+work. The client offers a SOCKS5 proxy for TCP and UDP, which can be shared
+with other devices behind a password. Novra also speaks dnstt's wire format
 and works with stock dnstt clients and servers in both directions. Next up:
-more record types and UDP through the tunnel (M2d), then WARP (M3). See the
-[roadmap](docs/ARCHITECTURE.md#19-roadmap).
+WARP as an exit (M3). See the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
 
 ## Download
 
@@ -82,8 +82,11 @@ names up through the system, where the answer may be forged.
 
 **Looking less like a tunnel.** Add `-stealth` when making the link, and the
 client's queries get names about half as long, in labels of no fixed length.
-Downloads are hardly affected; uploads are several times slower. The server
-needs no setting for it. More can be set in the profile itself
+Downloads are hardly affected; uploads are several times slower. With
+`-record aaaa`, answers come as IPv6 addresses instead of text records, which
+gets through resolvers that block or throttle TXT, at about half the download
+speed. The server needs no setting for either. More can be set in the profile
+itself
 (`novra link decode`, edit, `novra link encode`): which browser's TLS
 handshake TLS and HTTPS resolvers see (`fingerprint`, Chrome by default), a
 limit on queries per second to each resolver (`rate_limit`), and ordinary
@@ -95,6 +98,13 @@ on `127.0.0.1:1080`:
 
 ```sh
 novra connect 'novra://…'
+```
+
+To share the tunnel with other devices on your network, for example a laptop
+on a phone's hotspot, listen on a network address and set a password:
+
+```sh
+novra connect -listen 0.0.0.0:1080 -auth USER:PASSWORD 'novra://…'
 ```
 
 To use an existing dnstt server that forwards to a SOCKS5 proxy, make the link
