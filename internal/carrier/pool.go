@@ -34,6 +34,12 @@ const (
 
 	// priorRTT stands in for a resolver that has not answered yet.
 	priorRTT = 500 * time.Millisecond
+
+	// One query in exploreOneIn goes to a resolver chosen without regard
+	// to its score. That is how a resolver nothing is known about yet, or
+	// one that looked bad a while ago, gets the chance to prove better
+	// than the ones in use.
+	exploreOneIn = 32
 )
 
 // resolver is one resolver and what the pool knows about it.
@@ -119,6 +125,7 @@ type pool struct {
 	timeout    time.Duration
 	minBackoff time.Duration
 	maxBackoff time.Duration
+	explore    int // one query in this many explores
 	log        *slog.Logger
 
 	responses chan []byte
@@ -141,6 +148,7 @@ func newPool(endpoints []Endpoint, fanout int, timeout time.Duration, opts Optio
 		timeout:      timeout,
 		minBackoff:   minBackoff,
 		maxBackoff:   maxBackoff,
+		explore:      exploreOneIn,
 		log:          log,
 		responses:    make(chan []byte, responseQueue),
 		slots:        make(chan struct{}, maxInFlight),
@@ -155,8 +163,9 @@ func newPool(endpoints []Endpoint, fanout int, timeout time.Duration, opts Optio
 
 // pick chooses n distinct resolvers. Among usable ones it repeatedly takes
 // the better of two at random ("power of two choices"), which favours good
-// resolvers without sending everything to one. When none is usable, the one
-// whose back-off ends first is probed.
+// resolvers without sending everything to one; now and then the first is
+// taken at random instead, to explore. When none is usable, the one whose
+// back-off ends first is probed.
 func (p *pool) pick(n int, now time.Time) []*resolver {
 	var cands []*resolver
 	for _, r := range p.resolvers {
@@ -182,9 +191,10 @@ func (p *pool) pick(n int, now time.Time) []*resolver {
 	}
 
 	picked := make([]*resolver, 0, n)
+	exploring := rand.IntN(p.explore) == 0
 	for len(picked) < n && len(cands) > 0 {
 		i := rand.IntN(len(cands))
-		if len(cands) > 1 {
+		if len(cands) > 1 && !(exploring && len(picked) == 0) {
 			j := rand.IntN(len(cands) - 1)
 			if j >= i {
 				j++
