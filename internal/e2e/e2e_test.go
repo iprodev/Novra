@@ -169,6 +169,10 @@ func TestEndToEnd(t *testing.T) {
 		// Short, irregular query names; the server is not told.
 		{"native relay in stealth", "novra", server.ModeRelay, "relay", lossyUDP, nil, map[string]any{"stealth": true}},
 		{"dnstt pipe to socks5 in stealth", "dnstt", server.ModePipe, "socks5", overTCP, nil, map[string]any{"stealth": true}},
+		// Answers as IPv6 addresses instead of text.
+		{"native relay, answers in AAAA", "novra", server.ModeRelay, "relay", lossyUDP, nil, map[string]any{"record": "aaaa"}},
+		{"dnstt pipe to socks5, AAAA and stealth", "dnstt", server.ModePipe, "socks5", overTCP, nil,
+			map[string]any{"record": "aaaa", "stealth": true}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

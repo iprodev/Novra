@@ -42,7 +42,9 @@ type ClientConfig struct {
 	// look less like a tunnel's: about half as long, in labels of no
 	// fixed length. The server needs no setting for it.
 	Stealth bool
-	Logger  *slog.Logger
+	// Record is the type of record answers come in; zero means TXT.
+	Record Record
+	Logger *slog.Logger
 }
 
 // ClientConn is a net.PacketConn whose packets travel to the tunnel server
@@ -77,6 +79,9 @@ func NewClientConn(link net.PacketConn, cfg ClientConfig) (*ClientConn, error) {
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.New(slog.DiscardHandler)
+	}
+	if cfg.Record == 0 {
+		cfg.Record = RecordTXT
 	}
 	names := shapeFor(cfg.Stealth)
 	mtu := upstreamMTU(cfg.Profile, names, cfg.Zone)
@@ -253,7 +258,7 @@ func (c *ClientConn) send(packets [][]byte) error {
 	if err != nil {
 		return err
 	}
-	msg, err := buildQuery(name)
+	msg, err := buildQuery(name, c.cfg.Record)
 	if err != nil {
 		return err
 	}
@@ -283,7 +288,7 @@ func (c *ClientConn) recvLoop() {
 			continue
 		}
 
-		payload, err := parseResponse(buf[:n], c.cfg.Zone)
+		payload, err := parseResponse(buf[:n], c.cfg.Zone, c.cfg.Record)
 		if err != nil {
 			continue
 		}

@@ -73,9 +73,10 @@ func (a ClientAddr) String() string  { return ClientID(a).String() }
 // Server answers DNS queries for one zone and carries tunnel data in them.
 // Sessions exposes the tunnelled datagrams of every client.
 type Server struct {
-	cfg      ServerConfig
-	dns      net.PacketConn
-	mtu      int
+	cfg ServerConfig
+	dns net.PacketConn
+	// mtu is the largest downstream packet for each record type.
+	mtu      map[Record]int
 	sessions *sessionConn
 	pending  chan pendingResponse
 }
@@ -103,9 +104,13 @@ func NewServer(dns net.PacketConn, cfg ServerConfig) (*Server, error) {
 	if cfg.Logger == nil {
 		cfg.Logger = slog.New(slog.DiscardHandler)
 	}
-	mtu, err := downstreamMTU(cfg.Profile)
-	if err != nil {
-		return nil, err
+	mtu := make(map[Record]int)
+	for _, rec := range []Record{RecordTXT, RecordAAAA} {
+		n, err := downstreamMTU(cfg.Profile, rec)
+		if err != nil {
+			return nil, err
+		}
+		mtu[rec] = n
 	}
 	return &Server{
 		cfg:      cfg,
@@ -120,8 +125,18 @@ func NewServer(dns net.PacketConn, cfg ServerConfig) (*Server, error) {
 // clients. ReadFrom returns a ClientAddr; WriteTo takes one.
 func (s *Server) Sessions() net.PacketConn { return s.sessions }
 
-// MaxPacketSize is the largest downstream packet that fits in any response.
-func (s *Server) MaxPacketSize() int { return s.mtu }
+// MaxPacketSize is the largest downstream packet that fits in a response
+// of the roomiest record type.
+func (s *Server) MaxPacketSize() int { return s.mtu[RecordTXT] }
+
+// MaxPacketSizeFor is the largest downstream packet that fits in a response
+// to the client at addr, given the record type it last asked for.
+func (s *Server) MaxPacketSizeFor(addr net.Addr) int {
+	if id, ok := addr.(ClientAddr); ok {
+		return s.mtu[s.sessions.record(ClientID(id))]
+	}
+	return s.mtu[RecordTXT]
+}
 
 // Serve answers queries until ctx is cancelled or the DNS connection fails.
 // It closes the DNS connection, the listener and Sessions before returning.
@@ -298,21 +313,33 @@ func (s *Server) handleQuery(msg []byte, reply func([]byte), stream bool) {
 		answer(rcodeBadVers, true)
 		return
 	}
-	// Names inside the zone exist; other types simply have no data.
-	// Answering NODATA rather than NXDOMAIN keeps resolvers that minimise
-	// query names (RFC 9156) walking down to the full name.
-	if q.question.Type != dnsmessage.TypeTXT || prefix == "" {
+	// Names inside the zone exist; types that carry no tunnel simply
+	// have no data. Answering NODATA rather than NXDOMAIN keeps resolvers
+	// that minimise query names (RFC 9156) walking down to the full name.
+	rec, tunnel := recordOf(q.question.Type)
+	if !tunnel || prefix == "" {
 		answer(dnsmessage.RCodeSuccess, true)
 		return
 	}
+	// A name that does not decode does not exist for TXT. For address
+	// types it has no data instead: those are the types resolvers use
+	// when they minimise, and what they then ask for is only the end of
+	// a name.
+	undecodable := func() {
+		if rec == RecordTXT {
+			answer(dnsmessage.RCodeNameError, true)
+		} else {
+			answer(dnsmessage.RCodeSuccess, true)
+		}
+	}
 	payload, err := decodePrefix(prefix)
 	if err != nil {
-		answer(dnsmessage.RCodeNameError, true)
+		undecodable()
 		return
 	}
 	id, packets, err := s.cfg.Profile.ParseUpstream(payload)
 	if err != nil {
-		answer(dnsmessage.RCodeNameError, true)
+		undecodable()
 		return
 	}
 	if !stream && q.ednsSize < ednsPayloadSize {
@@ -328,7 +355,7 @@ func (s *Server) handleQuery(msg []byte, reply func([]byte), stream bool) {
 		return
 	}
 
-	s.sessions.touch(id)
+	s.sessions.touch(id, rec)
 	for _, p := range packets {
 		s.sessions.deliver(p, ClientAddr(id))
 	}
@@ -429,26 +456,26 @@ func (s *Server) expireLoop(ctx context.Context) {
 	}
 }
 
-// responseRoom is the TXT payload capacity of a response to q.
+// responseRoom is the payload capacity of a response to q, in records of
+// the type q asks for.
 func responseRoom(q query) (int, error) {
-	empty, err := buildResponse(q, dnsmessage.RCodeSuccess, true, []byte{})
+	empty, err := buildResponse(q, dnsmessage.RCodeSuccess, true, nil)
 	if err != nil {
 		return 0, err
 	}
-	// The empty answer already holds one length byte.
-	return txtCapacity(ednsPayloadSize - len(empty) + 1), nil
+	return Record(q.question.Type).capacity(ednsPayloadSize - len(empty)), nil
 }
 
-// downstreamMTU is the largest packet that fits in a response to a query
-// with the longest possible name.
-func downstreamMTU(p Profile) (int, error) {
+// downstreamMTU is the largest packet that fits in a response, in records
+// of type rec, to a query with the longest possible name.
+func downstreamMTU(p Profile, rec Record) (int, error) {
 	long := strings.Repeat("a", maxLabelLen)
 	name, err := dnsmessage.NewName(long + "." + long + "." + long + "." + long[:61] + ".")
 	if err != nil {
 		return 0, err
 	}
 	room, err := responseRoom(query{
-		question: dnsmessage.Question{Name: name, Type: dnsmessage.TypeTXT, Class: dnsmessage.ClassINET},
+		question: dnsmessage.Question{Name: name, Type: dnsmessage.Type(rec), Class: dnsmessage.ClassINET},
 		optCount: 1,
 		ednsSize: ednsPayloadSize,
 	})
@@ -483,6 +510,8 @@ type clientQueue struct {
 	out      chan []byte
 	stash    []byte
 	lastSeen time.Time
+	// record is the type of the client's latest query.
+	record Record
 }
 
 func (q *clientQueue) takeStash() []byte {
@@ -511,11 +540,24 @@ func (c *sessionConn) queue(id ClientID) *clientQueue {
 	return q
 }
 
-func (c *sessionConn) touch(id ClientID) {
+// touch notes that the client just sent a query asking for rec records.
+func (c *sessionConn) touch(id ClientID, rec Record) {
 	q := c.queue(id)
 	c.mu.Lock()
 	q.lastSeen = time.Now()
+	q.record = rec
 	c.mu.Unlock()
+}
+
+// record is the record type the client last asked for; TXT if it is not
+// known.
+func (c *sessionConn) record(id ClientID) Record {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if q, ok := c.clients[id]; ok && q.record != 0 {
+		return q.record
+	}
+	return RecordTXT
 }
 
 func (c *sessionConn) expire(before time.Time) {

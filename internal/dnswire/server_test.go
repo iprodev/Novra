@@ -185,6 +185,11 @@ func TestServerAnswersLikeAnAuthoritativeServer(t *testing.T) {
 		{"not tunnel data", rawQuery(t, "aaaa.t.example.com.", dnsmessage.TypeTXT, 1232), dnsmessage.RCodeNameError, true, 0},
 		{"no EDNS", rawQuery(t, tunnel.String(), dnsmessage.TypeTXT, 0), dnsmessage.RCodeFormatError, true, 0},
 		{"tunnel poll", rawQuery(t, tunnel.String(), dnsmessage.TypeTXT, 1232), dnsmessage.RCodeSuccess, true, 1},
+		// The same over AAAA. There, a name that does not decode has no
+		// data rather than not existing: it may be the end of a longer
+		// name that a minimising resolver asks about first.
+		{"tunnel poll for AAAA", rawQuery(t, tunnel.String(), dnsmessage.TypeAAAA, 1232), dnsmessage.RCodeSuccess, true, 1},
+		{"not tunnel data for AAAA", rawQuery(t, "aaaa.t.example.com.", dnsmessage.TypeAAAA, 1232), dnsmessage.RCodeSuccess, true, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -296,16 +301,20 @@ func TestTunnelBothWays(t *testing.T) {
 	for _, tc := range []struct {
 		p       Profile
 		stealth bool
-	}{{Native, false}, {Compat, false}, {Native, true}, {Compat, true}} {
+		record  Record
+	}{
+		{Native, false, RecordTXT}, {Compat, false, RecordTXT}, {Native, true, RecordTXT}, {Compat, true, RecordTXT},
+		{Native, false, RecordAAAA}, {Compat, true, RecordAAAA},
+	} {
 		p := tc.p
-		name := p.Name()
+		name := p.Name() + " " + tc.record.String()
 		if tc.stealth {
 			name += " stealth"
 		}
 		t.Run(name, func(t *testing.T) {
 			srv, addr := startServer(t, p)
 			client, err := NewClientConn(dialLink(t, addr), ClientConfig{
-				Zone: mustZone(t, "t.example.com"), Profile: p, Stealth: tc.stealth,
+				Zone: mustZone(t, "t.example.com"), Profile: p, Stealth: tc.stealth, Record: tc.record,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -338,7 +347,12 @@ func TestTunnelBothWays(t *testing.T) {
 			}
 
 			// Downstream: large packets, more than one per response.
-			big := bytes.Repeat([]byte("d"), srv.MaxPacketSize()/3)
+			// The server knows what fits in this client's answers.
+			size := srv.MaxPacketSizeFor(from)
+			if (tc.record == RecordAAAA) != (size < srv.MaxPacketSize()) || size < 400 {
+				t.Errorf("packet size for this client %d, for TXT %d", size, srv.MaxPacketSize())
+			}
+			big := bytes.Repeat([]byte("d"), size/3)
 			var wg sync.WaitGroup
 			wg.Add(1)
 			go func() {

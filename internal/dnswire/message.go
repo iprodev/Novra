@@ -22,8 +22,9 @@ const (
 
 var errNotResponse = errors.New("dnswire: not a usable response")
 
-// buildQuery returns a TXT query for name with EDNS(0).
-func buildQuery(name dnsmessage.Name) ([]byte, error) {
+// buildQuery returns a query for name, of the type of the record that is
+// to carry the answer, with EDNS(0).
+func buildQuery(name dnsmessage.Name, rec Record) ([]byte, error) {
 	b := dnsmessage.NewBuilder(make([]byte, 0, 512), dnsmessage.Header{
 		ID:               uint16(rand.Uint32()),
 		RecursionDesired: true,
@@ -31,7 +32,7 @@ func buildQuery(name dnsmessage.Name) ([]byte, error) {
 	if err := b.StartQuestions(); err != nil {
 		return nil, err
 	}
-	if err := b.Question(dnsmessage.Question{Name: name, Type: dnsmessage.TypeTXT, Class: dnsmessage.ClassINET}); err != nil {
+	if err := b.Question(dnsmessage.Question{Name: name, Type: dnsmessage.Type(rec), Class: dnsmessage.ClassINET}); err != nil {
 		return nil, err
 	}
 	if err := b.StartAdditionals(); err != nil {
@@ -47,9 +48,10 @@ func buildQuery(name dnsmessage.Name) ([]byte, error) {
 	return b.Finish()
 }
 
-// parseResponse returns the TXT payload of a response to a tunnel query.
-// It rejects anything that is not a successful answer inside z.
-func parseResponse(msg []byte, z Zone) ([]byte, error) {
+// parseResponse returns the payload of a response to a tunnel query that
+// asked for records of type rec. It rejects anything that is not a
+// successful answer, in such records, inside z.
+func parseResponse(msg []byte, z Zone, rec Record) ([]byte, error) {
 	var p dnsmessage.Parser
 	h, err := p.Start(msg)
 	if err != nil {
@@ -61,29 +63,45 @@ func parseResponse(msg []byte, z Zone) ([]byte, error) {
 	if err := p.SkipAllQuestions(); err != nil {
 		return nil, err
 	}
-	ah, err := p.AnswerHeader()
-	if err != nil {
-		return nil, err
+	var addrs [][16]byte
+	for {
+		ah, err := p.AnswerHeader()
+		if err == dnsmessage.ErrSectionDone {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		if ah.Type != dnsmessage.Type(rec) {
+			return nil, errNotResponse
+		}
+		if _, ok := splitName(ah.Name.String(), z); !ok {
+			return nil, errNotResponse
+		}
+		if rec == RecordAAAA {
+			r, err := p.AAAAResource()
+			if err != nil {
+				return nil, err
+			}
+			addrs = append(addrs, r.AAAA)
+			continue
+		}
+		// One TXT record carries everything.
+		txt, err := p.TXTResource()
+		if err != nil {
+			return nil, err
+		}
+		n := 0
+		for _, s := range txt.TXT {
+			n += len(s)
+		}
+		payload := make([]byte, 0, n)
+		for _, s := range txt.TXT {
+			payload = append(payload, s...)
+		}
+		return payload, nil
 	}
-	if ah.Type != dnsmessage.TypeTXT {
-		return nil, errNotResponse
-	}
-	if _, ok := splitName(ah.Name.String(), z); !ok {
-		return nil, errNotResponse
-	}
-	txt, err := p.TXTResource()
-	if err != nil {
-		return nil, err
-	}
-	n := 0
-	for _, s := range txt.TXT {
-		n += len(s)
-	}
-	payload := make([]byte, 0, n)
-	for _, s := range txt.TXT {
-		payload = append(payload, s...)
-	}
-	return payload, nil
+	return aaaaDecode(addrs) // fails without records, whatever the type
 }
 
 // query is what the server needs to know about an incoming query.
@@ -142,9 +160,10 @@ func parseQuery(msg []byte) (query, error) {
 	return q, nil
 }
 
-// buildResponse answers q with rcode and, when txt is non-nil, one TXT
-// answer carrying it. authoritative sets the AA bit. Names are compressed.
-func buildResponse(q query, rcode dnsmessage.RCode, authoritative bool, txt []byte) ([]byte, error) {
+// buildResponse answers q with rcode and, when payload is non-nil, records
+// of the type q asked for carrying it. authoritative sets the AA bit. Names
+// are compressed.
+func buildResponse(q query, rcode dnsmessage.RCode, authoritative bool, payload []byte) ([]byte, error) {
 	b := dnsmessage.NewBuilder(make([]byte, 0, ednsPayloadSize), dnsmessage.Header{
 		ID:                 q.header.ID,
 		Response:           true,
@@ -168,14 +187,8 @@ func buildResponse(q query, rcode dnsmessage.RCode, authoritative bool, txt []by
 	if err := b.StartAnswers(); err != nil {
 		return nil, err
 	}
-	if txt != nil {
-		hdr := dnsmessage.ResourceHeader{
-			Name:  q.question.Name,
-			Type:  dnsmessage.TypeTXT,
-			Class: dnsmessage.ClassINET,
-			TTL:   responseTTL,
-		}
-		if err := b.TXTResource(hdr, dnsmessage.TXTResource{TXT: splitTXT(txt)}); err != nil {
+	if payload != nil {
+		if err := Record(q.question.Type).appendAnswer(&b, q.question.Name, payload); err != nil {
 			return nil, err
 		}
 	}
