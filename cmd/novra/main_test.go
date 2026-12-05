@@ -5,21 +5,27 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/iprodev/novra/internal/config"
 	"github.com/iprodev/novra/internal/noise"
 	"github.com/iprodev/novra/internal/relay"
 	"github.com/iprodev/novra/internal/server"
 	"github.com/iprodev/novra/internal/testpeer"
+	"github.com/iprodev/novra/internal/transport"
 )
 
 const profileJSON = `{"schema":1,"id":"cli","name":"CLI test","chains":[
@@ -239,6 +245,125 @@ func TestWarpRegister(t *testing.T) {
 		if status, _, _ := execute("", args...); status != 2 {
 			t.Errorf("novra %v: status %d, want 2", args, status)
 		}
+	}
+}
+
+func TestWarpRegisterMASQUE(t *testing.T) {
+	// A stand-in for a MASQUE endpoint, and an API that enrols with it
+	// the key it is sent and names it the way the real one names its
+	// endpoints.
+	peer := testpeer.StartMASQUE(t, nil)
+	var requests []string
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Key        string `json:"key"`
+			TunnelType string `json:"tunnel_type"`
+		}
+		json.NewDecoder(r.Body).Decode(&body)
+		requests = append(requests, r.Method+" "+body.TunnelType)
+		if r.Method != http.MethodPatch || body.TunnelType != "masque" {
+			io.WriteString(w, warpAnswer)
+			return
+		}
+		der, _ := base64.StdEncoding.DecodeString(body.Key)
+		key, err := x509.ParsePKIXPublicKey(der)
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		peer.Admit(key.(*ecdsa.PublicKey))
+		answer, _ := json.Marshal(map[string]any{"id": "device-1", "config": map[string]any{
+			"peers":     []any{map[string]any{"public_key": peer.KeyPEM, "endpoint": map[string]string{"v4": "162.159.198.2:0"}}},
+			"interface": map[string]any{"addresses": map[string]string{"v4": "10.9.0.2"}},
+		}})
+		w.Write(answer)
+	}))
+	defer api.Close()
+
+	status, out, stderr := execute("", "warp", "register", "-masque", "-api", api.URL)
+	if status != 0 {
+		t.Fatalf("warp register -masque: %d %s", status, stderr)
+	}
+	if got := strings.Join(requests, ", "); got != "POST wireguard, PATCH , PATCH masque" {
+		t.Errorf("API requests: %s", got)
+	}
+	for _, want := range []string{"terms of service", "do not share", "not yet against Cloudflare"} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("stderr lacks %q: %s", want, stderr)
+		}
+	}
+	p, err := config.DecodeLink(strings.TrimSpace(out))
+	if err != nil {
+		t.Fatalf("output link: %v\n%s", err, out)
+	}
+	c := p.Chains[0]
+	var options map[string]any
+	if err := json.Unmarshal(c.Exit.Options, &options); err != nil {
+		t.Fatal(err)
+	}
+	// The link has the MASQUE endpoint on port 443, the address MASQUE
+	// gave, the endpoint's key as a pin, and nothing of WireGuard: with
+	// the stage's type and the device's key, that is five options.
+	if c.Exit.Type != "warp-masque" || c.Carrier.Type != "direct" || len(c.Via) != 0 || p.ID != "warp-masque" || p.Name != "WARP (MASQUE)" ||
+		options["endpoint"] != "162.159.198.2:443" || fmt.Sprint(options["addresses"]) != "[10.9.0.2]" ||
+		fmt.Sprint(options["pins"]) != "["+peer.Pin+"]" || len(options) != 5 {
+		t.Errorf("profile %s over %s with options %v", p.ID, c.Carrier.Type, options)
+	}
+
+	// With the endpoint where the stand-in is, the link connects: the key
+	// in it is the one that was enrolled, and the pin is the stand-in's.
+	status, out, stderr = execute("", "warp", "register", "-masque", "-api", api.URL, "-endpoint", peer.Endpoint)
+	if status != 0 {
+		t.Fatalf("warp register -masque -endpoint: %d %s", status, stderr)
+	}
+	if p, err = config.DecodeLink(strings.TrimSpace(out)); err != nil {
+		t.Fatal(err)
+	}
+	// The stand-in's resolver is not where WARP's are.
+	json.Unmarshal(p.Chains[0].Exit.Options, &options)
+	options["dns"] = []string{"10.9.0.1"}
+	p.Chains[0].Exit.Options, _ = json.Marshal(options)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	ch, err := buildFirst(ctx, p, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatalf("connecting with the link: %v", err)
+	}
+	defer ch.Close()
+	dialer, err := ch.Dialer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst, _ := transport.ParseAddress("10.9.0.1:80")
+	conn, err := dialer.DialStream(ctx, dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(10 * time.Second))
+	io.WriteString(conn, "GET / HTTP/1.0\r\n\r\n")
+	answer, _ := io.ReadAll(conn)
+	if !strings.HasSuffix(string(answer), testpeer.Body) {
+		t.Errorf("%d bytes through the link's tunnel", len(answer))
+	}
+	if wrong := peer.Wrong(); len(wrong) != 0 {
+		t.Errorf("the endpoint objected: %v", wrong)
+	}
+
+	// A device registered again has a key the endpoint has not seen in
+	// the old link's place; the old link is turned away.
+	if status, _, _ := execute("", "warp", "register", "-masque", "-api", api.URL); status != 0 {
+		t.Fatal("registering again")
+	}
+	if ch, err := buildFirst(ctx, p, slog.New(slog.DiscardHandler)); err == nil {
+		ch.Close()
+		t.Error("a link whose key is no longer enrolled connected")
+	}
+
+	// The scan is for WireGuard, and says so.
+	link, _ := config.EncodeLink(p)
+	if status, _, stderr := execute("", "warp", "scan", link); status != 1 || !strings.Contains(stderr, "over MASQUE") {
+		t.Errorf("warp scan with a MASQUE link: status %d, %s", status, stderr)
 	}
 }
 
