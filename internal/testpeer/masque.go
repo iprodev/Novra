@@ -16,7 +16,6 @@ import (
 	"math/big"
 	"net"
 	"net/http"
-	"net/netip"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -129,7 +128,7 @@ func StartMASQUE(t testing.TB, device *ecdsa.PublicKey) *MASQUE {
 	if err != nil {
 		t.Fatal(err)
 	}
-	inside, err := netstack.New([]netip.Addr{netip.MustParseAddr("10.9.0.1")}, nil, 1280)
+	inside, err := netstack.New(insideAddresses, nil, 1280)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +200,8 @@ func (m *MASQUE) handle(w http.ResponseWriter, r *http.Request) {
 		refuse(http.StatusForbidden, "no client certificate")
 		return
 	}
-	if key, ok := r.TLS.PeerCertificates[0].PublicKey.(*ecdsa.PublicKey); !ok || !key.Equal(m.device.Load()) {
+	device := m.device.Load()
+	if key, ok := r.TLS.PeerCertificates[0].PublicKey.(*ecdsa.PublicKey); !ok || device == nil || !key.Equal(device) {
 		refuse(http.StatusForbidden, "a device this endpoint does not know")
 		return
 	}
