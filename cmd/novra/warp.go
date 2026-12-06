@@ -300,7 +300,7 @@ func warpScan(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		if err != nil {
 			return err
 		}
-		if candidates, err = warp.ParseEndpoints(bytes.NewReader(raw)); err != nil {
+		if candidates, err = warp.ParseEndpoints(bytes.NewReader(raw), warp.EndpointPorts); err != nil {
 			return err
 		}
 	}

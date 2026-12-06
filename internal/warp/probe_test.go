@@ -139,12 +139,12 @@ func TestScanAndCandidates(t *testing.T) {
 	}
 
 	list := "162.159.192.1:2408, 162.159.192.2  # a bare address means every port\n192.0.2.0/30\n# nothing here\n[2606:4700:100::1]:500 162.159.192.1:2408\n"
-	parsed, err := ParseEndpoints(strings.NewReader(list))
+	parsed, err := ParseEndpoints(strings.NewReader(list), EndpointPorts)
 	if err != nil || len(parsed) != 1+4+4*4+1 || parsed[0].String() != "162.159.192.1:2408" || parsed[1].String() != "162.159.192.2:2408" {
 		t.Errorf("ParseEndpoints: %d endpoints, %v: %v", len(parsed), err, parsed)
 	}
 	for _, bad := range []string{"engage.cloudflareclient.com:2408", "162.159.192.1:0", "10.0.0.0/8", "162.159.192.300"} {
-		if _, err := ParseEndpoints(strings.NewReader(bad)); err == nil {
+		if _, err := ParseEndpoints(strings.NewReader(bad), EndpointPorts); err == nil {
 			t.Errorf("ParseEndpoints accepted %q", bad)
 		}
 	}
@@ -167,5 +167,38 @@ func TestScanAndCandidates(t *testing.T) {
 	}
 	if some := Candidates(50); len(some) != 50 {
 		t.Errorf("Candidates(50) returned %d", len(some))
+	}
+
+	// For MASQUE, the addresses clients are sent to come first, on every
+	// port: where the usual port is blocked, those are the ones to try.
+	masque := MASQUECandidates(0)
+	if len(masque) != 2*254*len(MASQUEPorts) {
+		t.Errorf("%d MASQUE candidates in all", len(masque))
+	}
+	seen = map[netip.AddrPort]bool{}
+	for i, c := range masque {
+		in := false
+		for _, r := range masqueRanges {
+			in = in || r.Contains(c.Addr())
+		}
+		last := c.Addr().As4()[3]
+		if !in || last == 0 || last == 255 || seen[c] {
+			t.Fatalf("MASQUE candidate %s", c)
+		}
+		seen[c] = true
+		if known := c.Addr() == masqueHosts[0] || c.Addr() == masqueHosts[1]; known != (i < 2*len(MASQUEPorts)) {
+			t.Fatalf("MASQUE candidate %d is %s", i, c)
+		}
+	}
+	if masque[0].String() != "162.159.198.1:443" || masque[1].String() != "162.159.198.2:443" || masque[2].Port() != 500 {
+		t.Errorf("the first MASQUE candidates: %v", masque[:3])
+	}
+	if some := MASQUECandidates(20); len(some) != 20 || some[13].Addr() != masqueHosts[1] || some[14].Addr() == masqueHosts[0] {
+		t.Errorf("MASQUECandidates(20): %v", some)
+	}
+	// A bare address in a list means the ports of the tunnel asked about.
+	parsed, err = ParseEndpoints(strings.NewReader("162.159.198.1"), MASQUEPorts)
+	if err != nil || len(parsed) != len(MASQUEPorts) || parsed[0].Port() != 443 || parsed[6].Port() != 8095 {
+		t.Errorf("ParseEndpoints for MASQUE: %v, %v", parsed, err)
 	}
 }

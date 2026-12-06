@@ -28,6 +28,24 @@ var (
 	EndpointPorts = []uint16{DefaultPort, 500, 1701, 4500}
 )
 
+// Where WARP takes MASQUE. The API sends consumer devices to
+// 162.159.198.1, and clients that are told nothing go there or to its
+// neighbour; Cloudflare's firewall documentation names 162.159.197.0/24,
+// for Zero Trust, and the ports. Whether the whole of either range answers
+// a consumer device is not known.
+var (
+	masqueHosts = []netip.Addr{
+		netip.AddrFrom4([4]byte{162, 159, 198, 1}),
+		netip.AddrFrom4([4]byte{162, 159, 198, 2}),
+	}
+	masqueRanges = []netip.Prefix{
+		netip.MustParsePrefix("162.159.198.0/24"),
+		netip.MustParsePrefix("162.159.197.0/24"),
+	}
+	// MASQUEPorts are the UDP ports WARP's MASQUE endpoints listen on.
+	MASQUEPorts = []uint16{MASQUEPort, 500, 1701, 4500, 4443, 8443, 8095}
+)
+
 const (
 	defaultScanTimeout = 2 * time.Second
 	// probeInterval is the time between the starts of two probes. A
@@ -46,10 +64,10 @@ var ErrTooMany = errors.New("warp: too many endpoints")
 
 // ParseEndpoints reads endpoints to probe, any number per line, separated
 // by spaces or commas: "IP:port"; a bare IP, meaning that address on every
-// port in EndpointPorts; or a CIDR range, meaning every address in it on
-// those ports. "#" at the start of a word starts a comment. Duplicates are
+// one of ports; or a CIDR range, meaning every address in it on those
+// ports. "#" at the start of a word starts a comment. Duplicates are
 // dropped.
-func ParseEndpoints(r io.Reader) ([]netip.AddrPort, error) {
+func ParseEndpoints(r io.Reader, ports []uint16) ([]netip.AddrPort, error) {
 	var out []netip.AddrPort
 	seen := make(map[netip.AddrPort]bool)
 	add := func(ip netip.Addr, ports ...uint16) error {
@@ -76,13 +94,13 @@ func ParseEndpoints(r io.Reader) ([]netip.AddrPort, error) {
 			if ap, e := netip.ParseAddrPort(tok); e == nil && ap.Port() != 0 {
 				err = add(ap.Addr(), ap.Port())
 			} else if ip, e := netip.ParseAddr(tok); e == nil {
-				err = add(ip, EndpointPorts...)
+				err = add(ip, ports...)
 			} else if prefix, e := netip.ParsePrefix(tok); e == nil {
 				if prefix.Addr().BitLen()-prefix.Bits() > 16 {
 					return nil, fmt.Errorf("%w: line %d: %s is larger than a /16", ErrTooMany, line, tok)
 				}
 				for ip := prefix.Masked().Addr(); prefix.Contains(ip) && err == nil; ip = ip.Next() {
-					err = add(ip, EndpointPorts...)
+					err = add(ip, ports...)
 				}
 			} else {
 				err = fmt.Errorf("warp: line %d: %q is not an address, an address with a port, or a range", line, tok)
@@ -95,19 +113,45 @@ func ParseEndpoints(r io.Reader) ([]netip.AddrPort, error) {
 	return out, sc.Err()
 }
 
-// Candidates returns up to n endpoints to try, chosen at random from the
-// documented ranges and ports; all of them if n is zero or negative.
+// Candidates returns up to n WireGuard endpoints to try, chosen at random
+// from the documented ranges and ports; all of them if n is zero or
+// negative.
 func Candidates(n int) []netip.AddrPort {
-	var all []netip.AddrPort
-	for _, prefix := range endpointRanges {
+	return sample(n, nil, endpointRanges, EndpointPorts)
+}
+
+// MASQUECandidates returns up to n MASQUE endpoints to try: first the
+// addresses clients are known to be sent to, on every port, which is what
+// helps where only the usual port is blocked; then others chosen at random
+// from the ranges. All of them if n is zero or negative.
+func MASQUECandidates(n int) []netip.AddrPort {
+	return sample(n, masqueHosts, masqueRanges, MASQUEPorts)
+}
+
+// sample returns up to n endpoints: the hosts on every port, in order, and
+// then the rest of the ranges on those ports, shuffled.
+func sample(n int, hosts []netip.Addr, ranges []netip.Prefix, ports []uint16) []netip.AddrPort {
+	var first, rest []netip.AddrPort
+	known := make(map[netip.Addr]bool)
+	for _, port := range ports {
+		for _, host := range hosts {
+			known[host] = true
+			first = append(first, netip.AddrPortFrom(host, port))
+		}
+	}
+	for _, prefix := range ranges {
 		// Skip the network and broadcast addresses.
 		for ip, i := prefix.Addr().Next(), 1; i < 255; ip, i = ip.Next(), i+1 {
-			for _, port := range EndpointPorts {
-				all = append(all, netip.AddrPortFrom(ip, port))
+			if known[ip] {
+				continue
+			}
+			for _, port := range ports {
+				rest = append(rest, netip.AddrPortFrom(ip, port))
 			}
 		}
 	}
-	rand.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
+	rand.Shuffle(len(rest), func(i, j int) { rest[i], rest[j] = rest[j], rest[i] })
+	all := append(first, rest...)
 	if n > 0 && n < len(all) {
 		all = all[:n]
 	}
@@ -122,11 +166,17 @@ type ScanResult struct {
 	Err error
 }
 
+// EndpointProber tells whether an endpoint answers, and how fast: Prober
+// for WireGuard, and for MASQUE the prober of the masque package.
+type EndpointProber interface {
+	Probe(ctx context.Context, endpoint netip.AddrPort) (time.Duration, error)
+}
+
 // Scan probes the endpoints one after another, probeInterval apart, each
 // with timeout to answer (two seconds if zero), and calls report once for
 // each, from a single goroutine, in completion order. It returns when all
 // are done or ctx is cancelled.
-func Scan(ctx context.Context, endpoints []netip.AddrPort, p *Prober, timeout time.Duration, report func(ScanResult)) {
+func Scan(ctx context.Context, endpoints []netip.AddrPort, p EndpointProber, timeout time.Duration, report func(ScanResult)) {
 	if timeout <= 0 {
 		timeout = defaultScanTimeout
 	}
