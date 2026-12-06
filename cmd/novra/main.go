@@ -49,23 +49,32 @@ const usage = `usage:
   novra warp register [-masque] [-over LINK] [-endpoint HOST:PORT]
                                     register a new Cloudflare WARP device and
                                     print a link that exits through WARP. The
-                                    one link reaches WARP over WireGuard and,
-                                    where that does not connect, over MASQUE
-                                    (HTTP/3 on UDP 443); with -masque, MASQUE
-                                    is tried first. Straight from this
-                                    network, or with -over through the tunnel
-                                    of LINK, which must end in the relay
-                                    exit. -endpoint names another endpoint
-                                    for the tunnel that is tried first. The
-                                    link holds the device's keys.
-  novra warp scan [-n 256] [-timeout 2s] [-all] [-set] <link|file> [endpoints]
-                                    find WARP endpoints that answer the
-                                    device of a WARP link over WireGuard, by
-                                    starting a handshake with each: N chosen
-                                    at random from WARP's ranges, or those in
-                                    a file (IP:port, IP or CIDR). With -set,
-                                    print the link with the fastest of them.
-                                    A device that is on MASQUE is brought to
+                                    one link reaches WARP three ways, tried
+                                    in this order: WireGuard, MASQUE (HTTP/3
+                                    on UDP 443), and MASQUE over HTTP/2 (TCP
+                                    443, slow, for where the others do not
+                                    connect); with -masque, WireGuard comes
+                                    last. Straight from this network, or with
+                                    -over through the tunnel of LINK, which
+                                    must end in the relay exit. -endpoint
+                                    names another endpoint for the tunnel
+                                    that is tried first. The link holds the
+                                    device's keys.
+  novra warp prefer <wireguard|masque|masque-h2> <link|file>
+                                    print a WARP link with that tunnel tried
+                                    first: for a network where the one the
+                                    link tries first does not connect.
+  novra warp scan [-masque|-wireguard] [-n 256] [-timeout 2s] [-all] [-set]
+                  <link|file> [endpoints]
+                                    find WARP endpoints that answer, for the
+                                    tunnel the link tries first or the one
+                                    named, by starting a handshake with each:
+                                    N of WARP's known addresses and ranges,
+                                    or those in a file (IP:port, IP or CIDR).
+                                    With -set, print the link with the
+                                    fastest; for MASQUE, the fastest that
+                                    also carries a tunnel. For WireGuard, a
+                                    device that is on MASQUE is brought to
                                     WireGuard first.
 
 resolvers:

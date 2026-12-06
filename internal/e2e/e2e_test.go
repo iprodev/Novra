@@ -557,6 +557,73 @@ func TestMASQUEThroughTheTunnel(t *testing.T) {
 	}
 }
 
+// TestMASQUEOverHTTP2ThroughTheTunnel is the tunnel on a stream: TLS and
+// HTTP/2 to the endpoint through the relay, where the other two exits need
+// datagrams. Any link that ends in a stream can carry it.
+func TestMASQUEOverHTTP2ThroughTheTunnel(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	key, err := ecdsa.GenerateKey(elliptic.P256(), crand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	private, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peer := testpeer.StartMASQUE(t, &key.PublicKey)
+
+	udp, _, pub := startServer(t, ctx, "novra", server.ModeRelay, "")
+	lossy := newImpairedPath(t, udp, 0.05, 30*time.Millisecond).String()
+	p, err := server.ClientProfile(server.LinkOptions{Zone: zone, PublicKey: pub, Resolvers: []string{lossy}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := p.Chains[0]
+	options, err := json.Marshal(map[string]any{
+		"private_key": base64.StdEncoding.EncodeToString(private),
+		"endpoint":    peer.EndpointH2,
+		"addresses":   []string{"10.9.0.2"},
+		"pins":        []string{peer.Pin},
+		"dns":         []string{"10.9.0.1"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Via = []config.Stage{c.Exit}
+	c.Exit = config.Stage{Type: "warp-masque-h2", Options: options}
+	p.Chains[0] = c
+	link, err := config.EncodeLink(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, err = config.DecodeLink(link); err != nil {
+		t.Fatal(err)
+	}
+
+	ch, err := chain.Build(ctx, builtin.Registry(), transport.Env{}, p.Chains[0])
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	defer ch.Close()
+	if got := ch.String(); got != "warp-masque-h2 > relay > noise-kcp > dns > dns" {
+		t.Errorf("chain %q", got)
+	}
+	dialer, _ := ch.Dialer()
+	proxy := startSOCKS5WithDialer(t, ctx, dialer)
+
+	start := time.Now()
+	got := fetchThroughSOCKS5(t, ctx, proxy, "http://10.9.0.1/")
+	if string(got) != testpeer.Body {
+		t.Fatalf("body differs: got %d bytes, want %d", len(got), len(testpeer.Body))
+	}
+	t.Logf("%d KiB through MASQUE over HTTP/2 over DNS in %v", len(got)>>10, time.Since(start).Round(time.Millisecond))
+	if wrong := peer.Wrong(); len(wrong) != 0 {
+		t.Errorf("the endpoint objected: %v", wrong)
+	}
+}
+
 // TestOneDeviceThroughTheTunnel has one WARP device serve both exits where
 // only DNS gets out: the API that moves the device between its two keys is
 // reached through the tunnel too, like the endpoints.

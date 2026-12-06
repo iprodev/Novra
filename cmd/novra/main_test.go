@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -154,7 +155,7 @@ func TestSlipsAtTheCommandLineAreNamed(t *testing.T) {
 			"novra: \"\u2013masque\" begins with a dash that is not the minus sign; keyboards change it. Type -masque"},
 		"a word too many":           {[]string{"warp", "register", "masque"}, "novra warp register", `novra: unexpected argument "masque"`},
 		"an option misspelt":        {[]string{"warp", "register", "-masqe"}, "novra warp register", "novra: there is no option -masqe"},
-		"half a command":            {[]string{"warp"}, "novra warp register", "novra: say register or scan"},
+		"half a command":            {[]string{"warp"}, "novra warp register", "novra: say register, scan or prefer"},
 		"a command that is not one": {[]string{"warp", "status"}, "novra warp scan", `novra: there is no command "warp status"`},
 		"no link":                   {[]string{"connect", "-v"}, "novra connect", "novra: the link is missing"},
 		"an option after the link":  {[]string{"connect", "novra://x", "-v"}, "novra connect", "novra: -v comes too late: options go right after the command"},
@@ -239,7 +240,7 @@ func TestWarpRegister(t *testing.T) {
 		requests = nil
 		return out
 	}
-	// exits decodes a link and returns the options of its two exits.
+	// exits decodes a link and returns the options of its three exits.
 	type exitOptions struct {
 		PrivateKey string   `json:"private_key"`
 		Endpoint   string   `json:"endpoint"`
@@ -250,16 +251,16 @@ func TestWarpRegister(t *testing.T) {
 			ID, Token, API string
 		} `json:"device"`
 	}
-	exits := func(link string) (config.Profile, [2]exitOptions) {
+	exits := func(link string) (config.Profile, [3]exitOptions) {
 		t.Helper()
 		p, err := config.DecodeLink(strings.TrimSpace(link))
 		if err != nil {
 			t.Fatalf("output link: %v\n%s", err, link)
 		}
-		if len(p.Chains) != 2 {
+		if len(p.Chains) != 3 {
 			t.Fatalf("the link has %d chains, want one for each tunnel", len(p.Chains))
 		}
-		var out [2]exitOptions
+		var out [3]exitOptions
 		for i, c := range p.Chains {
 			if err := json.Unmarshal(c.Exit.Options, &out[i]); err != nil {
 				t.Fatal(err)
@@ -280,20 +281,26 @@ func TestWarpRegister(t *testing.T) {
 	if got := asked(); got != "POST wireguard, PATCH, PATCH masque, PATCH wireguard" {
 		t.Errorf("API requests: %s", got)
 	}
-	for _, want := range []string{"terms of service", "do not share", "over WireGuard and, where that does not connect, over MASQUE"} {
+	for _, want := range []string{"terms of service", "do not share", "over WireGuard; where that does not connect it tries MASQUE, and then MASQUE over HTTP/2"} {
 		if !strings.Contains(stderr, want) {
 			t.Errorf("stderr lacks %q: %s", want, stderr)
 		}
 	}
 	p, o := exits(out)
-	wg, mq := o[0], o[1]
+	wg, mq, h2 := o[0], o[1], o[2]
 	for i, c := range p.Chains {
 		if c.Carrier.Type != "direct" || len(c.Via) != 0 || c.Session != nil {
 			t.Errorf("chain %d: %+v", i, c)
 		}
 	}
-	if p.ID != "warp" || p.Name != "WARP" || p.Chains[0].Exit.Type != "warp-wg" || p.Chains[1].Exit.Type != "warp-masque" {
+	if p.ID != "warp" || p.Name != "WARP" || p.Chains[0].Exit.Type != "warp-wg" || p.Chains[1].Exit.Type != "warp-masque" ||
+		p.Chains[2].Exit.Type != "warp-masque-h2" {
 		t.Errorf("profile %+v", p)
+	}
+	// The exit over HTTP/2 is the MASQUE exit again: the same key, the
+	// same device, the same address.
+	if !reflect.DeepEqual(h2, mq) {
+		t.Errorf("MASQUE over HTTP/2 has %+v, over HTTP/3 %+v", h2, mq)
 	}
 	if len(wg.PrivateKey) != 44 || wg.Endpoint != "162.159.192.5:2408" || len(wg.Addresses) != 2 || len(wg.Reserved) != 3 || wg.Reserved[2] != 3 {
 		t.Errorf("WireGuard options %+v", wg)
@@ -324,20 +331,23 @@ func TestWarpRegister(t *testing.T) {
 		t.Errorf("API requests with -masque: %s", got)
 	}
 	p, _ = exits(out)
-	if p.ID != "warp-masque" || p.Name != "WARP (MASQUE first)" || p.Chains[0].Exit.Type != "warp-masque" || p.Chains[1].Exit.Type != "warp-wg" ||
-		!strings.Contains(stderr, "over MASQUE and, where that does not connect, over WireGuard") {
+	if p.ID != "warp-masque" || p.Name != "WARP (MASQUE first)" || p.Chains[0].Exit.Type != "warp-masque" ||
+		p.Chains[1].Exit.Type != "warp-masque-h2" || p.Chains[2].Exit.Type != "warp-wg" ||
+		!strings.Contains(stderr, "over MASQUE; where that does not connect it tries MASQUE over HTTP/2, and then WireGuard") {
 		t.Errorf("profile %+v\n%s", p, stderr)
 	}
 
 	// Another endpoint than the one the API names, for the tunnel the
 	// link tries first.
 	status, out, _ = execute("", "warp", "register", "-api", api.URL, "-endpoint", "188.114.96.1:894")
-	if _, o := exits(out); status != 0 || o[0].Endpoint != "188.114.96.1:894" || o[1].Endpoint != "162.159.192.5:443" {
-		t.Errorf("warp register -endpoint: status %d, endpoints %s and %s", status, o[0].Endpoint, o[1].Endpoint)
+	if _, o := exits(out); status != 0 || o[0].Endpoint != "188.114.96.1:894" || o[1].Endpoint != "162.159.192.5:443" || o[2].Endpoint != "162.159.192.5:443" {
+		t.Errorf("warp register -endpoint: status %d, endpoints %s, %s and %s", status, o[0].Endpoint, o[1].Endpoint, o[2].Endpoint)
 	}
+	// For MASQUE that is the endpoint of the tunnel over HTTP/3; the one
+	// over HTTP/2 stays where the API said, on the port HTTPS has.
 	status, out, _ = execute("", "warp", "register", "-masque", "-api", api.URL, "-endpoint", "162.159.198.2:4443")
-	if _, o := exits(out); status != 0 || o[0].Endpoint != "162.159.198.2:4443" || o[1].Endpoint != "162.159.192.5:2408" {
-		t.Errorf("warp register -masque -endpoint: status %d, endpoints %s and %s", status, o[0].Endpoint, o[1].Endpoint)
+	if _, o := exits(out); status != 0 || o[0].Endpoint != "162.159.198.2:4443" || o[1].Endpoint != "162.159.192.5:443" || o[2].Endpoint != "162.159.192.5:2408" {
+		t.Errorf("warp register -masque -endpoint: status %d, endpoints %s, %s and %s", status, o[0].Endpoint, o[1].Endpoint, o[2].Endpoint)
 	}
 	asked()
 
@@ -353,8 +363,8 @@ func TestWarpRegister(t *testing.T) {
 	if got := asked(); got != "POST wireguard, PATCH, PATCH masque" {
 		t.Errorf("API requests with no MASQUE enrolment: %s", got)
 	}
-	if _, o := exits(out); o[1].Endpoint != "162.159.198.1:443" || len(o[1].Addresses) != 2 || len(o[1].PrivateKey) < 100 {
-		t.Errorf("MASQUE options with no enrolment: %+v", o[1])
+	if _, o := exits(out); o[1].Endpoint != "162.159.198.1:443" || len(o[1].Addresses) != 2 || len(o[1].PrivateKey) < 100 || !reflect.DeepEqual(o[1], o[2]) {
+		t.Errorf("MASQUE options with no enrolment: %+v and %+v", o[1], o[2])
 	}
 	// Nor will it bring the device back: the WireGuard exit asks again.
 	failing = "PATCH wireguard"
@@ -403,7 +413,7 @@ func TestWarpRegister(t *testing.T) {
 			t.Errorf("chain %d over a tunnel: %+v", i, c)
 		}
 	}
-	if p.ID != "warp-t-example-com" || p.Chains[0].Exit.Type != "warp-wg" || p.Chains[1].Exit.Type != "warp-masque" {
+	if p.ID != "warp-t-example-com" || p.Chains[0].Exit.Type != "warp-wg" || p.Chains[1].Exit.Type != "warp-masque" || p.Chains[2].Exit.Type != "warp-masque-h2" {
 		t.Errorf("profile over a tunnel: %+v", p)
 	}
 
@@ -415,7 +425,8 @@ func TestWarpRegister(t *testing.T) {
 	if status, _, stderr := execute("", "warp", "register", "-api", api.URL, "-over", link); status != 1 || !strings.Contains(stderr, "relay exit") {
 		t.Errorf("warp register over a socks5 link: status %d, %s", status, stderr)
 	}
-	for _, args := range [][]string{{"warp"}, {"warp", "status"}, {"warp", "register", "extra"}, {"warp", "register", "-endpoint", "nowhere"}} {
+	for _, args := range [][]string{{"warp"}, {"warp", "status"}, {"warp", "register", "extra"}, {"warp", "register", "-endpoint", "nowhere"},
+		{"warp", "prefer"}, {"warp", "prefer", "masque"}, {"warp", "prefer", "ipsec", link}, {"warp", "scan", "-masque", "-wireguard", link}} {
 		if status, _, _ := execute("", args...); status != 2 {
 			t.Errorf("novra %v: status %d, want 2", args, status)
 		}
@@ -450,13 +461,38 @@ func fetchThrough(t *testing.T, ctx context.Context, p config.Profile) (string, 
 	return ch.String(), nil
 }
 
-// One registration, one link, both tunnels: against a stand-in that, like
-// Cloudflare, knows the device by one key at a time.
+// One registration, one link, all three tunnels: against a stand-in that,
+// like Cloudflare, knows the device by one key at a time.
 func TestWarpOneDevice(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	w := testpeer.StartWARP(t)
 	asked := func(from int) string { return strings.Join(w.Requests()[from:], " ") }
+	// prefer has the command line put a tunnel's chain first.
+	prefer := func(tunnel string, p config.Profile) config.Profile {
+		t.Helper()
+		link, _ := config.EncodeLink(p)
+		status, out, stderr := execute("", "warp", "prefer", tunnel, link)
+		if status != 0 {
+			t.Fatalf("warp prefer %s: %d %s", tunnel, status, stderr)
+		}
+		p, err := config.DecodeLink(strings.TrimSpace(out))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	// endpointOf returns the endpoint a link has for a tunnel.
+	endpointOf := func(p config.Profile, exit string) string {
+		for _, c := range p.Chains {
+			if c.Exit.Type == exit {
+				var o struct{ Endpoint string }
+				json.Unmarshal(c.Exit.Options, &o)
+				return o.Endpoint
+			}
+		}
+		return ""
+	}
 
 	status, out, stderr := execute("", "warp", "register", "-api", w.API)
 	if status != 0 {
@@ -475,6 +511,22 @@ func TestWarpOneDevice(t *testing.T) {
 		!strings.Contains(opts, `"pins":["`+w.MASQUE.Pin+`"]`) {
 		t.Errorf("the link's MASQUE options: %s", opts)
 	}
+	// A real link has the endpoint over HTTP/2 at the same address, port
+	// 443. The stand-in's listens where it could; a list of endpoints
+	// could not say so, but the test can.
+	withH2 := func(p config.Profile) config.Profile {
+		for i, c := range p.Chains {
+			if c.Exit.Type == "warp-masque-h2" {
+				var options map[string]any
+				json.Unmarshal(c.Exit.Options, &options)
+				options["endpoint"] = w.MASQUE.EndpointH2
+				c.Exit.Options, _ = json.Marshal(options)
+				p.Chains[i] = c
+			}
+		}
+		return p
+	}
+	p = withH2(p)
 
 	// The link connects over WireGuard, which the device is on, and asks
 	// the API nothing.
@@ -487,9 +539,11 @@ func TestWarpOneDevice(t *testing.T) {
 
 	// The same link with MASQUE in front, as where WireGuard does not get
 	// through: the exit moves the device, and connects.
-	turned := p
-	turned.Chains = []config.Chain{p.Chains[1], p.Chains[0]}
-	if chain, err := fetchThrough(t, ctx, turned); err != nil || !strings.HasPrefix(chain, "warp-masque") {
+	turned := prefer("masque", p)
+	if turned.Chains[0].Exit.Type != "warp-masque" || turned.Chains[1].Exit.Type != "warp-wg" || turned.Chains[2].Exit.Type != "warp-masque-h2" {
+		t.Fatalf("the link with MASQUE preferred: %+v", turned)
+	}
+	if chain, err := fetchThrough(t, ctx, turned); err != nil || !strings.HasPrefix(chain, "warp-masque >") {
 		t.Fatalf("connecting over MASQUE: %q, %v", chain, err)
 	}
 	if got := asked(4); got != "masque" || w.Tunnel() != "masque" {
@@ -498,10 +552,11 @@ func TestWarpOneDevice(t *testing.T) {
 
 	// A scan for WireGuard endpoints needs the device on WireGuard, and
 	// sees to it. The endpoint goes into the WireGuard chain, wherever
-	// that is in the link.
+	// that is in the link, and nothing else changes.
 	link, _ := config.EncodeLink(turned)
-	status, out, stderr = execute(w.WireGuard.Endpoint, "warp", "scan", "-set", "-timeout", "2s", link, "-")
-	if status != 0 || !strings.Contains(stderr, "moving it to WireGuard for the scan") || !strings.Contains(stderr, "1 of 1 endpoints answered") {
+	status, out, stderr = execute(w.WireGuard.Endpoint, "warp", "scan", "-wireguard", "-set", "-timeout", "2s", link, "-")
+	if status != 0 || !strings.Contains(stderr, "moving it to WireGuard for the scan") || !strings.Contains(stderr, "probing 1 WARP endpoints over WireGuard") ||
+		!strings.Contains(stderr, "1 of 1 endpoints answered") {
 		t.Fatalf("warp scan with the device on MASQUE: %d %s", status, stderr)
 	}
 	if got := asked(5); got != "get wireguard" || w.Tunnel() != "wireguard" {
@@ -509,22 +564,93 @@ func TestWarpOneDevice(t *testing.T) {
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	scanned, err := config.DecodeLink(lines[len(lines)-1])
-	if err != nil || len(scanned.Chains) != 2 || scanned.Chains[0].Exit.Type != "warp-masque" ||
+	if err != nil || len(scanned.Chains) != 3 || scanned.Chains[0].Exit.Type != "warp-masque" ||
 		string(scanned.Chains[0].Exit.Options) != string(turned.Chains[0].Exit.Options) ||
-		!strings.Contains(string(scanned.Chains[1].Exit.Options), `"endpoint":"`+w.WireGuard.Endpoint+`"`) {
+		string(scanned.Chains[2].Exit.Options) != string(turned.Chains[2].Exit.Options) ||
+		endpointOf(scanned, "warp-wg") != w.WireGuard.Endpoint {
 		t.Errorf("the link after the scan: %v, %+v", err, scanned)
+	}
+
+	// A scan for MASQUE endpoints is what a link with MASQUE in front
+	// gets when it does not say. It asks nothing of the device to probe:
+	// an endpoint that presents the pinned key has answered. To put one
+	// into the link it opens a tunnel through it, which moves the device.
+	silent, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer silent.Close()
+	before := len(w.Requests())
+	list := silent.LocalAddr().String() + "\n" + w.MASQUE.Endpoint + "\n"
+	status, out, stderr = execute(list, "warp", "scan", "-all", "-timeout", "1s", link, "-")
+	if status != 0 || !strings.Contains(stderr, "probing 2 WARP endpoints over MASQUE") || !strings.Contains(stderr, "1 of 2 endpoints answered") ||
+		!strings.Contains(out, "ok    "+w.MASQUE.Endpoint) || !strings.Contains(out, "fail  "+silent.LocalAddr().String()) || strings.Contains(out, "novra://") {
+		t.Fatalf("warp scan for MASQUE: %d\n%s\n%s", status, stderr, out)
+	}
+	if got := asked(before); got != "" || w.Tunnel() != "wireguard" {
+		t.Errorf("probing asked the API %q and the device is on %s", got, w.Tunnel())
+	}
+	// With a wrong endpoint in the link, -set puts the one that answers
+	// in its place once a tunnel through it has carried something.
+	lost := turned
+	lost.Chains = append([]config.Chain(nil), turned.Chains...)
+	var options map[string]any
+	json.Unmarshal(lost.Chains[0].Exit.Options, &options)
+	options["endpoint"] = silent.LocalAddr().String()
+	lost.Chains[0].Exit.Options, _ = json.Marshal(options)
+	link, _ = config.EncodeLink(lost)
+	status, out, stderr = execute(list, "warp", "scan", "-masque", "-set", "-timeout", "1s", link, "-")
+	if status != 0 || !strings.Contains(stderr, "trying a tunnel through "+w.MASQUE.Endpoint) {
+		t.Fatalf("warp scan -masque -set: %d\n%s", status, stderr)
+	}
+	if got := asked(before); got != "masque" || w.Tunnel() != "masque" {
+		t.Errorf("the trial asked the API %q and the device is on %s", got, w.Tunnel())
+	}
+	lines = strings.Split(strings.TrimSpace(out), "\n")
+	found, err := config.DecodeLink(lines[len(lines)-1])
+	if err != nil || endpointOf(found, "warp-masque") != w.MASQUE.Endpoint || endpointOf(found, "warp-wg") != endpointOf(lost, "warp-wg") ||
+		endpointOf(found, "warp-masque-h2") != w.MASQUE.EndpointH2 {
+		t.Errorf("the link after the scan for MASQUE: %v, %+v", err, found)
+	}
+	// An endpoint that answers the handshake and carries nothing does
+	// not get into the link.
+	w.MASQUE.Silence(true)
+	status, out, stderr = execute(w.MASQUE.Endpoint, "warp", "scan", "-masque", "-set", "-timeout", "1s", link, "-")
+	w.MASQUE.Silence(false)
+	if status != 1 || !strings.Contains(stderr, "nothing came back through it") || !strings.Contains(stderr, "the link is unchanged") || strings.Contains(out, "novra://") {
+		t.Errorf("warp scan -masque -set with an endpoint that carries nothing: %d\n%s", status, stderr)
+	}
+	// A link that reaches WARP over one tunnel has no endpoints to find
+	// for the other.
+	only := p
+	only.Chains = p.Chains[:1]
+	link, _ = config.EncodeLink(only)
+	if status, _, stderr := execute("", "warp", "scan", "-masque", link); status != 1 || !strings.Contains(stderr, "does not reach WARP over MASQUE") {
+		t.Errorf("warp scan -masque with a WireGuard link: %d %s", status, stderr)
+	}
+	if status, _, stderr := execute("", "warp", "prefer", "h2", link); status != 1 || !strings.Contains(stderr, "does not reach WARP over MASQUE over HTTP/2") {
+		t.Errorf("warp prefer h2 with a WireGuard link: %d %s", status, stderr)
 	}
 
 	// Back to the link as it was made, with the device on MASQUE: the
 	// WireGuard exit finds no handshake, asks, moves the device back.
-	if chain, err := fetchThrough(t, ctx, turned); err != nil || !strings.HasPrefix(chain, "warp-masque") {
-		t.Fatalf("connecting over MASQUE again: %q, %v", chain, err)
-	}
-	before := len(w.Requests())
+	before = len(w.Requests())
 	if chain, err := fetchThrough(t, ctx, p); err != nil || !strings.HasPrefix(chain, "warp-wg") {
 		t.Fatalf("connecting over WireGuard with the device on MASQUE: %q, %v", chain, err)
 	}
 	if got := asked(before); got != "get wireguard" || w.Tunnel() != "wireguard" {
+		t.Errorf("the API was asked %q and the device is on %s", got, w.Tunnel())
+	}
+
+	// Where neither WireGuard nor QUIC gets through, the tunnel over
+	// HTTP/2 does: with it in front, the device is moved once more, and
+	// the link connects over a stream.
+	before = len(w.Requests())
+	over := prefer("masque-h2", p)
+	if chain, err := fetchThrough(t, ctx, over); err != nil || !strings.HasPrefix(chain, "warp-masque-h2 >") {
+		t.Fatalf("connecting over HTTP/2: %q, %v", chain, err)
+	}
+	if got := asked(before); got != "masque" || w.Tunnel() != "masque" {
 		t.Errorf("the API was asked %q and the device is on %s", got, w.Tunnel())
 	}
 
@@ -541,7 +667,8 @@ func TestWarpOneDevice(t *testing.T) {
 	if p, err = config.DecodeLink(strings.TrimSpace(out)); err != nil {
 		t.Fatal(err)
 	}
-	if chain, err := fetchThrough(t, ctx, p); err != nil || !strings.HasPrefix(chain, "warp-masque") {
+	p = withH2(p)
+	if chain, err := fetchThrough(t, ctx, p); err != nil || !strings.HasPrefix(chain, "warp-masque >") {
 		t.Fatalf("connecting with the MASQUE-first link: %q, %v", chain, err)
 	}
 	if got := asked(before); got != "" {
@@ -559,10 +686,10 @@ func TestWarpOneDevice(t *testing.T) {
 		c.Exit.Options, _ = json.Marshal(options)
 		old.Chains = append(old.Chains, c)
 	}
-	if chain, err := fetchThrough(t, ctx, old); err != nil || !strings.HasPrefix(chain, "warp-masque") {
+	if chain, err := fetchThrough(t, ctx, old); err != nil || !strings.HasPrefix(chain, "warp-masque >") {
 		t.Errorf("an old link over MASQUE: %q, %v", chain, err)
 	}
-	old.Chains = old.Chains[1:]
+	old.Chains = old.Chains[2:]
 	short, stop := context.WithTimeout(ctx, 3*time.Second)
 	defer stop()
 	if chain, err := fetchThrough(t, short, old); err == nil {
