@@ -503,13 +503,15 @@ over that virtual connection.
   with the WARP API and prints a link that holds it, so it is registered once
   (registration is rate limited). With `-over LINK` the registration goes
   through the tunnel of another link and the new link puts WARP on top of it.
-- **One device, both exits** (implemented). Cloudflare knows a device by one
+- **One device, every exit** (implemented). Cloudflare knows a device by one
   key at a time, its WireGuard key or its MASQUE key. The link has a chain
-  for each exit, `warp-wg` first, or `warp-masque` first with `-masque`, and
-  each exit carries the device's ID and token. An exit that finds the device
-  on the other tunnel asks the API to bring it over: `warp-wg` when no
-  handshake comes, `warp-masque` when the endpoint turns it down. A link
-  keeps no state, so it learns which tunnel the device is on by trying.
+  for each exit, in the order `warp-wg`, `warp-masque`, `warp-masque-h2`
+  (`warp-wg` last with `-masque`), and each exit carries the device's ID and
+  token. An exit that finds the device on the other key asks the API to
+  bring it over: `warp-wg` when no handshake comes, the MASQUE exits when
+  the endpoint turns them down. A link keeps no state, so it learns where
+  the device is by trying; `novra warp prefer` puts the chain that works on
+  a network in front.
 - **`warp-masque`.** WARP's variant of CONNECT-IP (RFC 9484) to the
   Cloudflare edge.
   - over HTTP/3 with HTTP Datagrams (RFC 9297) (implemented), when the chain
@@ -521,8 +523,14 @@ over that virtual connection.
     known by its key, which is pinned; a lost tunnel is opened again; and
     setting the exit up ends with a question to a resolver inside the
     tunnel, because an endpoint can accept a tunnel and carry nothing.
-  - over HTTP/2 with Extended CONNECT (RFC 8441) and the Capsule Protocol
-    (RFC 9297) (planned), when it offers only `CapStream`.
+  - over HTTP/2, as the exit `warp-masque-h2` (implemented, and not yet run
+    against Cloudflare), which needs only `CapStream` from the chain below:
+    TLS on a stream, one plain CONNECT request, and the packets as DATAGRAM
+    capsules (RFC 9297) in the bodies of the request and its answer. The
+    HTTP/2 is a library's. It is the same stage as the one over HTTP/3 with
+    another way to open a tunnel: the same key, pins, device handling,
+    reopening and check that the tunnel carries data. Packets never wait
+    for the stream: they queue, and are dropped when the queue is full.
   - TLS options: the `sni` option (implemented); ECH where available,
     ClientHello fragmentation (planned).
 - **`warp-wg`** (implemented). WireGuard (wireguard-go) in user space. It
@@ -574,19 +582,26 @@ reconnect starts from what worked.
 
 ### 9.2 WARP edge scanner
 
-`novra warp scan` (package `internal/warp`, implemented for WireGuard) finds
-WARP endpoints that answer the device of a WARP link. It brings the device to
-WireGuard if it is on MASQUE, then starts one WireGuard
-handshake with each candidate and counts an endpoint only if its response
-verifies; probes are paced 30 ms apart; candidates are a random sample of the
-ranges and ports Cloudflare documents, or come from a file. With `-set` it
-prints the link again with the fastest endpoint. Details and what is not
-known are in [`docs/protocols/warp.md`](protocols/warp.md).
+`novra warp scan` (package `internal/warp`) finds WARP endpoints that answer,
+for the tunnel a link tries first or the one named. Probes are paced 30 ms
+apart; candidates are a sample of the addresses and ranges known for the
+tunnel, on its ports, or come from a file. With `-set` it prints the link
+again with the fastest endpoint. Details and what is not known are in
+[`docs/protocols/warp.md`](protocols/warp.md).
 
-A handshake that verifies is not proof that data passes: a censor may let
-handshakes through and drop what follows. Trusting an endpoint only after
-real data has gone through a tunnel to it is planned, as is the same scan for
-MASQUE endpoints (a QUIC handshake).
+- **WireGuard.** It brings the device to WireGuard if it is on MASQUE, then
+  starts one WireGuard handshake with each candidate and counts an endpoint
+  only if its response verifies.
+- **MASQUE** (over HTTP/3). It starts the QUIC handshake with a key made for
+  the purpose and counts an endpoint that presents a pinned key; the device
+  is not involved. Before `-set` writes an endpoint into the link, it opens
+  a tunnel through it and asks a question through the tunnel, as connecting
+  would.
+
+A handshake that is answered is not proof that data passes: a censor may let
+handshakes through and drop what follows. The scan for MASQUE checks that
+for the endpoint it puts into a link; the same for WireGuard, and for every
+endpoint reported, is planned.
 
 ### 9.3 Ladder
 
@@ -810,14 +825,16 @@ about handshakes that could be told from the browser's. It brings
 `andybalholm/brotli` (MIT) and `klauspost/compress` (BSD-3, Apache-2.0, MIT).
 
 Of quic-go only QUIC itself is linked into Novra. Its HTTP/3 package is used
-in tests alone, as the server the MASQUE client is tested against.
+in tests alone, as the server the MASQUE client is tested against. The
+HTTP/2 of `golang.org/x/net` carries DNS over HTTPS and the MASQUE tunnel
+over HTTP/2.
 
 ### 16.2 Specifications implemented
 
 RFC 1035 (DNS), RFC 6891 (EDNS(0)), RFC 7766 (DNS over TCP), RFC 7858 (DoT),
 RFC 8484 (DoH),
 RFC 4648 (base32), RFC 9000/9001 (QUIC), RFC 9221 (QUIC datagrams),
-RFC 9114 (HTTP/3), RFC 8441 and RFC 9220 (Extended CONNECT),
+RFC 9114 (HTTP/3), RFC 9220 (Extended CONNECT over HTTP/3), RFC 9113 (HTTP/2, a library's),
 RFC 9297 (HTTP Datagrams and Capsules), RFC 9484 (CONNECT-IP),
 the Noise Protocol Framework, the WireGuard whitepaper, and the dnstt protocol
 description (public domain).
@@ -893,7 +910,7 @@ Novra is licensed under **AGPL-3.0-or-later**.
 | **M3a**   | `direct` carrier; `warp-wg` exit (WireGuard in user space, also through the relay over a DNS tunnel); exits on exits (`via`); WARP registration and `novra warp register`. | done |
 | **M3b**   | WARP endpoint scanner (`novra warp scan`): a WireGuard handshake probe, paced, over the documented ranges and ports. | done |
 | **M3c**   | `warp-masque` exit over HTTP/3 (QUIC, with the HTTP/3 it needs written out; pinned endpoint key; reopening; a check that the tunnel carries data); MASQUE key enrolment and `novra warp register -masque`. | done |
-| **M3d**   | One device for both WARP exits: one registration, one link with a chain for each, and exits that move the device between its two keys through the API. `warp-masque` over HTTP/2; a scan for MASQUE endpoints. | in progress |
+| **M3d**   | One device for every WARP exit: one registration, one link with a chain for each, and exits that move the device between its two keys through the API. MASQUE over HTTP/2 (`warp-masque-h2`). A scan for MASQUE endpoints, and `novra warp prefer`. The HTTP/2 exit and the move between keys are tested against stand-ins, not yet against Cloudflare. | done |
 | **M4**    | `novrad` service; control API; TUN ingress with netstack; router with domestic bypass.  |        |
 | **M5**    | Android: Kotlin shim, gomobile bindings, Flutter UI (Persian and English, RTL).         |        |
 | **M6**    | `quic` session; connection ladder; desktop UI; OpenWrt packaging; installer script.     |        |

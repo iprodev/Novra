@@ -11,8 +11,9 @@ up the same way. What has been run against Cloudflare was run by a user, in
 December 2026 from one network in Sweden: registration, the WireGuard tunnel
 (handshake, and pages fetched through it with Cloudflare reporting
 `warp=on`), and the MASQUE tunnel over HTTP/3, each with a device of its
-own. Moving one device between the two tunnels, below, has not been run
-there yet.
+own. Not run there yet: moving one device between its two keys, the MASQUE
+tunnel over HTTP/2, and the scan for MASQUE endpoints. Each of those says
+so again where it is described.
 
 ## Registration
 
@@ -65,12 +66,13 @@ listens on include 500, 1701 and 4500).
 Registration is rate limited per address. A device is registered once and
 kept: `novra warp register` prints a link that holds it.
 
-## One device, two tunnels
+## One device, two keys
 
-WARP speaks two tunnels, WireGuard and MASQUE, and a device has a key for
-each. **Cloudflare knows a device by one key at a time**: the one it was
-last given, for the tunnel it was given for. The other tunnel's endpoints
-turn the device away until its key is enrolled again.
+WARP speaks two tunnels, WireGuard and MASQUE (the latter over HTTP/3 or
+HTTP/2), and a device has a key for each. **Cloudflare knows a device by
+one key at a time**: the one it was last given, for the tunnel it was given
+for. The other tunnel's endpoints turn the device away until its key is
+enrolled again.
 
 | | |
 |---|---|
@@ -81,12 +83,12 @@ turn the device away until its key is enrolled again.
 All three take `Authorization: Bearer <token>`.
 
 `novra warp register` registers one device and prints one link for it, with
-a chain for each tunnel: WireGuard first, MASQUE second, or the other way
-round with `-masque`. It enrols the MASQUE key once, to learn where the
-MASQUE endpoint is and which key it presents, and then brings the device
-back to the tunnel the link tries first. Both exits in the link carry the
-device's ID and token (the `device` option), and with them each looks after
-itself:
+a chain for each way to WARP, in the order they are tried: WireGuard, MASQUE
+over HTTP/3, MASQUE over HTTP/2; with `-masque`, WireGuard comes last. It
+enrols the MASQUE key once, to learn where the MASQUE endpoint is and which
+key it presents, and then brings the device back to the tunnel the link
+tries first. The exits in the link carry the device's ID and token (the
+`device` option), and with them each looks after itself:
 
 - **`warp-wg`** waits 3 s for the first handshake. If none has come it asks
   the API which tunnel the device is on, while it goes on waiting. A device
@@ -101,21 +103,30 @@ itself:
   endpoints present, so this also brings a link with an old pin up to date
   for as long as the exit lives. An endpoint that does not answer at all
   costs no request.
-- **`novra warp scan`** brings the device to WireGuard before it probes,
-  for the same reason: endpoints answer the handshake of a key they know.
+- **`warp-masque-h2`** does the same as `warp-masque`, with the same key:
+  the two MASQUE exits are one tunnel over two transports, and a device
+  that is on MASQUE is there for both. A stream that just ends under it is
+  not taken for the endpoint's word, since anything on the way can end a
+  stream.
+- **`novra warp scan`** for WireGuard brings the device to WireGuard before
+  it probes, for the same reason: endpoints answer the handshake of a key
+  they know.
 
 The API is reached the way the endpoint is: straight, or through the tunnel
-a link puts WARP on.
+a link puts WARP on. The `device` option can name another address for it
+(`api`), which must be an `https` one: it is the one place a link has HTTP
+requests made, and they carry the device's token.
 
 What follows from one key at a time:
 
 - Only one of the two tunnels works at any moment, and going from one to
   the other takes a request to the API, which must be reachable then.
 - A link has no memory between starts. Where the tunnel it tries first is
-  blocked and the other is not, every start moves the device twice: once
-  when the first exit asks for it and gets nowhere, once when the second
-  takes it back. A link registered for the tunnel that works (`-masque`, or
-  not) avoids that.
+  blocked and another is not, every start waits for the first to fail and
+  moves the device twice: once when the first exit asks for it and gets
+  nowhere, once when the other takes it back. `novra warp prefer
+  <wireguard|masque|masque-h2> <link>` prints the link with the tunnel that
+  works in front, which avoids that; it changes nothing but the order.
 - A link made before this (v0.8 and earlier) has one exit and no `device`
   option. It works as it did, and cannot move its device.
 
@@ -197,6 +208,31 @@ Cloudflare. And a handshake that verifies is not proof that data passes: a
 censor may let handshakes through and drop what follows. The scan does not
 yet send data through a tunnel to each endpoint it reports.
 
+**For MASQUE** (`novra warp scan -masque <link>`, or no option with a link
+that tries MASQUE first) the scan finds endpoints of the tunnel over HTTP/3:
+
+- **Where it looks.** First the two addresses clients are known to be sent
+  to, `162.159.198.1` and `162.159.198.2`, on every port MASQUE is
+  documented on (UDP 443, 500, 1701, 4500, 4443, 8443, 8095): where only
+  port 443 is blocked, one of those is the answer. Then a random sample of
+  the rest of `162.159.198.0/24` and of `162.159.197.0/24`, the range
+  Cloudflare documents for Zero Trust. Whether the whole of either range
+  takes a consumer device is not known.
+- **How it asks.** The QUIC handshake a tunnel starts with, to the point
+  where the endpoint presents its key. An endpoint counts if the key is one
+  of the link's pins. The key the scan presents is one it makes for the
+  purpose, so the device is neither needed nor touched, and the endpoint,
+  which then has no reason to go on, has answered all the same. Another
+  client probes this way.
+- **What `-set` adds.** A handshake says nothing of the device. Before an
+  endpoint goes into the link, the scan opens a tunnel through it the way
+  `novra connect` would, which moves the device to MASQUE if it is not
+  there, and asks a question through the tunnel. It tries the three fastest
+  endpoints in turn and leaves the link as it was if none carries anything.
+
+The endpoints of the tunnel over HTTP/2 (TCP) are not looked for. The probe
+is tested against a QUIC server, not against Cloudflare.
+
 ## MASQUE
 
 WARP's newer clients tunnel IP packets over HTTP/3 instead of WireGuard. It
@@ -208,7 +244,7 @@ one sends. The `warp-masque` exit is tested against stand-ins built from this pa
 and has been reported to connect to Cloudflare.
 
 **A second key.** A device that uses MASQUE has an ECDSA P-256 key besides
-its WireGuard key, enrolled as [above](#one-device-two-tunnels). The answer
+its WireGuard key, enrolled as [above](#one-device-two-keys). The answer
 to the enrolment has the same shape as a registration's, with two
 differences that matter: the peer's `endpoint` is the MASQUE endpoint (with
 port 0, as always), and the peer's `public_key` is the endpoint's public key
@@ -298,12 +334,72 @@ every packet. After opening the first tunnel Novra asks a resolver inside it
 (the first of `dns`, by default `1.1.1.1`) a question every 700 ms and wants
 one answer within 10 s; without one, connecting fails and says so.
 
-**Over HTTP/2.** The same tunnel exists over TCP, with packets as DATAGRAM
-capsules on the request stream, for networks that drop QUIC. Not looked at
-closely yet.
+### MASQUE over HTTP/2
+
+WARP's clients fall back to TCP where QUIC does not get through, and the
+`warp-masque-h2` exit does the same: the same tunnel to the same endpoints
+with the same key, on a stream. It needs only a stream from the stage
+below, so it also runs on links that carry no datagrams.
+
+What follows is what the Go client mentioned above sends, whose author
+reports that it works and that he could not get Cloudflare's own client to
+use HTTP/2 to compare; the Rust client agrees with it except where noted.
+**It has not been run against Cloudflare from Novra**: the exit is tested
+against a stand-in made with an ordinary HTTP/2 server.
+
+**The endpoint.** TCP port 443. The link names the address the API gave for
+MASQUE. The API does not say where HTTP/2 is served; the Go client goes to
+`162.159.198.2` unless told otherwise, the Rust one to the API's address.
+
+**TLS.** ALPN `h2`, the same server name, the same certificate made from the
+device's key, the same pinned endpoint key. A device the endpoint does not
+know is said to get the alert `access_denied`. With TLS 1.3 that alert
+comes after this end's handshake is over, and Novra takes any alert that
+turns a certificate down, there, to mean the device is not known. It also
+lets the endpoint speak first: a request sent before the verdict would be
+closed on unread, a connection closed that way is reset, and a reset can
+cost the client the alert. An endpoint that takes the device sends its
+HTTP/2 settings unasked; one that has said nothing after twice the time
+the handshake took (at least 250 ms, at most 2 s) is spoken to anyway.
+
+**HTTP/2.** A library's (`golang.org/x/net/http2`), with its own settings.
+One plain CONNECT request, not an extended one:
+
+```
+:method = CONNECT
+:authority = cloudflareaccess.com:443
+cf-connect-proto = cf-connect-ip
+pq-enabled = false
+accept-encoding = gzip
+```
+
+There is no `:path`, no `:scheme` and no `user-agent`. (`accept-encoding`
+is the library's doing, and the Go client sends it too. The Rust client
+sends an empty `user-agent` and no `accept-encoding`.) A 2xx answer opens
+the tunnel.
+
+**Packets.** In both directions each IP packet is a DATAGRAM capsule
+(RFC 9297, type 0) in the body of the request or of its answer: type,
+length, and then the packet itself, without the context ID an HTTP datagram
+has over HTTP/3. Reading, Novra also takes a packet behind a context ID of
+0, which the Rust client allows for: no IP packet begins with a zero byte.
+Capsules of other types are passed over, `ADDRESS_ASSIGN` as over HTTP/3.
+
+**What a stream costs.** A packet lost under the stream holds back every
+packet behind it, and the connections inside the tunnel, which recover from
+loss themselves, see delay instead. Packets wait in a queue of 128 to be
+written; one that finds it full is dropped, which is what tells the senders
+inside to slow down. The connection is pinged after 20 s of silence and
+given up after 15 s more. This exit is the last in a link's order for those
+reasons, and it is there because TCP to port 443 is the last thing a
+network blocks.
 
 ## Not yet
 
-- **MASQUE over HTTP/2**, a scan for MASQUE endpoints, and MASQUE to an
-  endpoint's IPv6 address (enrolment takes the IPv4 one).
+- **MASQUE to an endpoint's IPv6 address** (enrolment takes the IPv4 one),
+  and a scan for the endpoints of MASQUE over HTTP/2.
+- **Making the handshakes harder to tell.** The TLS handshake of the MASQUE
+  exits is Go's, with the server name WARP's client sends unless `sni` says
+  otherwise; a ClientHello cut into pieces, ECH and a browser's handshake
+  are not there.
 - **WARP+ licences and Zero Trust** teams.

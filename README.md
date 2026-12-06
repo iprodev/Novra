@@ -36,12 +36,14 @@ and works with stock dnstt clients and servers in both directions.
 creates a Cloudflare WARP device and gives a link that exits through WARP,
 directly or on top of a DNS tunnel, so the address the world sees is
 Cloudflare's and the tunnel server sees only an encrypted tunnel. One link
-reaches WARP both ways: over WireGuard, and over MASQUE (HTTP/3 on UDP 443),
-the protocol of WARP's newer clients; where the first does not connect, the
-other is tried. Both are tested against stand-ins built from what is known
-of WARP, and have connected to Cloudflare itself; see
+and one device reach WARP three ways, tried in turn: over WireGuard, over
+MASQUE (HTTP/3 on UDP 443), the protocol of WARP's newer clients, and over
+MASQUE on HTTP/2 (TCP 443), which is slow and gets through where UDP does
+not. All are tested against stand-ins built from what is known of WARP;
+WireGuard and MASQUE over HTTP/3 have connected to Cloudflare itself, the
+rest has not been run there yet. See
 [what is known about WARP](docs/protocols/warp.md) for what has been run
-where. Next up: MASQUE over HTTP/2 (M3d), then the service and TUN mode (M4).
+where. Next up: the service and TUN mode (M4).
 See the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
 
 ## Download
@@ -131,16 +133,25 @@ novra warp register -over 'novra://…'    # WARP on top of a DNS tunnel
 novra connect 'novra://…the new link…'
 ```
 
-The link reaches WARP over WireGuard and over MASQUE with the same device.
-The two look different on the wire — WireGuard on its own UDP ports, MASQUE
-as QUIC on port 443 — so where one is blocked the other may pass, and
-`novra connect` tries the second when the first does not connect. Cloudflare
-lets a device use one of the two at a time; going from one to the other is a
+The link reaches WARP with one device over WireGuard, over MASQUE, and over
+MASQUE on HTTP/2, and `novra connect` tries them in that order until one
+connects. They look different on the wire — WireGuard on its own UDP ports,
+MASQUE as QUIC on UDP 443, MASQUE on HTTP/2 as TLS on TCP 443 — so where one
+is blocked another may pass. Cloudflare knows a device by one key at a time,
+its WireGuard key or its MASQUE key; going from one to the other is a
 request to WARP's API, which Novra makes when it is needed. If a link does
 not connect, `novra connect -v` says what the endpoint did.
 
-Where the endpoint in a WireGuard link is blocked, `novra warp scan` finds
-ones that answer, and with `-set` prints the link again with the fastest:
+On a network where the tunnel a link tries first never connects, every start
+waits for it to fail. Put the one that works in front:
+
+```sh
+novra warp prefer masque 'novra://…your WARP link…'      # or wireguard, or masque-h2
+```
+
+Where the endpoint in a link is blocked, `novra warp scan` finds ones that
+answer, and with `-set` prints the link again with the fastest. It looks for
+the tunnel the link tries first; `-wireguard` or `-masque` names the other:
 
 ```sh
 novra warp scan -set 'novra://…your WARP link…'
