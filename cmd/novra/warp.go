@@ -110,7 +110,7 @@ func warpRegister(ctx context.Context, args []string, stdin io.Reader, stdout, s
 		"reserved":        []int{int(device.Reserved[0]), int(device.Reserved[1]), int(device.Reserved[2])},
 	}
 	if *overMASQUE {
-		m, err := client.EnrollMASQUE(ctx, device)
+		m, err := client.EnrollMASQUE(ctx, device.ID, device.Token, nil)
 		if err != nil {
 			return err
 		}

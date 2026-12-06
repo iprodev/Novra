@@ -49,6 +49,10 @@ const (
 	keySize     = 32
 )
 
+// DefaultMASQUEEndpoint is the MASQUE endpoint WARP's clients go to when
+// the API has named none.
+var DefaultMASQUEEndpoint = netip.AddrPortFrom(netip.AddrFrom4([4]byte{162, 159, 198, 1}), MASQUEPort)
+
 // Device is a registered device: what a WireGuard tunnel to WARP needs.
 type Device struct {
 	// ID and Token identify the device to the API.
@@ -66,6 +70,16 @@ type Device struct {
 	Reserved [3]byte
 }
 
+// PublicKey returns the public half of the device's WireGuard key, which is
+// what the API knows the device by while it is on WireGuard.
+func (d *Device) PublicKey() ([]byte, error) {
+	key, err := ecdh.X25519().NewPrivateKey(d.PrivateKey)
+	if err != nil {
+		return nil, err
+	}
+	return key.PublicKey().Bytes(), nil
+}
+
 // Client talks to the registration API.
 type Client struct {
 	// BaseURL is the API's address; empty means DefaultAPI.
@@ -75,8 +89,30 @@ type Client struct {
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
 }
 
-// ErrAPI is wrapped by every error the API itself reported.
-var ErrAPI = errors.New("warp: the API refused")
+var (
+	// ErrAPI is wrapped by every error the API itself reported.
+	ErrAPI = errors.New("warp: the API refused")
+	// ErrBadKey is wrapped as well when what the API refused is the key
+	// it was given. It is known to do so; when, is not.
+	ErrBadKey = errors.New("warp: the API does not take this key")
+)
+
+// codeInvalidPublicKey is the code the API refuses a key with.
+const codeInvalidPublicKey = 1001
+
+// apiError is a refusal of the API's.
+type apiError struct {
+	status, code int
+	message      string
+}
+
+func (e *apiError) Error() string {
+	return fmt.Sprintf("%v: HTTP %d: %s", ErrAPI, e.status, e.message)
+}
+
+func (e *apiError) Is(target error) bool {
+	return target == ErrAPI || (target == ErrBadKey && e.code == codeInvalidPublicKey)
+}
 
 func (c *Client) http() *http.Client {
 	return &http.Client{
@@ -249,12 +285,16 @@ type MASQUE struct {
 	EndpointPin []byte
 }
 
-// EnrollMASQUE gives a registered device a fresh key for MASQUE and returns
-// what a MASQUE tunnel needs.
-func (c *Client) EnrollMASQUE(ctx context.Context, d *Device) (*MASQUE, error) {
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return nil, err
+// EnrollMASQUE makes key the device's key and MASQUE its tunnel, and returns
+// what a MASQUE tunnel needs; without a key a fresh one is made. A device
+// has one key at a time at Cloudflare: from here on its WireGuard key is
+// not known, until EnrollWireGuard brings it back.
+func (c *Client) EnrollMASQUE(ctx context.Context, id, token string, key *ecdsa.PrivateKey) (*MASQUE, error) {
+	if key == nil {
+		var err error
+		if key, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader); err != nil {
+			return nil, err
+		}
 	}
 	public, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
 	if err != nil {
@@ -265,7 +305,7 @@ func (c *Client) EnrollMASQUE(ctx context.Context, d *Device) (*MASQUE, error) {
 		return nil, err
 	}
 	var acc account
-	err = c.call(ctx, http.MethodPatch, "/reg/"+d.ID, d.Token, map[string]string{
+	err = c.call(ctx, http.MethodPatch, "/reg/"+id, token, map[string]string{
 		"key":         base64.StdEncoding.EncodeToString(public),
 		"key_type":    "secp256r1",
 		"tunnel_type": "masque",
@@ -280,16 +320,59 @@ func (c *Client) EnrollMASQUE(ctx context.Context, d *Device) (*MASQUE, error) {
 	if m.Addresses, err = acc.addresses(); err != nil {
 		return nil, err
 	}
-	// For a MASQUE device the peer's key is a public key in PEM.
-	if block, _ := pem.Decode([]byte(acc.Config.Peers[0].PublicKey)); block != nil {
-		if key, err := x509.ParsePKIXPublicKey(block.Bytes); err == nil {
-			if der, err := x509.MarshalPKIXPublicKey(key); err == nil {
-				pin := sha256.Sum256(der)
-				m.EndpointPin = pin[:]
-			}
-		}
-	}
+	m.EndpointPin = acc.endpointPin()
 	return m, nil
+}
+
+// endpointPin returns the SHA-256 of the SubjectPublicKeyInfo of the key
+// the answer names for the endpoint, if it names one: for a device on
+// MASQUE the peer's key is a public key in PEM, where a device on
+// WireGuard has a WireGuard key.
+func (a *account) endpointPin() []byte {
+	if len(a.Config.Peers) == 0 {
+		return nil
+	}
+	block, _ := pem.Decode([]byte(a.Config.Peers[0].PublicKey))
+	if block == nil {
+		return nil
+	}
+	key, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return nil
+	}
+	der, err := x509.MarshalPKIXPublicKey(key)
+	if err != nil {
+		return nil
+	}
+	pin := sha256.Sum256(der)
+	return pin[:]
+}
+
+// EnrollWireGuard makes the WireGuard key with this public half the
+// device's key again, and WireGuard its tunnel.
+func (c *Client) EnrollWireGuard(ctx context.Context, id, token string, publicKey []byte) error {
+	err := c.call(ctx, http.MethodPatch, "/reg/"+id, token, map[string]string{
+		"key":         base64.StdEncoding.EncodeToString(publicKey),
+		"key_type":    "curve25519",
+		"tunnel_type": "wireguard",
+	}, nil)
+	if err != nil {
+		return fmt.Errorf("enrolling the WireGuard key: %w", err)
+	}
+	return nil
+}
+
+// OnMASQUE asks the API which tunnel the device is on: MASQUE, or
+// WireGuard. The API says it by the kind of key it names for the peer.
+func (c *Client) OnMASQUE(ctx context.Context, id, token string) (bool, error) {
+	var acc account
+	if err := c.call(ctx, http.MethodGet, "/reg/"+id, token, nil, &acc); err != nil {
+		return false, fmt.Errorf("asking for the device: %w", err)
+	}
+	if len(acc.Config.Peers) == 0 {
+		return false, unusable("peer")
+	}
+	return acc.endpointPin() != nil, nil
 }
 
 // call makes one API request with a JSON body and decodes the JSON answer
@@ -299,14 +382,21 @@ func (c *Client) call(ctx context.Context, method, path, token string, body, out
 	if base == "" {
 		base = DefaultAPI
 	}
-	payload, err := json.Marshal(body)
+	var payload io.Reader
+	if body != nil {
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		payload = bytes.NewReader(encoded)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimSuffix(base, "/")+"/"+apiVersion+path, payload)
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, method, strings.TrimSuffix(base, "/")+"/"+apiVersion+path, bytes.NewReader(payload))
-	if err != nil {
-		return err
-	}
+	// One connection for one call: the calls are few and far between,
+	// and the connection may be a stream of a tunnel.
+	req.Close = true
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("CF-Client-Version", clientVersion)
 	req.Header.Set("Content-Type", "application/json; charset=UTF-8")
@@ -324,7 +414,8 @@ func (c *Client) call(ctx context.Context, method, path, token string, body, out
 		return fmt.Errorf("warp: reading the API's answer: %w", err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return fmt.Errorf("%w: HTTP %d: %s", ErrAPI, resp.StatusCode, apiMessage(answer))
+		message, code := apiMessage(answer)
+		return &apiError{status: resp.StatusCode, code: code, message: message}
 	}
 	if out == nil {
 		return nil
@@ -335,9 +426,9 @@ func (c *Client) call(ctx context.Context, method, path, token string, body, out
 	return nil
 }
 
-// apiMessage returns the first error message in an API answer, or the
-// start of the answer if it holds none.
-func apiMessage(answer []byte) string {
+// apiMessage returns the first error message in an API answer and its code,
+// or the start of the answer if it holds none.
+func apiMessage(answer []byte) (string, int) {
 	var e struct {
 		Errors []struct {
 			Code    int    `json:"code"`
@@ -345,11 +436,11 @@ func apiMessage(answer []byte) string {
 		} `json:"errors"`
 	}
 	if json.Unmarshal(answer, &e) == nil && len(e.Errors) > 0 {
-		return fmt.Sprintf("%s (code %d)", e.Errors[0].Message, e.Errors[0].Code)
+		return fmt.Sprintf("%s (code %d)", e.Errors[0].Message, e.Errors[0].Code), e.Errors[0].Code
 	}
 	text := strings.TrimSpace(string(answer))
 	if len(text) > 200 {
 		text = text[:200] + "…"
 	}
-	return text
+	return text, 0
 }

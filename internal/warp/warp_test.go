@@ -37,6 +37,8 @@ type fakeAPI struct {
 	status int
 	// masque is the answer to a MASQUE enrolment.
 	masque string
+	// device is what the API says of the device now.
+	device string
 }
 
 const goodAnswer = `{
@@ -73,13 +75,32 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, f.answer)
 	case r.Method == http.MethodPatch && r.URL.Path == "/"+apiVersion+"/reg/device-1":
 		f.patched, f.auth = parsed, r.Header.Get("Authorization")
-		if parsed["tunnel_type"] == "masque" {
-			// A MASQUE enrolment is answered like a registration, with
-			// the MASQUE endpoint.
-			io.WriteString(w, f.masque)
+		if f.status != 0 {
+			w.WriteHeader(f.status)
 			return
 		}
-		io.WriteString(w, `{"id": "device-1", "warp_enabled": true}`)
+		switch parsed["tunnel_type"] {
+		case "masque":
+			// A MASQUE enrolment is answered like a registration, with
+			// the MASQUE endpoint, and so is every question about the
+			// device from then on.
+			f.device = f.masque
+		case "wireguard":
+			f.device = f.answer
+		default:
+			io.WriteString(w, `{"id": "device-1", "warp_enabled": true}`)
+			return
+		}
+		io.WriteString(w, f.device)
+	case r.Method == http.MethodGet && r.URL.Path == "/"+apiVersion+"/reg/device-1":
+		f.auth = r.Header.Get("Authorization")
+		if len(body) != 0 {
+			f.wrong = append(f.wrong, "a body with GET")
+		}
+		if f.device == "" {
+			f.device = f.answer
+		}
+		io.WriteString(w, f.device)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
@@ -164,6 +185,19 @@ func TestRegisterFailures(t *testing.T) {
 		if (tc.status != 0) != errors.Is(err, ErrAPI) {
 			t.Errorf("%s: ErrAPI is %v", name, errors.Is(err, ErrAPI))
 		}
+		if errors.Is(err, ErrBadKey) {
+			t.Errorf("%s: taken for a refused key", name)
+		}
+	}
+
+	// A key the API calls invalid is told apart from its other refusals:
+	// there is something to do about that one.
+	api := &fakeAPI{answer: `{"success": false, "errors": [{"code": 1001, "message": "Invalid public key"}]}`, status: 400}
+	srv := httptest.NewServer(api)
+	defer srv.Close()
+	_, err := (&Client{BaseURL: srv.URL}).Register(context.Background())
+	if !errors.Is(err, ErrBadKey) || !errors.Is(err, ErrAPI) || !strings.Contains(err.Error(), "HTTP 400: Invalid public key (code 1001)") {
+		t.Errorf("a refused key: %v", err)
 	}
 }
 
@@ -188,7 +222,7 @@ func TestEnrollMASQUE(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := client.EnrollMASQUE(context.Background(), d)
+	m, err := client.EnrollMASQUE(context.Background(), d.ID, d.Token, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,14 +250,88 @@ func TestEnrollMASQUE(t *testing.T) {
 	// pins it knows.
 	for _, key := range []string{`""`, `"bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo="`, `"-----BEGIN PUBLIC KEY-----\nMFkw\n-----END PUBLIC KEY-----\n"`} {
 		api.masque = answer(key)
-		m, err := client.EnrollMASQUE(context.Background(), d)
+		m, err := client.EnrollMASQUE(context.Background(), d.ID, d.Token, nil)
 		if err != nil || m.EndpointPin != nil {
 			t.Errorf("endpoint key %s: pin %x, %v", key, m.EndpointPin, err)
 		}
 	}
 
 	api.masque = `{"id": "device-1", "config": {"peers": [], "interface": {"addresses": {"v4": "172.16.0.2"}}}}`
-	if _, err := client.EnrollMASQUE(context.Background(), d); err == nil || !strings.Contains(err.Error(), "no usable peer") {
+	if _, err := client.EnrollMASQUE(context.Background(), d.ID, d.Token, nil); err == nil || !strings.Contains(err.Error(), "no usable peer") {
 		t.Errorf("enrolment answered without a peer: %v", err)
+	}
+}
+
+func TestOneDeviceTwoTunnels(t *testing.T) {
+	ctx := context.Background()
+	endpointKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spki, _ := x509.MarshalPKIXPublicKey(&endpointKey.PublicKey)
+	inPEM, _ := json.Marshal(string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: spki})))
+	api := &fakeAPI{answer: goodAnswer, masque: `{"id": "device-1",
+	  "config": {"peers": [{"public_key": ` + string(inPEM) + `, "endpoint": {"v4": "162.159.198.2:0"}}],
+	             "interface": {"addresses": {"v4": "172.16.0.2"}}}}`}
+	srv := httptest.NewServer(api)
+	defer srv.Close()
+	client := &Client{BaseURL: srv.URL}
+	d, err := client.Register(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A new device is on WireGuard.
+	if masque, err := client.OnMASQUE(ctx, d.ID, d.Token); err != nil || masque {
+		t.Errorf("a new device: on MASQUE %v, %v", masque, err)
+	}
+	if api.auth != "Bearer secret-token" || len(api.wrong) != 0 {
+		t.Errorf("asking for the device: Authorization %q, wrong %v", api.auth, api.wrong)
+	}
+
+	// The key that is enrolled for MASQUE is the one that was given, so
+	// that it can be enrolled again when the device has been elsewhere.
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		m, err := client.EnrollMASQUE(ctx, d.ID, d.Token, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, _ := x509.MarshalPKIXPublicKey(&key.PublicKey)
+		if api.patched["key"] != base64.StdEncoding.EncodeToString(want) {
+			t.Errorf("enrolled %v", api.patched["key"])
+		}
+		back, err := x509.ParsePKCS8PrivateKey(m.PrivateKey)
+		if err != nil || !key.Equal(back) {
+			t.Errorf("the key that came back is another: %v", err)
+		}
+		if masque, err := client.OnMASQUE(ctx, d.ID, d.Token); err != nil || !masque {
+			t.Errorf("after enrolling for MASQUE: on MASQUE %v, %v", masque, err)
+		}
+	}
+
+	// And back: the WireGuard key goes up as WireGuard writes keys.
+	public := bytes.Repeat([]byte{7}, 32)
+	if err := client.EnrollWireGuard(ctx, d.ID, d.Token, public); err != nil {
+		t.Fatal(err)
+	}
+	if api.patched["key"] != base64.StdEncoding.EncodeToString(public) || api.patched["key_type"] != "curve25519" ||
+		api.patched["tunnel_type"] != "wireguard" || api.auth != "Bearer secret-token" {
+		t.Errorf("enrolment: Authorization %q, body %v", api.auth, api.patched)
+	}
+	if masque, err := client.OnMASQUE(ctx, d.ID, d.Token); err != nil || masque {
+		t.Errorf("after enrolling for WireGuard: on MASQUE %v, %v", masque, err)
+	}
+
+	// What the API refuses is an error that says so.
+	api.status = http.StatusTooManyRequests
+	if err := client.EnrollWireGuard(ctx, d.ID, d.Token, public); !errors.Is(err, ErrAPI) {
+		t.Errorf("a refused enrolment: %v", err)
+	}
+	if _, err := client.EnrollMASQUE(ctx, d.ID, d.Token, key); !errors.Is(err, ErrAPI) {
+		t.Errorf("a refused enrolment: %v", err)
 	}
 }
