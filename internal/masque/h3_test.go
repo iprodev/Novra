@@ -135,7 +135,7 @@ func TestReadCapsules(t *testing.T) {
 			rest = rest[n:]
 		}
 		var got [][]netip.Prefix
-		err := readCapsules(&body{r: reader(framed)}, func(p []netip.Prefix) { got = append(got, p) })
+		err := readCapsules(&body{r: reader(framed)}, func(p []netip.Prefix) { got = append(got, p) }, nil)
 		if err != io.EOF {
 			t.Fatalf("frames of %d bytes: ended with %v", size, err)
 		}
@@ -152,7 +152,7 @@ func TestReadCapsules(t *testing.T) {
 		"inside a frame":          {frameData, 9, 0x17, 0x00},
 		"inside a frame's header": append(data([]byte{0x17, 0x00}), frameData),
 	} {
-		if err := readCapsules(&body{r: reader(in)}, nil); err == nil || err == io.EOF {
+		if err := readCapsules(&body{r: reader(in)}, nil, nil); err == nil || err == io.EOF {
 			t.Errorf("a stream that ends %s: %v", name, err)
 		}
 	}
@@ -160,7 +160,7 @@ func TestReadCapsules(t *testing.T) {
 	big := append([]byte{capsuleAddressAssign, 0x80, 0x00, 0x10, 0x01}, make([]byte, maxCapsule+1)...)
 	big = append(big, capsule(capsuleAddressAssign, v4)...)
 	var got [][]netip.Prefix
-	if err := readCapsules(bytes.NewReader(big), func(p []netip.Prefix) { got = append(got, p) }); err != io.EOF || len(got) != 1 {
+	if err := readCapsules(bytes.NewReader(big), func(p []netip.Prefix) { got = append(got, p) }, nil); err != io.EOF || len(got) != 1 {
 		t.Errorf("after a large capsule: %v, %v", got, err)
 	}
 }
@@ -180,6 +180,7 @@ func FuzzReadStatus(f *testing.F) {
 func FuzzReadCapsules(f *testing.F) {
 	f.Add([]byte{frameData, 9, capsuleAddressAssign, 7, 0x00, 4, 10, 0, 0, 1, 24})
 	f.Add([]byte{frameData, 2, 0x17, 0x00})
+	f.Add([]byte{capsuleDatagram, 3, 0x45, 0, 0, capsuleAddressAssign, 7, 0x00, 4, 10, 0, 0, 1, 24})
 	f.Fuzz(func(t *testing.T, in []byte) {
 		check := func(prefixes []netip.Prefix) {
 			for _, p := range prefixes {
@@ -188,7 +189,17 @@ func FuzzReadCapsules(f *testing.F) {
 				}
 			}
 		}
-		if err := readCapsules(&body{r: reader(in)}, check); err == nil {
+		if err := readCapsules(&body{r: reader(in)}, check, nil); err == nil {
+			t.Fatal("ended without an error")
+		}
+		// The same bytes as the body of an answer over HTTP/2, where
+		// packets are capsules too: none is larger than is looked at.
+		packet := func(b []byte) {
+			if len(b) > maxCapsule {
+				t.Fatalf("a packet of %d bytes", len(b))
+			}
+		}
+		if err := readCapsules(bytes.NewReader(in), check, packet); err == nil {
 			t.Fatal("ended without an error")
 		}
 		if prefixes, ok := parseAssigned(in); ok {

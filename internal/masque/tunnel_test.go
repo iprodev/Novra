@@ -471,10 +471,13 @@ func TestTransient(t *testing.T) {
 }
 
 func TestHandshakeErrors(t *testing.T) {
-	// The alert an endpoint sends for a key it does not know.
-	denied := &quic.TransportError{Remote: true, ErrorCode: 0x131, ErrorMessage: "tls: access denied"}
-	if err := handshakeError(denied); !errors.Is(err, ErrDenied) {
-		t.Errorf("access denied became %v", err)
+	// The alert an endpoint is said to send for a key it does not know,
+	// and the others that turn a certificate down.
+	for _, code := range []quic.TransportErrorCode{0x131, 0x12a, 0x12e, 0x174} {
+		denied := &quic.TransportError{Remote: true, ErrorCode: code}
+		if err := handshakeError(denied); !errors.Is(err, ErrDenied) {
+			t.Errorf("alert %#x became %v", uint64(code), err)
+		}
 	}
 	// Silence is said to be silence, and stays the error it was.
 	for _, err := range []error{&quic.IdleTimeoutError{}, &quic.HandshakeTimeoutError{}} {
@@ -485,7 +488,9 @@ func TestHandshakeErrors(t *testing.T) {
 	// The same alert from this end, and other errors, mean what they say.
 	for _, err := range []error{
 		&quic.TransportError{ErrorCode: 0x131},
-		&quic.TransportError{Remote: true, ErrorCode: 0x12a},
+		&quic.TransportError{Remote: true, ErrorCode: 0x128}, // handshake_failure
+		&quic.TransportError{Remote: true, ErrorCode: 0x178}, // no_application_protocol
+		&quic.TransportError{Remote: true, ErrorCode: 0x0a},
 		io.ErrUnexpectedEOF,
 	} {
 		if got := handshakeError(err); got != err {
