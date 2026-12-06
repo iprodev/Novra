@@ -39,12 +39,12 @@ UDP در اختیار برنامه‌ها می‌گذارد که با رمز م�
 **مرحله‌ی M3 — خروج از Cloudflare WARP.** دستور `novra warp register` یک دستگاه
 Cloudflare WARP می‌سازد و لینکی می‌دهد که از WARP خارج می‌شود؛ مستقیم، یا روی یک
 تونل DNS. در این حالت آدرسی که دنیا می‌بیند مال Cloudflare است و سرور تونل فقط
-یک تونل رمزشده می‌بیند. اتصال به WARP با WireGuard است، یا با `-masque` روی
-MASQUE (یعنی HTTP/3 روی UDP 443) که پروتکل کلاینت‌های جدید WARP است. هر دو با
-جایگزین‌هایی که از روی دانسته‌ها درباره‌ی WARP ساخته شده‌اند تست شده‌اند (یک peer
-واقعی WireGuard و یک سرور واقعی HTTP/3) ولی هنوز با خود Cloudflare نه؛
-[دانسته‌ها درباره‌ی WARP](docs/protocols/warp.md) را ببینید. مرحله‌ی بعد: MASQUE
-روی HTTP/2 (M3d) و بعد سرویس و حالت TUN (M4).
+یک تونل رمزشده می‌بیند. یک لینک از هر دو راه به WARP می‌رسد: با WireGuard، و با
+MASQUE (یعنی HTTP/3 روی UDP 443) که پروتکل کلاینت‌های جدید WARP است؛ اگر اولی وصل
+نشود دومی امتحان می‌شود. هر دو با جایگزین‌هایی که از روی دانسته‌ها درباره‌ی WARP
+ساخته شده‌اند تست می‌شوند و به خود Cloudflare هم وصل شده‌اند؛ این‌که چه چیزی کجا
+اجرا شده در [دانسته‌ها درباره‌ی WARP](docs/protocols/warp.md) آمده است. مرحله‌ی
+بعد: MASQUE روی HTTP/2 (M3d) و بعد سرویس و حالت TUN (M4).
 [نقشه‌ی راه](docs/ARCHITECTURE.md#19-roadmap) را ببینید.
 
 ## دانلود
@@ -143,22 +143,26 @@ novra connect -listen 0.0.0.0:1080 -auth USER:PASSWORD 'novra://…'
 `-protocol dnstt -exit socks5 -pubkey <کلید عمومی آن سرور>` بسازید.
 
 **خروج از Cloudflare WARP.** یک بار دستگاه ثبت کنید و لینکی را که چاپ می‌شود نگه
-دارید. این لینک کلید خصوصی دستگاه را دارد و فقط مال شماست:
+دارید. این لینک کلیدهای دستگاه را دارد و فقط مال شماست:
 
 </div>
 
 ```sh
 novra warp register                      # WARP مستقیم از همین شبکه
-novra warp register -masque              # همان، با MASQUE به جای WireGuard
+novra warp register -masque              # همان، ولی اول MASQUE و بعد WireGuard
 novra warp register -over 'novra://…'    # WARP روی یک تونل DNS
 novra connect 'novra://…لینک تازه…'
 ```
 
 <div dir="rtl">
 
-WireGuard و MASQUE روی شبکه شکل متفاوتی دارند (WireGuard روی پورت‌های UDP خودش،
-MASQUE به شکل QUIC روی پورت 443)؛ پس جایی که یکی بسته است شاید دیگری رد شود. اگر
-لینکی وصل نشد، `novra connect -v` می‌گوید endpoint چه کرده است.
+لینک با همان یک دستگاه هم با WireGuard به WARP می‌رسد و هم با MASQUE. این دو روی
+شبکه شکل متفاوتی دارند (WireGuard روی پورت‌های UDP خودش، MASQUE به شکل QUIC روی
+پورت 443)؛ پس جایی که یکی بسته است شاید دیگری رد شود، و `novra connect` وقتی اولی
+وصل نشود دومی را امتحان می‌کند. Cloudflare به هر دستگاه در هر لحظه فقط یکی از این
+دو را می‌دهد؛ رفتن از یکی به دیگری یک درخواست به API خود WARP است که Novra هر وقت
+لازم شد خودش می‌فرستد. اگر لینکی وصل نشد، `novra connect -v` می‌گوید endpoint چه
+کرده است.
 
 اگر endpoint داخل لینک WireGuard بسته باشد، `novra warp scan` آن‌هایی را که جواب
 می‌دهند پیدا می‌کند و با `-set` لینک را دوباره با سریع‌ترینشان چاپ می‌کند:

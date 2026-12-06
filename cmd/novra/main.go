@@ -48,14 +48,16 @@ const usage = `usage:
   novra link encode <file|->        print the novra:// link for a profile JSON file
   novra warp register [-masque] [-over LINK] [-endpoint HOST:PORT]
                                     register a new Cloudflare WARP device and
-                                    print a link that exits through WARP:
-                                    over WireGuard, or with -masque over
-                                    MASQUE (HTTP/3 on UDP 443; new, and not
-                                    yet tried against Cloudflare). Straight
-                                    from this network, or with -over through
-                                    the tunnel of LINK, which must end in the
-                                    relay exit. The link holds the device's
-                                    private key.
+                                    print a link that exits through WARP. The
+                                    one link reaches WARP over WireGuard and,
+                                    where that does not connect, over MASQUE
+                                    (HTTP/3 on UDP 443); with -masque, MASQUE
+                                    is tried first. Straight from this
+                                    network, or with -over through the tunnel
+                                    of LINK, which must end in the relay
+                                    exit. -endpoint names another endpoint
+                                    for the tunnel that is tried first. The
+                                    link holds the device's keys.
   novra warp scan [-n 256] [-timeout 2s] [-all] [-set] <link|file> [endpoints]
                                     find WARP endpoints that answer the
                                     device of a WARP link over WireGuard, by
@@ -63,6 +65,8 @@ const usage = `usage:
                                     at random from WARP's ranges, or those in
                                     a file (IP:port, IP or CIDR). With -set,
                                     print the link with the fastest of them.
+                                    A device that is on MASQUE is brought to
+                                    WireGuard first.
 
 resolvers:
   192.0.2.1  192.0.2.1:5353         DNS over UDP

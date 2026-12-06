@@ -503,12 +503,17 @@ over that virtual connection.
   with the WARP API and prints a link that holds it, so it is registered once
   (registration is rate limited). With `-over LINK` the registration goes
   through the tunnel of another link and the new link puts WARP on top of it.
-  With `-masque` it also enrols the second key MASQUE needs, and the link
-  exits through `warp-masque`.
+- **One device, both exits** (implemented). Cloudflare knows a device by one
+  key at a time, its WireGuard key or its MASQUE key. The link has a chain
+  for each exit, `warp-wg` first, or `warp-masque` first with `-masque`, and
+  each exit carries the device's ID and token. An exit that finds the device
+  on the other tunnel asks the API to bring it over: `warp-wg` when no
+  handshake comes, `warp-masque` when the endpoint turns it down. A link
+  keeps no state, so it learns which tunnel the device is on by trying.
 - **`warp-masque`.** WARP's variant of CONNECT-IP (RFC 9484) to the
   Cloudflare edge.
-  - over HTTP/3 with HTTP Datagrams (RFC 9297) (implemented, and not yet run
-    against Cloudflare), when the chain below offers `CapDatagram`. QUIC is
+  - over HTTP/3 with HTTP Datagrams (RFC 9297) (implemented), when the chain
+    below offers `CapDatagram`. QUIC is
     quic-go's. The HTTP/3 on top is Novra's own (`internal/masque`): one
     control stream, one request, its answer and the capsules after it. An
     HTTP/3 client cannot be used, because WARP's endpoints do not announce
@@ -538,9 +543,9 @@ over that virtual connection.
   `"via"`, top down: `warp-wg` via `relay` is WireGuard through the relay,
   and `warp-masque` via `relay` is QUIC through it.
 
-What is known about the WARP API and tunnel, and how sure each part is, is in
-[`docs/protocols/warp.md`](protocols/warp.md). None of it has been run against
-Cloudflare from the build environment.
+What is known about the WARP API and tunnel, how sure each part is, and what
+has been run against Cloudflare, is in
+[`docs/protocols/warp.md`](protocols/warp.md).
 
 ---
 
@@ -570,7 +575,8 @@ reconnect starts from what worked.
 ### 9.2 WARP edge scanner
 
 `novra warp scan` (package `internal/warp`, implemented for WireGuard) finds
-WARP endpoints that answer the device of a WARP link. It starts one WireGuard
+WARP endpoints that answer the device of a WARP link. It brings the device to
+WireGuard if it is on MASQUE, then starts one WireGuard
 handshake with each candidate and counts an endpoint only if its response
 verifies; probes are paced 30 ms apart; candidates are a random sample of the
 ranges and ports Cloudflare documents, or come from a file. With `-set` it
@@ -886,8 +892,8 @@ Novra is licensed under **AGPL-3.0-or-later**.
 | **M2d**   | Answers in AAAA records; UDP over the tunnel (relay command, datagram capability, SOCKS5 `UDP ASSOCIATE`); SOCKS5 username and password for LAN sharing. | done |
 | **M3a**   | `direct` carrier; `warp-wg` exit (WireGuard in user space, also through the relay over a DNS tunnel); exits on exits (`via`); WARP registration and `novra warp register`. | done |
 | **M3b**   | WARP endpoint scanner (`novra warp scan`): a WireGuard handshake probe, paced, over the documented ranges and ports. | done |
-| **M3c**   | `warp-masque` exit over HTTP/3 (QUIC, with the HTTP/3 it needs written out; pinned endpoint key; reopening; a check that the tunnel carries data); MASQUE key enrolment and `novra warp register -masque`. Tested against stand-ins, not yet against Cloudflare. | done |
-| **M3d**   | `warp-masque` over HTTP/2; a scan for MASQUE endpoints.                                  |        |
+| **M3c**   | `warp-masque` exit over HTTP/3 (QUIC, with the HTTP/3 it needs written out; pinned endpoint key; reopening; a check that the tunnel carries data); MASQUE key enrolment and `novra warp register -masque`. | done |
+| **M3d**   | One device for both WARP exits: one registration, one link with a chain for each, and exits that move the device between its two keys through the API. `warp-masque` over HTTP/2; a scan for MASQUE endpoints. | in progress |
 | **M4**    | `novrad` service; control API; TUN ingress with netstack; router with domestic bypass.  |        |
 | **M5**    | Android: Kotlin shim, gomobile bindings, Flutter UI (Persian and English, RTL).         |        |
 | **M6**    | `quic` session; connection ladder; desktop UI; OpenWrt packaging; installer script.     |        |

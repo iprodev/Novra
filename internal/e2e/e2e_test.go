@@ -32,6 +32,7 @@ import (
 	"github.com/iprodev/novra/internal/socks5"
 	"github.com/iprodev/novra/internal/testpeer"
 	"github.com/iprodev/novra/internal/transport"
+	"github.com/iprodev/novra/internal/warp"
 )
 
 const zone = "t.example.com"
@@ -553,5 +554,86 @@ func TestMASQUEThroughTheTunnel(t *testing.T) {
 	t.Logf("%d KiB through MASQUE over DNS in %v", len(got)>>10, time.Since(start).Round(time.Millisecond))
 	if wrong := peer.Wrong(); len(wrong) != 0 {
 		t.Errorf("the endpoint objected: %v", wrong)
+	}
+}
+
+// TestOneDeviceThroughTheTunnel has one WARP device serve both exits where
+// only DNS gets out: the API that moves the device between its two keys is
+// reached through the tunnel too, like the endpoints.
+func TestOneDeviceThroughTheTunnel(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	// A device, registered and left on MASQUE.
+	w := testpeer.StartWARP(t)
+	api := &warp.Client{BaseURL: w.API}
+	d, err := api.Register(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := api.EnrollMASQUE(ctx, d.ID, d.Token, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	device := map[string]any{"id": d.ID, "token": d.Token, "api": w.API}
+	exits := map[string]map[string]any{
+		"warp-wg": {
+			"private_key":     base64.StdEncoding.EncodeToString(d.PrivateKey),
+			"peer_public_key": base64.StdEncoding.EncodeToString(d.PeerPublicKey),
+			"endpoint":        d.Endpoint.String(),
+			"addresses":       []string{"10.9.0.2"},
+			"reserved":        []int{int(d.Reserved[0]), int(d.Reserved[1]), int(d.Reserved[2])},
+			"device":          device,
+		},
+		"warp-masque": {
+			"private_key": base64.StdEncoding.EncodeToString(m.PrivateKey),
+			"endpoint":    m.Endpoint.String(),
+			"addresses":   []string{"10.9.0.2"},
+			"pins":        []string{w.MASQUE.Pin},
+			"device":      device,
+		},
+	}
+
+	udp, _, pub := startServer(t, ctx, "novra", server.ModeRelay, "")
+	lossy := newImpairedPath(t, udp, 0.05, 30*time.Millisecond).String()
+	p, err := server.ClientProfile(server.LinkOptions{Zone: zone, PublicKey: pub, Resolvers: []string{lossy}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// WireGuard first, with the device on MASQUE; then MASQUE, with the
+	// device where WireGuard has just put it.
+	for i, name := range []string{"warp-wg", "warp-masque"} {
+		options, err := json.Marshal(exits[name])
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := p.Chains[0]
+		c.Via = []config.Stage{c.Exit}
+		c.Exit = config.Stage{Type: name, Options: options}
+		start := time.Now()
+		ch, err := chain.Build(ctx, builtin.Registry(), transport.Env{}, c)
+		if err != nil {
+			t.Fatalf("%s: Build: %v", name, err)
+		}
+		if got := ch.String(); got != name+" > relay > noise-kcp > dns > dns" {
+			t.Errorf("chain %q", got)
+		}
+		dialer, _ := ch.Dialer()
+		proxy := startSOCKS5WithDialer(t, ctx, dialer)
+		got := fetchThroughSOCKS5(t, ctx, proxy, "http://10.9.0.1/")
+		ch.Close()
+		if string(got) != testpeer.Body {
+			t.Fatalf("%s: body differs: got %d bytes, want %d", name, len(got), len(testpeer.Body))
+		}
+		t.Logf("%s over DNS, device moved through the tunnel, page fetched: %v", name, time.Since(start).Round(time.Millisecond))
+		if want := []string{"wireguard", "masque"}[i]; w.Tunnel() != want {
+			t.Errorf("after %s the device is on %s", name, w.Tunnel())
+		}
+	}
+	// Registration and the first enrolment came straight; what moved the
+	// device came through the tunnel.
+	if got := w.Requests(); len(got) != 6 || got[3] != "get" || got[4] != "wireguard" || got[5] != "masque" {
+		t.Errorf("the API was asked %v", got)
 	}
 }
