@@ -22,6 +22,7 @@ import (
 	"github.com/iprodev/novra/internal/masque"
 	"github.com/iprodev/novra/internal/netstack"
 	"github.com/iprodev/novra/internal/transport"
+	"github.com/iprodev/novra/internal/warp"
 )
 
 // WarpMASQUEName is the name of the MASQUE exit in profiles.
@@ -84,6 +85,10 @@ type masqueOptions struct {
 	// DNS are the resolvers used inside the tunnel (default
 	// Cloudflare's).
 	DNS []string `json:"dns"`
+	// Device, if given, is the WARP device the key belongs to: when the
+	// endpoint does not know the key because the device is on
+	// WireGuard, the exit asks the API to enrol the key.
+	Device *deviceOptions `json:"device"`
 }
 
 // warpMASQUE is the MASQUE exit stage.
@@ -96,6 +101,9 @@ type warpMASQUE struct {
 	log       *slog.Logger
 
 	net *netstack.Stack
+
+	// device is the WARP device the key belongs to, if the link says.
+	device *warpDevice
 
 	ctx    context.Context // done when the stage is closed
 	cancel context.CancelFunc
@@ -152,6 +160,11 @@ func newMASQUE(ctx context.Context, env transport.Env, below transport.Stage, ra
 		pins = append(pins, masque.Pin(b))
 	}
 
+	account, err := newWarpDevice(WarpMASQUEName, opts.Device, below)
+	if err != nil {
+		return nil, err
+	}
+
 	log := env.Logger
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
@@ -163,7 +176,7 @@ func newMASQUE(ctx context.Context, env transport.Env, below transport.Stage, ra
 	}
 	m := &warpMASQUE{
 		dialer: dialer, endpoint: endpoint, addresses: addresses, resolvers: resolvers,
-		log: log, net: stack,
+		log: log, net: stack, device: account,
 	}
 	m.config = masque.Config{Key: key, ServerName: opts.SNI, Pins: pins, Assigned: m.assigned, Logger: log}
 	m.ctx, m.cancel = context.WithCancel(context.Background())
@@ -195,20 +208,81 @@ func (m *warpMASQUE) open(ctx context.Context) (*masque.Tunnel, error) {
 	return masque.Open(ctx, link, m.config)
 }
 
-// openFirst opens the first tunnel, and tries again when the endpoint cut
-// the attempt short without a verdict on it.
+// turnedDown reports whether the endpoint answered an attempt to open a
+// tunnel with something else than a tunnel. An endpoint that does not know
+// the device's key is one such: WARP's end the handshake with an alert, and
+// a server may as well answer the request with a status. They are not told
+// apart from the other ways an endpoint has of saying no, because what
+// there is to do about it is the same and does no harm: have the API enrol
+// the key, which also names the key of the endpoints of the day, and try
+// once more. An endpoint that does not answer is not one of them, and
+// neither is a path that does not lead to it.
+func turnedDown(err error) bool {
+	var status masque.StatusError
+	return errors.Is(err, masque.ErrDenied) || errors.Is(err, masque.ErrUntrusted) ||
+		errors.As(err, &status) || masque.Transient(err)
+}
+
+// enrol asks the API to make this exit's key the device's key. Cloudflare
+// knows a device by one key at a time, so this is what it takes after the
+// device was used over WireGuard, and it is why WireGuard needs the same
+// done the other way afterwards.
+//
+// The API is known to refuse a key as invalid at times, and its clients to
+// make a new one when it does. Should it refuse the link's, a new key is
+// enrolled and used for as long as this exit lives; the link still holds
+// the old one, so the next start goes the same way.
+func (m *warpMASQUE) enrol(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, m.device.patience)
+	defer cancel()
+	enrolled, err := m.device.api.EnrollMASQUE(ctx, m.device.id, m.device.token, m.config.Key)
+	if errors.Is(err, warp.ErrBadKey) {
+		m.log.Warn("the API does not take the link's MASQUE key again; enrolling a new one for this run", "err", err)
+		if enrolled, err = m.device.api.EnrollMASQUE(ctx, m.device.id, m.device.token, nil); err == nil {
+			var parsed any
+			if parsed, err = x509.ParsePKCS8PrivateKey(enrolled.PrivateKey); err == nil {
+				m.config.Key = parsed.(*ecdsa.PrivateKey)
+			}
+		}
+	}
+	if err != nil {
+		return err
+	}
+	// The API names the key of the endpoints of the day with the answer.
+	if len(enrolled.EndpointPin) == len(masque.Pin{}) {
+		m.config.Pins = append(m.config.Pins, masque.Pin(enrolled.EndpointPin))
+	}
+	return nil
+}
+
+// openFirst opens the first tunnel. It tries again when the endpoint cut
+// the attempt short without a verdict on it. When the endpoint turned the
+// device down and the link names the device, the API is asked once to
+// enrol this exit's key, and the tunnel is tried again.
 func (m *warpMASQUE) openFirst(ctx context.Context) (*masque.Tunnel, error) {
+	enrolled := false
 	for attempt := 1; ; attempt++ {
 		t, err := m.open(ctx)
-		if err == nil || attempt == masqueAttempts || !masque.Transient(err) {
-			return t, err
+		if err == nil {
+			return t, nil
 		}
-		m.log.Debug("the endpoint cut the attempt short; trying again", "endpoint", m.endpoint, "err", err)
-		select {
-		case <-time.After(masqueRetry):
-		case <-ctx.Done():
+		if attempt < masqueAttempts && masque.Transient(err) {
+			m.log.Debug("the endpoint cut the attempt short; trying again", "endpoint", m.endpoint, "err", err)
+			select {
+			case <-time.After(masqueRetry):
+				continue
+			case <-ctx.Done():
+				return nil, err
+			}
+		}
+		if m.device == nil || enrolled || !turnedDown(err) || ctx.Err() != nil {
 			return nil, err
 		}
+		m.log.Info("the endpoint turned the device down; moving the device to MASQUE", "err", err)
+		if failed := m.enrol(ctx); failed != nil {
+			return nil, fmt.Errorf("%w; moving the device to MASQUE failed: %v", err, failed)
+		}
+		enrolled, attempt = true, 0
 	}
 }
 

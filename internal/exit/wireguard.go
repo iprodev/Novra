@@ -4,9 +4,11 @@ package exit
 
 import (
 	"context"
+	"crypto/ecdh"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -46,6 +48,11 @@ const (
 	// wireGuardKeepalive keeps the path open through NATs and, over a
 	// tunnel that polls, keeps answers coming.
 	wireGuardKeepalive = 25 * time.Second
+	// wireGuardFirstWait is how long Warm waits for the first handshake
+	// before it asks the API whether the device is on WireGuard at all,
+	// when the link names the device. A handshake that is going to come
+	// is there in less.
+	wireGuardFirstWait = 3 * time.Second
 	// handshakePoll is how often Warm looks for the first handshake, and
 	// wireGuardHandshakeTimeout how long it waits for it: WireGuard tries
 	// again every five seconds, so this is three tries.
@@ -74,6 +81,10 @@ type wireGuardOptions struct {
 	DNS []string `json:"dns"`
 	// MTU of the tunnel (default 1280).
 	MTU int `json:"mtu"`
+	// Device, if given, is the WARP device the key belongs to: when no
+	// handshake comes because the device is on MASQUE, the exit asks the
+	// API to bring it back to WireGuard.
+	Device *deviceOptions `json:"device"`
 }
 
 // wireGuard is the WireGuard exit stage.
@@ -81,6 +92,15 @@ type wireGuard struct {
 	dev      *device.Device
 	net      *netstack.Stack
 	endpoint transport.Address
+	log      *slog.Logger
+	// device is the WARP device the key belongs to, if the link says,
+	// and public the public half of the key, which is what the API is
+	// given.
+	device *warpDevice
+	public []byte
+	// firstWait and wait are how long Warm waits for the handshake
+	// before it asks the API, and in all.
+	firstWait, wait time.Duration
 }
 
 func newWireGuard(_ context.Context, env transport.Env, below transport.Stage, raw json.RawMessage) (transport.Stage, error) {
@@ -141,6 +161,15 @@ func newWireGuard(_ context.Context, env transport.Env, below transport.Stage, r
 		return nil, bad("mtu: want %d to %d", defaultWireGuardMTU, maxWireGuardMTU)
 	}
 
+	account, err := newWarpDevice(WarpWGName, opts.Device, below)
+	if err != nil {
+		return nil, err
+	}
+	own, err := ecdh.X25519().NewPrivateKey(private)
+	if err != nil {
+		return nil, bad("private_key: %v", err)
+	}
+
 	log := env.Logger
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
@@ -174,7 +203,11 @@ func newWireGuard(_ context.Context, env transport.Env, below transport.Stage, r
 		dev.Close()
 		return nil, fmt.Errorf("exit %s: reaching %s: %w", WarpWGName, endpoint, err)
 	}
-	return &wireGuard{dev: dev, net: stack, endpoint: endpoint}, nil
+	return &wireGuard{
+		dev: dev, net: stack, endpoint: endpoint, log: log,
+		device: account, public: own.PublicKey().Bytes(),
+		firstWait: wireGuardFirstWait, wait: wireGuardHandshakeTimeout,
+	}, nil
 }
 
 // wireGuardKey decodes a key written the way WireGuard writes them.
@@ -210,22 +243,124 @@ func (w *wireGuard) Close() error {
 	return nil
 }
 
-// Warm waits for the first handshake with the peer, which proves the keys
-// and the path. The keepalive set on the peer starts it.
+// Warm waits for the first handshake, so that a tunnel that cannot come up
+// is reported when the chain is built and not when it is first used.
+//
+// WireGuard does not say why no handshake comes: the endpoint out of reach
+// and a device whose key Cloudflare no longer has look the same. When the
+// link names the device and no handshake has come after a first wait, the
+// API is asked while the wait goes on. A device that is on MASQUE, as a
+// link for both exits leaves it once its MASQUE exit was used, is brought
+// back to WireGuard, and the handshake has its whole time again from then.
+// An API that cannot be reached costs nothing: the handshake is waited for
+// as long as it is without the device's name, or until the API has
+// answered, whichever is later.
 func (w *wireGuard) Warm(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, wireGuardHandshakeTimeout)
+	if w.device == nil {
+		return w.awaitHandshake(ctx, w.wait)
+	}
+	if w.awaitHandshake(ctx, w.firstWait) == nil {
+		return nil
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	asked := make(chan error, 1)
+	go func() { asked <- w.toWireGuard(ctx) }()
+
+	left := time.NewTimer(w.wait - w.firstWait)
+	defer left.Stop()
+	poll := time.NewTicker(handshakePoll)
+	defer poll.Stop()
+	// over is whether the wait has run out, and unmoved why a device
+	// that is on MASQUE could not be brought back.
+	var (
+		over    bool
+		unmoved error
+	)
+	for {
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("exit %s: no handshake with %s: %w", WarpWGName, w.endpoint, ctx.Err())
+		case err := <-asked:
+			asked = nil
+			switch {
+			case err == nil:
+				left.Reset(w.wait)
+				over = false
+			case errors.Is(err, errDeviceInPlace):
+			default:
+				unmoved = err
+				w.log.Debug("the device stays as it is", "err", err)
+			}
+		case <-left.C:
+			over = true
+		case <-poll.C:
+		}
+		done, err := w.handshaken()
+		if err != nil {
+			return err
+		}
+		if done {
+			return nil
+		}
+		if over && asked == nil {
+			if unmoved != nil {
+				return fmt.Errorf("exit %s: no handshake with %s: %w", WarpWGName, w.endpoint, unmoved)
+			}
+			return fmt.Errorf("exit %s: no handshake with %s: %w", WarpWGName, w.endpoint, context.DeadlineExceeded)
+		}
+	}
+}
+
+// errDeviceInPlace says the device is on the tunnel it was to be moved to.
+var errDeviceInPlace = errors.New("the device is on this tunnel already")
+
+// toWireGuard asks the API which tunnel the device is on and, if that is
+// MASQUE, has the WireGuard key enrolled again.
+func (w *wireGuard) toWireGuard(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, w.device.patience)
+	defer cancel()
+	onMASQUE, err := w.device.api.OnMASQUE(ctx, w.device.id, w.device.token)
+	if err != nil {
+		return fmt.Errorf("asking which tunnel the device is on failed: %w", err)
+	}
+	if !onMASQUE {
+		return errDeviceInPlace
+	}
+	w.log.Info("the device is on MASQUE; moving it to WireGuard")
+	if err := w.device.api.EnrollWireGuard(ctx, w.device.id, w.device.token, w.public); err != nil {
+		return fmt.Errorf("the device is on MASQUE, and moving it to WireGuard failed: %w", err)
+	}
+	return nil
+}
+
+// handshaken reports whether the peer has answered a handshake.
+func (w *wireGuard) handshaken() (bool, error) {
+	state, err := w.dev.IpcGet()
+	if err != nil {
+		return false, err
+	}
+	for _, line := range strings.Split(state, "\n") {
+		if v, ok := strings.CutPrefix(line, "last_handshake_time_sec="); ok && v != "0" {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// awaitHandshake waits for the first handshake for as long as it is given.
+func (w *wireGuard) awaitHandshake(ctx context.Context, wait time.Duration) error {
+	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	t := time.NewTicker(handshakePoll)
 	defer t.Stop()
 	for {
-		state, err := w.dev.IpcGet()
+		done, err := w.handshaken()
 		if err != nil {
 			return err
 		}
-		for _, line := range strings.Split(state, "\n") {
-			if v, ok := strings.CutPrefix(line, "last_handshake_time_sec="); ok && v != "0" {
-				return nil
-			}
+		if done {
+			return nil
 		}
 		select {
 		case <-t.C:
