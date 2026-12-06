@@ -21,6 +21,7 @@ var Specs = []transport.Spec{
 	exit.SOCKS5Spec,
 	exit.WarpWGSpec,
 	exit.WarpMASQUESpec,
+	exit.WarpMASQUEH2Spec,
 }
 
 // Registry returns a registry holding every built-in stage.

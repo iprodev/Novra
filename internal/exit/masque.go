@@ -25,8 +25,12 @@ import (
 	"github.com/iprodev/novra/internal/warp"
 )
 
-// WarpMASQUEName is the name of the MASQUE exit in profiles.
-const WarpMASQUEName = "warp-masque"
+// WarpMASQUEName and WarpMASQUEH2Name are the names of the MASQUE exits in
+// profiles: the tunnel over HTTP/3, and the same tunnel over HTTP/2.
+const (
+	WarpMASQUEName   = "warp-masque"
+	WarpMASQUEH2Name = "warp-masque-h2"
+)
 
 // WarpMASQUESpec registers the MASQUE exit: IP packets to a Cloudflare WARP
 // endpoint as HTTP datagrams beside one HTTP/3 request, the way WARP's
@@ -34,14 +38,35 @@ const WarpMASQUEName = "warp-masque"
 // the endpoint from the stage below, and a network stack in user space
 // turns the packets back into streams and datagrams.
 //
-// docs/protocols/warp.md has what is known of the protocol. It has been
-// tested against stand-ins built from that, not against Cloudflare.
+// docs/protocols/warp.md has what is known of the protocol.
 var WarpMASQUESpec = transport.Spec{
 	Kind:     transport.KindExit,
 	Name:     WarpMASQUEName,
 	Requires: transport.CapDatagram,
 	Provides: transport.CapStream | transport.CapDatagram,
-	New:      newMASQUE,
+	New: func(ctx context.Context, env transport.Env, below transport.Stage, raw json.RawMessage) (transport.Stage, error) {
+		return newMASQUE(ctx, env, below, raw, WarpMASQUEName)
+	},
+}
+
+// WarpMASQUEH2Spec registers the MASQUE exit over HTTP/2: the same tunnel
+// to the same endpoints with the same key, on a stream instead of
+// datagrams, the packets as capsules in the bodies of one CONNECT request
+// and its answer. It is what WARP's clients fall back to where QUIC does
+// not get through, and it needs only a stream to the endpoint from the
+// stage below.
+//
+// A tunnel on a stream is slower and takes loss badly; this exit is for
+// where the others do not connect. It has been tested against a stand-in
+// built from what another client sends, not against Cloudflare.
+var WarpMASQUEH2Spec = transport.Spec{
+	Kind:     transport.KindExit,
+	Name:     WarpMASQUEH2Name,
+	Requires: transport.CapStream,
+	Provides: transport.CapStream | transport.CapDatagram,
+	New: func(ctx context.Context, env transport.Env, below transport.Stage, raw json.RawMessage) (transport.Stage, error) {
+		return newMASQUE(ctx, env, below, raw, WarpMASQUEH2Name)
+	},
 }
 
 const (
@@ -65,6 +90,20 @@ const (
 var masquePins = []string{
 	"eb591b36ab26ba617e98371918c10bcdeae3742db6e76543f94be524dce1d555",
 	"2a38b69b256696c09a11fbf1474fe3902363633ab00dd9c297b2de649b72d72e",
+}
+
+// MASQUEPins returns the keys a MASQUE endpoint may present: the ones built
+// in, and those of a link's pins option.
+func MASQUEPins(more []string) ([]masque.Pin, error) {
+	var pins []masque.Pin
+	for _, p := range append(append([]string(nil), masquePins...), more...) {
+		b, err := hex.DecodeString(p)
+		if err != nil || len(b) != len(masque.Pin{}) {
+			return nil, errors.New("want SHA-256 hashes in hex")
+		}
+		pins = append(pins, masque.Pin(b))
+	}
+	return pins, nil
 }
 
 type masqueOptions struct {
@@ -91,9 +130,22 @@ type masqueOptions struct {
 	Device *deviceOptions `json:"device"`
 }
 
+// masqueTunnel is an open tunnel, over either HTTP.
+type masqueTunnel interface {
+	Send(packet []byte) error
+	Receive(ctx context.Context) ([]byte, error)
+	Close() error
+}
+
 // warpMASQUE is the MASQUE exit stage.
 type warpMASQUE struct {
-	dialer    transport.PacketDialer
+	// name is the exit's name in profiles. dial makes one attempt at a
+	// tunnel over the HTTP that goes with the name, on a path to the
+	// endpoint from the stage below, and transient tells whether an
+	// attempt that failed says nothing about the next.
+	name      string
+	dial      func(ctx context.Context) (masqueTunnel, error)
+	transient func(error) bool
 	endpoint  transport.Address
 	config    masque.Config
 	addresses []netip.Addr
@@ -110,20 +162,52 @@ type warpMASQUE struct {
 	wg     sync.WaitGroup
 
 	mu     sync.Mutex
-	tunnel *masque.Tunnel // nil while there is none
+	tunnel masqueTunnel // nil while there is none
 }
 
-func newMASQUE(ctx context.Context, env transport.Env, below transport.Stage, raw json.RawMessage) (transport.Stage, error) {
-	dialer, ok := below.(transport.PacketDialer)
-	if !ok || !below.Capabilities().Has(transport.CapDatagram) {
-		return nil, fmt.Errorf("exit %s: stage below (%T) carries no datagrams", WarpMASQUEName, below)
+func newMASQUE(ctx context.Context, env transport.Env, below transport.Stage, raw json.RawMessage, name string) (transport.Stage, error) {
+	m := &warpMASQUE{name: name}
+	if name == WarpMASQUEH2Name {
+		dialer, ok := below.(transport.StreamDialer)
+		if !ok || !below.Capabilities().Has(transport.CapStream) {
+			return nil, fmt.Errorf("exit %s: stage below (%T) carries no streams", name, below)
+		}
+		m.transient = masque.TransientH2
+		m.dial = func(ctx context.Context) (masqueTunnel, error) {
+			stream, err := dialer.DialStream(ctx, m.endpoint)
+			if err != nil {
+				return nil, err
+			}
+			t, err := masque.OpenH2(ctx, stream, m.config)
+			if err != nil {
+				return nil, err
+			}
+			return t, nil
+		}
+	} else {
+		dialer, ok := below.(transport.PacketDialer)
+		if !ok || !below.Capabilities().Has(transport.CapDatagram) {
+			return nil, fmt.Errorf("exit %s: stage below (%T) carries no datagrams", name, below)
+		}
+		m.transient = masque.Transient
+		m.dial = func(ctx context.Context) (masqueTunnel, error) {
+			link, err := dialer.DialPacket(ctx, m.endpoint)
+			if err != nil {
+				return nil, err
+			}
+			t, err := masque.Open(ctx, link, m.config)
+			if err != nil {
+				return nil, err
+			}
+			return t, nil
+		}
 	}
 	var opts masqueOptions
 	if err := transport.DecodeOptions(raw, &opts); err != nil {
 		return nil, err
 	}
 	bad := func(format string, args ...any) error {
-		return fmt.Errorf("%w: exit %s: %s", transport.ErrBadOptions, WarpMASQUEName, fmt.Sprintf(format, args...))
+		return fmt.Errorf("%w: exit %s: %s", transport.ErrBadOptions, name, fmt.Sprintf(format, args...))
 	}
 
 	der, err := base64.StdEncoding.DecodeString(opts.PrivateKey)
@@ -151,16 +235,12 @@ func newMASQUE(ctx context.Context, env transport.Env, below transport.Stage, ra
 	if err != nil {
 		return nil, bad("dns: %v", err)
 	}
-	var pins []masque.Pin
-	for _, p := range append(append([]string(nil), masquePins...), opts.Pins...) {
-		b, err := hex.DecodeString(p)
-		if err != nil || len(b) != len(masque.Pin{}) {
-			return nil, bad("pins: want SHA-256 hashes in hex")
-		}
-		pins = append(pins, masque.Pin(b))
+	pins, err := MASQUEPins(opts.Pins)
+	if err != nil {
+		return nil, bad("pins: %v", err)
 	}
 
-	account, err := newWarpDevice(WarpMASQUEName, opts.Device, below)
+	account, err := newWarpDevice(name, opts.Device, below)
 	if err != nil {
 		return nil, err
 	}
@@ -169,15 +249,13 @@ func newMASQUE(ctx context.Context, env transport.Env, below transport.Stage, ra
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	log = log.With("component", WarpMASQUEName)
+	log = log.With("component", name)
 	stack, err := netstack.New(addresses, resolvers, masque.MTU)
 	if err != nil {
-		return nil, fmt.Errorf("exit %s: %w", WarpMASQUEName, err)
+		return nil, fmt.Errorf("exit %s: %w", name, err)
 	}
-	m := &warpMASQUE{
-		dialer: dialer, endpoint: endpoint, addresses: addresses, resolvers: resolvers,
-		log: log, net: stack, device: account,
-	}
+	m.endpoint, m.addresses, m.resolvers = endpoint, addresses, resolvers
+	m.log, m.net, m.device = log, stack, account
 	m.config = masque.Config{Key: key, ServerName: opts.SNI, Pins: pins, Assigned: m.assigned, Logger: log}
 	m.ctx, m.cancel = context.WithCancel(context.Background())
 
@@ -187,7 +265,7 @@ func newMASQUE(ctx context.Context, env transport.Env, below transport.Stage, ra
 	if err != nil {
 		m.cancel()
 		stack.Close()
-		return nil, fmt.Errorf("exit %s: %s: %w", WarpMASQUEName, endpoint, err)
+		return nil, fmt.Errorf("exit %s: %s: %w", name, endpoint, err)
 	}
 	m.tunnel = first
 	m.wg.Add(2)
@@ -198,14 +276,10 @@ func newMASQUE(ctx context.Context, env transport.Env, below transport.Stage, ra
 
 // open makes one attempt to open a tunnel: a path to the endpoint from the
 // stage below, and the tunnel on it.
-func (m *warpMASQUE) open(ctx context.Context) (*masque.Tunnel, error) {
+func (m *warpMASQUE) open(ctx context.Context) (masqueTunnel, error) {
 	ctx, cancel := context.WithTimeout(ctx, masqueOpenTimeout)
 	defer cancel()
-	link, err := m.dialer.DialPacket(ctx, m.endpoint)
-	if err != nil {
-		return nil, err
-	}
-	return masque.Open(ctx, link, m.config)
+	return m.dial(ctx)
 }
 
 // turnedDown reports whether the endpoint answered an attempt to open a
@@ -215,12 +289,13 @@ func (m *warpMASQUE) open(ctx context.Context) (*masque.Tunnel, error) {
 // apart from the other ways an endpoint has of saying no, because what
 // there is to do about it is the same and does no harm: have the API enrol
 // the key, which also names the key of the endpoints of the day, and try
-// once more. An endpoint that does not answer is not one of them, and
-// neither is a path that does not lead to it.
+// once more. An endpoint that does not answer is not one of them, neither
+// is a path that does not lead to it, and neither is a stream that ends
+// under a tunnel over HTTP/2: anything on the way can end a stream.
 func turnedDown(err error) bool {
 	var status masque.StatusError
 	return errors.Is(err, masque.ErrDenied) || errors.Is(err, masque.ErrUntrusted) ||
-		errors.As(err, &status) || masque.Transient(err)
+		errors.As(err, &status) || masque.FromEndpoint(err)
 }
 
 // enrol asks the API to make this exit's key the device's key. Cloudflare
@@ -259,14 +334,14 @@ func (m *warpMASQUE) enrol(ctx context.Context) error {
 // the attempt short without a verdict on it. When the endpoint turned the
 // device down and the link names the device, the API is asked once to
 // enrol this exit's key, and the tunnel is tried again.
-func (m *warpMASQUE) openFirst(ctx context.Context) (*masque.Tunnel, error) {
+func (m *warpMASQUE) openFirst(ctx context.Context) (masqueTunnel, error) {
 	enrolled := false
 	for attempt := 1; ; attempt++ {
 		t, err := m.open(ctx)
 		if err == nil {
 			return t, nil
 		}
-		if attempt < masqueAttempts && masque.Transient(err) {
+		if attempt < masqueAttempts && m.transient(err) {
 			m.log.Debug("the endpoint cut the attempt short; trying again", "endpoint", m.endpoint, "err", err)
 			select {
 			case <-time.After(masqueRetry):
@@ -302,7 +377,7 @@ func (m *warpMASQUE) assigned(prefixes []netip.Prefix) {
 }
 
 // current returns the open tunnel, or nil.
-func (m *warpMASQUE) current() *masque.Tunnel {
+func (m *warpMASQUE) current() masqueTunnel {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.tunnel
@@ -384,7 +459,7 @@ func (m *warpMASQUE) Warm(ctx context.Context) error {
 	defer cancel()
 	conn, err := m.net.DialContext(ctx, "udp", netip.AddrPortFrom(resolver, 53).String())
 	if err != nil {
-		return fmt.Errorf("exit %s: %w", WarpMASQUEName, err)
+		return fmt.Errorf("exit %s: %w", m.name, err)
 	}
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { conn.SetDeadline(time.Now()) })
@@ -407,7 +482,7 @@ func (m *warpMASQUE) Warm(ctx context.Context) error {
 		}
 	}
 	return fmt.Errorf("exit %s: %s accepted the tunnel, but nothing came back through it: no answer from %s inside it in %s",
-		WarpMASQUEName, m.endpoint, resolver, masqueProbeTimeout)
+		m.name, m.endpoint, resolver, masqueProbeTimeout)
 }
 
 // probeResolver picks the resolver Warm asks: the first of a family the
@@ -428,7 +503,7 @@ func isTimeout(err error) bool {
 	return errors.As(err, &ne) && ne.Timeout()
 }
 
-func (m *warpMASQUE) Name() string { return WarpMASQUEName }
+func (m *warpMASQUE) Name() string { return m.name }
 
 func (m *warpMASQUE) Capabilities() transport.Capability {
 	return transport.CapStream | transport.CapDatagram
