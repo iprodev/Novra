@@ -10,7 +10,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"net"
-	"net/netip"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -76,14 +76,38 @@ type WireGuard struct {
 	Endpoint string
 	Public   []byte
 	bind     *reservedBind
+
+	mu     sync.Mutex
+	dev    *device.Device
+	client []byte // the key of the client it accepts, if any
+}
+
+// Admit makes key the key of the one client the peer accepts, as
+// registering it with the API does; without a key it accepts none.
+func (p *WireGuard) Admit(t testing.TB, key []byte) {
+	t.Helper()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	conf := ""
+	if p.client != nil {
+		conf += fmt.Sprintf("public_key=%x\nremove=true\n", p.client)
+	}
+	if key != nil {
+		conf += fmt.Sprintf("public_key=%x\nallowed_ip=10.9.0.2/32\n", key)
+	}
+	if err := p.dev.IpcSet(conf); err != nil {
+		t.Fatal(err)
+	}
+	p.client = key
 }
 
 // WrongReserved counts the messages that reached the peer without the
 // reserved bytes it expects.
 func (p *WireGuard) WrongReserved() int64 { return p.bind.wrong.Load() }
 
-// StartWireGuard starts a peer that accepts the client with clientPublic
-// and expects reserved in the reserved field of every message.
+// StartWireGuard starts a peer that accepts the client with clientPublic,
+// or none until one is admitted if that is nil, and expects reserved in
+// the reserved field of every message.
 func StartWireGuard(t testing.TB, clientPublic []byte, reserved [3]byte) *WireGuard {
 	t.Helper()
 	private, public := WireGuardKeys(t)
@@ -95,15 +119,14 @@ func StartWireGuard(t testing.TB, clientPublic []byte, reserved [3]byte) *WireGu
 	port := probe.LocalAddr().(*net.UDPAddr).Port
 	probe.Close()
 
-	stack, err := netstack.New([]netip.Addr{netip.MustParseAddr("10.9.0.1")}, nil, 1280)
+	stack, err := netstack.New(insideAddresses, nil, 1280)
 	if err != nil {
 		t.Fatal(err)
 	}
 	bind := &reservedBind{Bind: conn.NewDefaultBind(), want: reserved}
 	dev := device.NewDevice(stack.TUN(), bind, device.NewLogger(device.LogLevelSilent, ""))
 	t.Cleanup(dev.Close)
-	conf := fmt.Sprintf("private_key=%x\nlisten_port=%d\npublic_key=%x\nallowed_ip=10.9.0.2/32\n", private, port, clientPublic)
-	if err := dev.IpcSet(conf); err != nil {
+	if err := dev.IpcSet(fmt.Sprintf("private_key=%x\nlisten_port=%d\n", private, port)); err != nil {
 		t.Fatal(err)
 	}
 	if err := dev.Up(); err != nil {
@@ -111,5 +134,7 @@ func StartWireGuard(t testing.TB, clientPublic []byte, reserved [3]byte) *WireGu
 	}
 
 	serveInside(t, stack)
-	return &WireGuard{Endpoint: fmt.Sprintf("127.0.0.1:%d", port), Public: public, bind: bind}
+	p := &WireGuard{Endpoint: fmt.Sprintf("127.0.0.1:%d", port), Public: public, bind: bind, dev: dev}
+	p.Admit(t, clientPublic)
+	return p
 }
