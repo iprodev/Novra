@@ -2,11 +2,17 @@
 
 This is what Novra knows and does about WARP, and how sure each part is.
 Cloudflare publishes none of it; it comes from what WARP's own clients are
-seen to do and from clients others have written. Nothing here has been run
-against Cloudflare from the environment Novra is built in: the registration
-below is tested against a stand-in API, the WireGuard tunnel against a real
-WireGuard peer that behaves like a WARP endpoint as described here, and the
-MASQUE tunnel against a real HTTP/3 server set up the same way.
+seen to do and from clients others have written.
+
+Novra is built where Cloudflare cannot be reached for this, so everything
+here is tested against stand-ins: a stand-in API, a real WireGuard peer that
+behaves like a WARP endpoint as described here, and a real HTTP/3 server set
+up the same way. What has been run against Cloudflare was run by a user, in
+December 2026 from one network in Sweden: registration, the WireGuard tunnel
+(handshake, and pages fetched through it with Cloudflare reporting
+`warp=on`), and the MASQUE tunnel over HTTP/3, each with a device of its
+own. Moving one device between the two tunnels, below, has not been run
+there yet.
 
 ## Registration
 
@@ -58,6 +64,66 @@ listens on include 500, 1701 and 4500).
 
 Registration is rate limited per address. A device is registered once and
 kept: `novra warp register` prints a link that holds it.
+
+## One device, two tunnels
+
+WARP speaks two tunnels, WireGuard and MASQUE, and a device has a key for
+each. **Cloudflare knows a device by one key at a time**: the one it was
+last given, for the tunnel it was given for. The other tunnel's endpoints
+turn the device away until its key is enrolled again.
+
+| | |
+|---|---|
+| To MASQUE | `PATCH /v0a4471/reg/<device ID>` with `{"key": "<P-256 public key, SubjectPublicKeyInfo DER, base64>", "key_type": "secp256r1", "tunnel_type": "masque"}` |
+| To WireGuard | the same with `{"key": "<WireGuard public key, base64>", "key_type": "curve25519", "tunnel_type": "wireguard"}` |
+| Which is it on | `GET /v0a4471/reg/<device ID>`: the peer's `public_key` is a key in PEM for a device on MASQUE and a WireGuard key otherwise |
+
+All three take `Authorization: Bearer <token>`.
+
+`novra warp register` registers one device and prints one link for it, with
+a chain for each tunnel: WireGuard first, MASQUE second, or the other way
+round with `-masque`. It enrols the MASQUE key once, to learn where the
+MASQUE endpoint is and which key it presents, and then brings the device
+back to the tunnel the link tries first. Both exits in the link carry the
+device's ID and token (the `device` option), and with them each looks after
+itself:
+
+- **`warp-wg`** waits 3 s for the first handshake. If none has come it asks
+  the API which tunnel the device is on, while it goes on waiting. A device
+  on MASQUE is brought back to WireGuard, and the handshake then has its
+  whole 15 s again. WireGuard itself does not say why no handshake comes, so
+  this is the only way to tell a device on the other tunnel from an endpoint
+  out of reach.
+- **`warp-masque`** has the API enrol its key whenever the endpoint answers
+  with anything but a tunnel (the alert that ends the handshake for a key
+  it does not know, a status, a key that is not pinned, a connection closed
+  three times running), and tries again. The API's answer names the key the
+  endpoints present, so this also brings a link with an old pin up to date
+  for as long as the exit lives. An endpoint that does not answer at all
+  costs no request.
+- **`novra warp scan`** brings the device to WireGuard before it probes,
+  for the same reason: endpoints answer the handshake of a key they know.
+
+The API is reached the way the endpoint is: straight, or through the tunnel
+a link puts WARP on.
+
+What follows from one key at a time:
+
+- Only one of the two tunnels works at any moment, and going from one to
+  the other takes a request to the API, which must be reachable then.
+- A link has no memory between starts. Where the tunnel it tries first is
+  blocked and the other is not, every start moves the device twice: once
+  when the first exit asks for it and gets nowhere, once when the second
+  takes it back. A link registered for the tunnel that works (`-masque`, or
+  not) avoids that.
+- A link made before this (v0.8 and earlier) has one exit and no `device`
+  option. It works as it did, and cannot move its device.
+
+Not known, and coped with: the API can refuse a key as invalid (error code
+1001), and it is not known when; another client answers that by making a
+new key. If the API refuses a link's MASQUE key, `warp-masque` enrols a new
+one and uses it until it is closed. Enrolling a WireGuard key again is what
+another client does on every switch back.
 
 ## The WireGuard tunnel
 
@@ -138,22 +204,17 @@ is close to CONNECT-IP (RFC 9484) but not the same. What follows is taken
 from two clients others have written and report working: one in Rust on
 Cloudflare's own QUIC library, one in Go on the QUIC library Novra uses.
 Where the two differ, both forms evidently work, and Novra sends what the Go
-one sends. **None of it has been run against Cloudflare from here**: the
-`warp-masque` exit is tested against stand-ins built from this page.
+one sends. The `warp-masque` exit is tested against stand-ins built from this page,
+and has been reported to connect to Cloudflare.
 
 **A second key.** A device that uses MASQUE has an ECDSA P-256 key besides
-its WireGuard key. It is enrolled with
-`PATCH /v0a4471/reg/<device ID>` (bearer token) and
-
-```json
-{ "key": "<the public key as SubjectPublicKeyInfo DER, base64>",
-  "key_type": "secp256r1", "tunnel_type": "masque" }
-```
-
-The answer has the same shape as a registration's, with two differences
-that matter: the peer's `endpoint` is the MASQUE endpoint (with port 0, as
-always), and the peer's `public_key` is the endpoint's public key in PEM
-rather than a WireGuard key.
+its WireGuard key, enrolled as [above](#one-device-two-tunnels). The answer
+to the enrolment has the same shape as a registration's, with two
+differences that matter: the peer's `endpoint` is the MASQUE endpoint (with
+port 0, as always), and the peer's `public_key` is the endpoint's public key
+in PEM rather than a WireGuard key. Where the enrolment at registration
+fails, the link names the endpoint WARP's clients go to when they are told
+nothing, `162.159.198.1`.
 
 **The endpoint.** UDP port 443 at the address the API gives. Cloudflare
 documents `162.159.197.0/24` and `2606:4700:102::/48` for MASQUE, with
@@ -178,8 +239,9 @@ fallback ports 500, 1701, 4500, 4443, 8443 and 8095.
   `consumer-masque.cloudflareclient.com`; the `sni` option sends another.
 - The client presents a certificate it makes itself from its P-256 key:
   X.509 v3, serial 0, empty subject and issuer, signed with ECDSA-SHA256.
-  That is how the endpoint knows the device. A key it does not know ends
-  the handshake with the alert `access_denied`.
+  That is how the endpoint knows the device. A key it does not know is
+  said to end the handshake with the alert `access_denied`, or the request
+  with status 401 or 403.
 - The endpoint presents a self-signed certificate
   (`masque.cloudflareclient.com`) that no authority vouches for. Clients pin
   its key instead. Two keys are known to be served, by the SHA-256 of their
@@ -187,8 +249,8 @@ fallback ports 500, 1701, 4500, 4443, 8443 and 8095.
   `eb591b36ab26ba617e98371918c10bcdeae3742db6e76543f94be524dce1d555` and
   `2a38b69b256696c09a11fbf1474fe3902363633ab00dd9c297b2de649b72d72e`.
   Novra accepts those two and the key the API named at enrolment, which
-  `novra warp register -masque` writes into the link as `pins`. When the
-  key presented is none of them, the error gives its hash.
+  `novra warp register` writes into the link as `pins`. When the key
+  presented is none of them, the error gives its hash.
 
 **HTTP/3.** Novra speaks the little of it the tunnel needs on QUIC streams
 directly (`internal/masque`), because of one way the endpoints depart from
