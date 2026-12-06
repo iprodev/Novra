@@ -6,6 +6,8 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/netip"
+	"net/url"
 	"time"
 
 	"github.com/iprodev/novra/internal/transport"
@@ -27,6 +29,26 @@ type deviceOptions struct {
 	Token string `json:"token"`
 	// API is the registration API's address (default Cloudflare's).
 	API string `json:"api"`
+}
+
+// PlausibleAPI reports whether a link's address for the API is one requests
+// may be sent to. A link is taken on trust for where its tunnels go, but
+// this is the one place it has HTTP requests made, with a token, and those
+// go over TLS to a server that proves its name, or to this machine, where
+// the tests have their stand-in.
+func PlausibleAPI(address string) bool {
+	if address == "" {
+		return true
+	}
+	u, err := url.Parse(address)
+	if err != nil || u.Host == "" || u.User != nil {
+		return false
+	}
+	if u.Scheme == "https" {
+		return true
+	}
+	ip, err := netip.ParseAddr(u.Hostname())
+	return u.Scheme == "http" && err == nil && ip.IsLoopback()
 }
 
 // deviceCallTimeout bounds what an exit asks of the API to move the device.
@@ -52,6 +74,9 @@ func newWarpDevice(name string, opts *deviceOptions, below transport.Stage) (*wa
 	}
 	if opts.ID == "" || opts.Token == "" {
 		return nil, fmt.Errorf("%w: exit %s: device: want id and token", transport.ErrBadOptions, name)
+	}
+	if !PlausibleAPI(opts.API) {
+		return nil, fmt.Errorf("%w: exit %s: device: api: want an https address", transport.ErrBadOptions, name)
 	}
 	dialer, ok := below.(transport.StreamDialer)
 	if !ok || !below.Capabilities().Has(transport.CapStream) {

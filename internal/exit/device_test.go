@@ -214,16 +214,29 @@ func TestDeviceOptions(t *testing.T) {
 		"no id":            map[string]any{"token": "token-1"},
 		"an unknown field": map[string]any{"id": "device-1", "token": "token-1", "licence": "x"},
 		"not an object":    "device-1",
+		// The API is asked over TLS, or on this machine.
+		"an API without TLS":     map[string]any{"id": "device-1", "token": "token-1", "api": "http://192.168.1.1"},
+		"an API by name, no TLS": map[string]any{"id": "device-1", "token": "token-1", "api": "http://localhost:8080"},
+		"an API that is a file":  map[string]any{"id": "device-1", "token": "token-1", "api": "file:///etc/passwd"},
+		"an API with a password": map[string]any{"id": "device-1", "token": "token-1", "api": "https://user:pw@api.example"},
+		"an API that is no URL":  map[string]any{"id": "device-1", "token": "token-1", "api": "api.cloudflareclient.com"},
 	} {
 		raw, _ := json.Marshal(map[string]any{
 			"private_key": key, "endpoint": "192.0.2.1:443", "addresses": []string{"172.16.0.2"}, "device": device,
 		})
-		st, err := WarpMASQUESpec.New(ctx, transport.Env{}, carrier.Direct{}, raw)
-		if err == nil {
-			st.Close()
-			t.Errorf("accepted a device with %s", name)
-		} else if !errors.Is(err, transport.ErrBadOptions) {
-			t.Errorf("a device with %s: %v", name, err)
+		for _, spec := range []transport.Spec{WarpMASQUESpec, WarpMASQUEH2Spec} {
+			st, err := spec.New(ctx, transport.Env{}, carrier.Direct{}, raw)
+			if err == nil {
+				st.Close()
+				t.Errorf("%s accepted a device with %s", spec.Name, name)
+			} else if !errors.Is(err, transport.ErrBadOptions) {
+				t.Errorf("%s: a device with %s: %v", spec.Name, name, err)
+			}
+		}
+	}
+	for _, api := range []string{"", "https://api.devices.cloudflare.com", "http://127.0.0.1:8080", "http://[::1]:8080"} {
+		if !PlausibleAPI(api) {
+			t.Errorf("the API address %q was refused", api)
 		}
 	}
 }
