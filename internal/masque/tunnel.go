@@ -62,11 +62,25 @@ const (
 	// went wrong (RFC 9114, 8.1).
 	errNoError = 0x100
 
-	// alertAccessDenied is the TLS alert an endpoint ends the handshake
-	// with when it does not know the key in the client's certificate, as
-	// QUIC reports alerts.
-	alertAccessDenied = 0x100 + 49
+	// QUIC reports a TLS alert as an error code, the alert above this.
+	alertBase = 0x100
 )
+
+// deniedAlerts are the TLS alerts that turn down the certificate a client
+// presents, by number and by the name Go's TLS gives them. An endpoint that
+// does not know the key in the device's certificate is said to end the
+// handshake with access_denied; the others are taken to mean the same, for
+// there is nothing else in the certificate to object to.
+var deniedAlerts = map[uint8]string{
+	42:  "bad certificate",
+	43:  "unsupported certificate",
+	44:  "revoked certificate",
+	45:  "expired certificate",
+	46:  "unknown certificate",
+	48:  "unknown certificate authority",
+	49:  "access denied",
+	116: "certificate required",
+}
 
 var (
 	// ErrUntrusted is returned when the endpoint presents a key that is
@@ -182,6 +196,51 @@ func certificate(key *ecdsa.PrivateKey) (*tls.Certificate, error) {
 	return &tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}, nil
 }
 
+// clientTLS returns what the handshake with an endpoint is made with, for
+// the protocol to speak after it, and where the reason is kept when it is
+// this end that refuses the endpoint: the handshake reports an alert, not
+// the reason.
+func clientTLS(cfg Config, alpn string) (*tls.Config, *error, error) {
+	if cfg.Key == nil || cfg.Key.Curve != elliptic.P256() {
+		return nil, nil, errors.New("masque: the device's key must be an ECDSA P-256 key")
+	}
+	name := cfg.ServerName
+	if name == "" {
+		name = ServerName
+	}
+	cert, err := certificate(cfg.Key)
+	if err != nil {
+		return nil, nil, err
+	}
+	untrusted := new(error)
+	return &tls.Config{
+		ServerName: name,
+		NextProtos: []string{alpn},
+		// The certificate is presented whatever the endpoint says it
+		// accepts: it has no issuer for the endpoint to name.
+		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+			return cert, nil
+		},
+		// No authority signs the endpoint's certificate, and the name
+		// asked for need not be in it. Its key is checked instead.
+		InsecureSkipVerify: true,
+		VerifyConnection: func(state tls.ConnectionState) error {
+			if len(state.PeerCertificates) == 0 {
+				*untrusted = fmt.Errorf("%w: it presented no certificate", ErrUntrusted)
+				return *untrusted
+			}
+			pin := Pin(sha256.Sum256(state.PeerCertificates[0].RawSubjectPublicKeyInfo))
+			for _, p := range cfg.Pins {
+				if p == pin {
+					return nil
+				}
+			}
+			*untrusted = fmt.Errorf("%w (it presented %x)", ErrUntrusted, pin[:])
+			return *untrusted
+		},
+	}, untrusted, nil
+}
+
 // Open opens a tunnel to the endpoint at the other end of link, a datagram
 // socket whose one peer it is. The tunnel owns link from here on, and
 // closes it, also when Open fails.
@@ -194,52 +253,15 @@ func Open(ctx context.Context, link net.PacketConn, cfg Config) (*Tunnel, error)
 }
 
 func open(ctx context.Context, link net.PacketConn, cfg Config) (*Tunnel, error) {
-	if cfg.Key == nil || cfg.Key.Curve != elliptic.P256() {
-		return nil, errors.New("masque: the device's key must be an ECDSA P-256 key")
-	}
 	log := cfg.Logger
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	name := cfg.ServerName
-	if name == "" {
-		name = ServerName
-	}
-	cert, err := certificate(cfg.Key)
+	tlsConfig, untrusted, err := clientTLS(cfg, "h3")
 	if err != nil {
 		return nil, err
 	}
-
-	// What the handshake was refused for, when it is this end that
-	// refused: QUIC reports the alert, not the reason.
-	var untrusted error
-	tlsConfig := &tls.Config{
-		ServerName: name,
-		NextProtos: []string{"h3"},
-		MinVersion: tls.VersionTLS13,
-		// The certificate is presented whatever the endpoint says it
-		// accepts: it has no issuer for the endpoint to name.
-		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
-			return cert, nil
-		},
-		// No authority signs the endpoint's certificate, and the name
-		// asked for need not be in it. Its key is checked instead.
-		InsecureSkipVerify: true,
-		VerifyConnection: func(state tls.ConnectionState) error {
-			if len(state.PeerCertificates) == 0 {
-				untrusted = fmt.Errorf("%w: it presented no certificate", ErrUntrusted)
-				return untrusted
-			}
-			pin := Pin(sha256.Sum256(state.PeerCertificates[0].RawSubjectPublicKeyInfo))
-			for _, p := range cfg.Pins {
-				if p == pin {
-					return nil
-				}
-			}
-			untrusted = fmt.Errorf("%w (it presented %x)", ErrUntrusted, pin[:])
-			return untrusted
-		},
-	}
+	tlsConfig.MinVersion = tls.VersionTLS13
 
 	// QUIC needs an address for its peer; the socket has only the one.
 	peer := &net.UDPAddr{IP: net.IPv4(192, 0, 2, 1), Port: 443}
@@ -254,8 +276,8 @@ func open(ctx context.Context, link net.PacketConn, cfg Config) (*Tunnel, error)
 	})
 	if err != nil {
 		tr.Close()
-		if untrusted != nil {
-			return nil, untrusted
+		if *untrusted != nil {
+			return nil, *untrusted
 		}
 		return nil, handshakeError(err)
 	}
@@ -268,12 +290,17 @@ func open(ctx context.Context, link net.PacketConn, cfg Config) (*Tunnel, error)
 	return t, nil
 }
 
+// deniedWhy is what may be behind an endpoint that does not know a device.
+const deniedWhy = "the device may be on WireGuard, or have been registered again since"
+
 // handshakeError says what an error from the endpoint means, where that is
 // known.
 func handshakeError(err error) error {
 	var te *quic.TransportError
-	if errors.As(err, &te) && te.Remote && te.ErrorCode == alertAccessDenied {
-		return fmt.Errorf("%w: it may have been registered again since, or never enrolled for MASQUE (%v)", ErrDenied, err)
+	if errors.As(err, &te) && te.Remote && te.ErrorCode >= alertBase && te.ErrorCode < alertBase+0x100 {
+		if _, denied := deniedAlerts[uint8(te.ErrorCode-alertBase)]; denied {
+			return fmt.Errorf("%w: %s (%v)", ErrDenied, deniedWhy, err)
+		}
 	}
 	var idle *quic.IdleTimeoutError
 	var handshake *quic.HandshakeTimeoutError
@@ -283,15 +310,15 @@ func handshakeError(err error) error {
 	return err
 }
 
-// Transient reports whether an attempt to open a tunnel failed in a way
-// that says nothing about the next one: the endpoint closed the connection
-// or the request for a reason of its own. WARP's endpoints have been seen
-// to do that now and then to attempts that are in order.
+// Transient reports whether an attempt to open a tunnel over HTTP/3 failed
+// in a way that says nothing about the next one: the endpoint closed the
+// connection or the request for a reason of its own. WARP's endpoints have
+// been seen to do that now and then to attempts that are in order.
 func Transient(err error) bool {
 	var transport *quic.TransportError
 	if errors.As(err, &transport) {
 		// Codes from 0x100 on are TLS alerts, which are verdicts.
-		return transport.Remote && transport.ErrorCode < 0x100
+		return transport.Remote && transport.ErrorCode < alertBase
 	}
 	var application *quic.ApplicationError
 	if errors.As(err, &application) {
@@ -302,6 +329,21 @@ func Transient(err error) bool {
 		return stream.Remote
 	}
 	return false
+}
+
+// TransientH2 is Transient for a tunnel over HTTP/2. There the stream
+// under the tunnel may also just end, and whether the endpoint ended it or
+// something on the way cannot be told.
+func TransientH2(err error) bool {
+	return h2FromEndpoint(err) || h2Cut(err)
+}
+
+// FromEndpoint reports whether an attempt to open a tunnel, over either
+// HTTP, failed on something the endpoint itself said that is neither a
+// tunnel nor one of the verdicts that have errors of their own: a
+// connection or a request it closed. A stream that just ended is not that.
+func FromEndpoint(err error) bool {
+	return Transient(err) || h2FromEndpoint(err)
 }
 
 // request sets up HTTP/3 on the connection and asks for the tunnel.
@@ -350,7 +392,7 @@ func (t *Tunnel) request(ctx context.Context, cfg Config) error {
 	// The request's stream is the tunnel: it stays open, nothing more is
 	// sent on it, and when the endpoint ends it the tunnel is over.
 	go func() {
-		err := readCapsules(&body{r: r}, cfg.Assigned)
+		err := readCapsules(&body{r: r}, cfg.Assigned, nil)
 		if err == nil || err == io.EOF {
 			err = errEnded
 		}

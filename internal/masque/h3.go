@@ -48,8 +48,10 @@ const (
 	maxSettings     = 4 << 10
 	maxCapsule      = 4 << 10
 
-	// capsuleAddressAssign carries the addresses an endpoint assigns
-	// (RFC 9484, 4.7.1).
+	// capsuleDatagram carries an HTTP datagram where there are no
+	// datagrams to carry it (RFC 9297, 3.5), and capsuleAddressAssign the
+	// addresses an endpoint assigns (RFC 9484, 4.7.1).
+	capsuleDatagram      = 0x00
 	capsuleAddressAssign = 0x01
 )
 
@@ -242,10 +244,13 @@ func (b *body) Read(p []byte) (int, error) {
 
 // readCapsules reads the capsules (RFC 9297, 3.2) an endpoint sends on the
 // request stream until the stream ends, and hands over the addresses it
-// assigns. Capsules of other types are passed over: a tunnel's packets
-// travel as datagrams, and its addresses came with the registration.
-func readCapsules(r io.Reader, assigned func([]netip.Prefix)) error {
-	br := bufio.NewReader(r)
+// assigns. Over HTTP/3 a tunnel's packets travel as datagrams beside the
+// stream; over HTTP/2 they are capsules too, and are handed to packet, in a
+// buffer that is the reader's again once packet returns. Capsules of other
+// types are passed over.
+func readCapsules(r io.Reader, assigned func([]netip.Prefix), packet func([]byte)) error {
+	br := bufio.NewReaderSize(r, 16<<10)
+	value := make([]byte, maxCapsule)
 	for {
 		typ, err := quicvarint.Read(br)
 		if err != nil {
@@ -255,19 +260,23 @@ func readCapsules(r io.Reader, assigned func([]netip.Prefix)) error {
 		if err != nil {
 			return unexpected(err)
 		}
-		if typ != capsuleAddressAssign || n > maxCapsule {
+		wanted := typ == capsuleAddressAssign || (typ == capsuleDatagram && packet != nil)
+		if !wanted || n > maxCapsule {
 			if err := skip(br, n); err != nil {
 				return err
 			}
 			continue
 		}
-		value := make([]byte, n)
-		if _, err := io.ReadFull(br, value); err != nil {
+		if _, err := io.ReadFull(br, value[:n]); err != nil {
 			return unexpected(err)
+		}
+		if typ == capsuleDatagram {
+			packet(value[:n])
+			continue
 		}
 		// One that cannot be read is passed over like one of another
 		// type: nothing depends on it.
-		if prefixes, ok := parseAssigned(value); ok && assigned != nil {
+		if prefixes, ok := parseAssigned(value[:n]); ok && assigned != nil {
 			assigned(prefixes)
 		}
 	}
