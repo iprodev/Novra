@@ -67,15 +67,15 @@ class ProfileSummary {
         id: '${json['id'] ?? ''}',
         name: '${json['name'] ?? ''}',
         chains: [
-          for (final chain in (json['chains'] as List? ?? const []))
-            [for (final stage in (chain as List? ?? const [])) '$stage'],
+          for (final chain in (json['chains'] as List? ?? const [])) stagesOf('$chain'),
         ],
       );
 
   final String id;
   final String name;
 
-  /// The stage names of each chain, top down.
+  /// The stage names of each chain, top down. The engine writes a chain
+  /// as it writes the one in use: "warp-wg > direct".
   final List<List<String>> chains;
 }
 

@@ -75,7 +75,8 @@ class AppState extends ChangeNotifier {
     status = EngineStatus.fromJson(statusJson);
     version = '${statusJson['version'] ?? ''}';
     profiles = [
-      for (final p in answers[1] as List) ProfileSummary.fromJson((p as Map).cast<String, Object?>()),
+      for (final p in answers[1] as List? ?? const [])
+        ProfileSummary.fromJson((p as Map).cast<String, Object?>()),
     ];
     settings = (answers[2] as Map).cast<String, Object?>();
     notifyListeners();

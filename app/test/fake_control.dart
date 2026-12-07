@@ -2,8 +2,18 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:novra/control.dart';
+
+/// What the engine itself answered, written by its own test
+/// (mobile/contract_test.go). The stand-in below starts from it, so that
+/// the app is tested with the shapes the engine sends.
+final Map<String, Object?> engineAnswers =
+    (jsonDecode(File('test/fixtures/api.json').readAsStringSync()) as Map).cast<String, Object?>();
+
+Map<String, Object?> _answer(String name) =>
+    (jsonDecode(jsonEncode(engineAnswers[name])) as Map).cast<String, Object?>();
 
 /// An engine and a phone for tests: it keeps profiles and settings as the
 /// real ones do, and connects at once unless told otherwise.
@@ -11,22 +21,8 @@ class FakeControl implements Control {
   final calls = <String>[];
   final prefs = <String, String>{};
   final profiles = <Map<String, Object?>>[];
-  Map<String, Object?> settings = {
-    'schema': 1,
-    'socks5': {'listen': 'off'},
-    'connect_on_start': '',
-    'health': {
-      'targets': ['1.1.1.1:443'],
-      'interval_s': 60,
-    },
-    'reconnect': {'give_up_after_s': 0},
-    'routing': <String, Object?>{},
-    'tun': {
-      'enabled': true,
-      'dns': ['https://1.1.1.1/dns-query'],
-    },
-  };
-  Map<String, Object?> status = {'state': 'idle', 'version': 'novra test'};
+  Map<String, Object?> settings = _answer('settings.get, new');
+  Map<String, Object?> status = {..._answer('engine.status, new'), 'version': 'novra test'};
   String? opened;
   bool denyVpn = false;
   bool warpDown = false;
@@ -59,13 +55,13 @@ class FakeControl implements Control {
       case 'profiles.import':
         final link = '${params!['link']}';
         if (!link.startsWith('novra://')) throw ControlError(ControlError.invalid, 'config: invalid profile: not a link');
-        return _add(link.substring('novra://'.length), ['relay', 'noise-kcp', 'dns', 'dns']);
+        return _add(link.substring('novra://'.length), 'relay > noise-kcp > dns > dns');
       case 'warp.register':
         if (warpDown) throw ControlError(-32603, 'warp: the API did not answer');
-        final added = _add('warp', ['warp-wg', 'direct']);
+        final added = _add('warp', 'warp-wg > direct');
         (profiles.last['chains'] as List)
-          ..add(['warp-masque', 'direct'])
-          ..add(['warp-masque-h2', 'direct']);
+          ..add('warp-masque > direct')
+          ..add('warp-masque-h2 > direct');
         profiles.last['name'] = 'WARP';
         return {...added, 'name': 'WARP'};
       case 'profiles.delete':
@@ -77,7 +73,7 @@ class FakeControl implements Control {
     throw ControlError(-32601, 'there is no method "$method"');
   }
 
-  Map<String, Object?> _add(String id, List<String> chain) {
+  Map<String, Object?> _add(String id, String chain) {
     var free = id;
     for (var n = 2; profiles.any((p) => p['id'] == free); n++) {
       free = '$id-$n';
@@ -97,7 +93,7 @@ class FakeControl implements Control {
   Future<void> connect(String profile) async {
     calls.add('connect $profile');
     if (denyVpn) throw ControlError(ControlError.denied, 'denied');
-    final chain = ((profiles.firstWhere((p) => p['id'] == profile)['chains'] as List).first as List).join(' > ');
+    final chain = '${(profiles.firstWhere((p) => p['id'] == profile)['chains'] as List).first}';
     status = {...status, 'profile': profile, 'bytes_sent': 1536, 'bytes_received': 5 * 1024 * 1024};
     setState('connected', chain: chain);
   }

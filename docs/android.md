@@ -53,6 +53,13 @@ purpose.
 The app has no analytics, no crash reporting and no network calls of its
 own. What it sends is what the engine sends.
 
+The engine's log is shown on the app's log screen, which keeps the last 500
+lines in memory and nothing on disk. The same lines go to Android's system
+log, where a developer's tools read them. Other apps cannot read that log,
+and it is gone when the phone restarts; a bug report made on the phone
+contains it. The lines name the profile, the chain in use, resolvers and
+endpoints. Keys and tokens are not logged.
+
 ## Building
 
 ```sh

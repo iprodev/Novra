@@ -123,7 +123,7 @@ void main() {
       expect((control.settings['routing'] as Map)['direct'], ['private']);
       expect(state.directs('iran'), isFalse);
       // What this app does not show is still there.
-      expect((control.settings['tun'] as Map)['dns'], ['https://1.1.1.1/dns-query']);
+      expect((control.settings['tun'] as Map)['dns'], ['https://1.1.1.1/dns-query', 'https://8.8.8.8/dns-query']);
       expect((control.settings['health'] as Map)['interval_s'], 60);
     });
 

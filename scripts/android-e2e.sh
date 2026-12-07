@@ -31,7 +31,9 @@ finish() {
 	status=$?
 	if [ "$status" -ne 0 ]; then
 		echo "--- the phone's log ---"
-		adb logcat -d -t 400 GoLog:V Novra:V flutter:V AndroidRuntime:E '*:S' 2>/dev/null | tail -n 200 || true
+		# The emulator's graphics write their own lines under the
+		# engine's tag.
+		adb logcat -d -t 2000 GoLog:V Novra:V flutter:V AndroidRuntime:E '*:S' 2>/dev/null | grep -v 's_gl' | tail -n 200 || true
 		echo "--- the phone's network ---"
 		adb shell "ip -o -s link show | grep -v ' lo:'; ip rule" 2>/dev/null | head -n 60 || true
 		echo "--- novra-server ---"
