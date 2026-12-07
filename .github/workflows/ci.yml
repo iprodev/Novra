@@ -51,17 +51,28 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           image="system-images;android-34;default;x86_64"
-          "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
-          echo no | "$tools/avdmanager" create avd --force -n novra -k "$image" > /dev/null
-          nohup "$ANDROID_HOME/emulator/emulator" -avd novra -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$tools/sdkmanager" --install emulator platform-tools "$image" | grep -v "^\[" || true
+          test -d "$ANDROID_HOME/system-images/android-34/default/x86_64"
+          echo no | "$tools/avdmanager" create avd --force -n novra -k "$image"
+          emulator="$ANDROID_HOME/emulator/emulator"
           adb="$ANDROID_HOME/platform-tools/adb"
-          timeout 300 "$adb" wait-for-device
-          for _ in $(seq 1 150); do
-            [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
-            sleep 2
+          log="$RUNNER_TEMP/emulator.log"
+          ls -l /dev/kvm
+          "$emulator" -accel-check || true
+          nohup "$emulator" -avd novra -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$log" 2>&1 &
+          pid=$!
+          "$adb" start-server
+          up=
+          for _ in $(seq 1 200); do
+            if ! kill -0 "$pid" 2>/dev/null; then echo "the emulator ended"; break; fi
+            if [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then up=yes; break; fi
+            sleep 3
           done
-          [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -n 40 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          if [ -z "$up" ]; then
+            "$adb" devices || true
+            tail -n 60 "$log"
+            exit 1
+          fi
           echo "Android $("$adb" shell getprop ro.build.version.release | tr -d '\r') is up"
       - name: the app on the emulator
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/android-e2e.sh app/build/app/outputs/flutter-apk/app-x86_64-release.apk
