@@ -59,8 +59,7 @@ func (o Options) dialTLS(ctx context.Context, e Endpoint, protocols []string) (n
 	if err != nil {
 		return nil, "", err
 	}
-	var d net.Dialer
-	raw, err := d.DialContext(ctx, "tcp", e.Addr.String())
+	raw, err := o.dial(ctx, e.Addr)
 	if err != nil {
 		return nil, "", err
 	}

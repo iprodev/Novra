@@ -9,12 +9,13 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"net"
 	"net/netip"
 	"time"
 
 	"github.com/flynn/noise"
 	"golang.org/x/crypto/blake2s"
+
+	"github.com/iprodev/novra/internal/sockmark"
 )
 
 // WireGuard's handshake, as its paper lays it out: Noise IKpsk2 with an
@@ -110,7 +111,7 @@ func (p *Prober) Probe(ctx context.Context, endpoint netip.AddrPort) (time.Durat
 	// WireGuard itself knows it.
 	copy(msg[1:4], p.Reserved[:])
 
-	conn, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(endpoint))
+	conn, err := sockmark.DialUDP(ctx, endpoint)
 	if err != nil {
 		return 0, err
 	}

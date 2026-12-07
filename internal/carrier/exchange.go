@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
+
+	"github.com/iprodev/novra/internal/sockmark"
 )
 
 const (
@@ -52,6 +54,17 @@ type Options struct {
 	// Fingerprint is the TLS client imitated towards TLS and HTTPS
 	// resolvers. Empty means Chrome.
 	Fingerprint Fingerprint
+	// Dial, if set, makes the streams to TCP, TLS and HTTPS resolvers,
+	// for example through a tunnel. Nil means from this device.
+	Dial func(ctx context.Context, addr netip.AddrPort) (net.Conn, error)
+}
+
+// dial opens a stream to a resolver.
+func (o Options) dial(ctx context.Context, addr netip.AddrPort) (net.Conn, error) {
+	if o.Dial != nil {
+		return o.Dial(ctx, addr)
+	}
+	return sockmark.Dialer().DialContext(ctx, "tcp", addr.String())
 }
 
 // NewClient returns a client for one resolver. Nothing is sent until the
@@ -60,8 +73,7 @@ func NewClient(e Endpoint, o Options) Client {
 	switch e.Scheme {
 	case SchemeTCP:
 		return newStreamClient(func(ctx context.Context) (net.Conn, error) {
-			var d net.Dialer
-			return d.DialContext(ctx, "tcp", e.Addr.String())
+			return o.dial(ctx, e.Addr)
 		})
 	case SchemeTLS:
 		return newStreamClient(func(ctx context.Context) (net.Conn, error) {
@@ -134,7 +146,7 @@ func (c udpClient) Exchange(ctx context.Context, query []byte) ([]byte, time.Dur
 	if err != nil {
 		return nil, 0, fmt.Errorf("carrier: query: %w", err)
 	}
-	conn, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(c.addr))
+	conn, err := sockmark.DialUDP(ctx, c.addr)
 	if err != nil {
 		return nil, 0, err
 	}

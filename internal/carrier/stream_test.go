@@ -451,3 +451,43 @@ func TestPoolOverStreams(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 }
+
+// A client can be given the way to reach its resolver, such as through a
+// tunnel: the resolver is then asked over the stream it was given, with
+// each of the schemes that run over a stream, whatever address it was
+// called by.
+func TestClientsOverAGivenStream(t *testing.T) {
+	cert, roots := testCertificate(t)
+	plain := newStreamResolver(t, nil, 0)
+	secure := newStreamResolver(t, &cert, 0)
+	web := newHTTPSResolver(t, 0)
+	// The address the client is told is not one that answers: only the
+	// given way leads to the resolver.
+	nowhere := netip.MustParseAddrPort("192.0.2.1:1")
+	for name, c := range map[string]struct {
+		endpoint Endpoint
+		real     netip.AddrPort
+		roots    *x509.CertPool
+	}{
+		"tcp":   {Endpoint{Scheme: SchemeTCP, Addr: nowhere}, plain.endpoint(SchemeTCP, "").Addr, nil},
+		"tls":   {Endpoint{Scheme: SchemeTLS, Addr: nowhere, Host: secure.endpoint(SchemeTLS, "dns.example").Host}, secure.endpoint(SchemeTLS, "").Addr, roots},
+		"https": {func() Endpoint { e := web.endpoint("example.com", "/dns-query?key=1"); e.Addr = nowhere; return e }(), web.endpoint("example.com", "").Addr, web.roots()},
+	} {
+		var asked []netip.AddrPort
+		var mu sync.Mutex
+		client := NewClient(c.endpoint, Options{Roots: c.roots, Fingerprint: FingerprintGo, Dial: func(ctx context.Context, addr netip.AddrPort) (net.Conn, error) {
+			mu.Lock()
+			asked = append(asked, addr)
+			mu.Unlock()
+			var d net.Dialer
+			return d.DialContext(ctx, "tcp", c.real.String())
+		}})
+		exchangeMany(t, client, 5)
+		client.Close()
+		mu.Lock()
+		if len(asked) == 0 || asked[0] != nowhere {
+			t.Errorf("%s: the way that was given was asked for %v", name, asked)
+		}
+		mu.Unlock()
+	}
+}

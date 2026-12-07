@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net"
 
+	"github.com/iprodev/novra/internal/sockmark"
 	"github.com/iprodev/novra/internal/transport"
 )
 
@@ -42,14 +43,12 @@ func (Direct) Capabilities() transport.Capability {
 
 // DialStream connects to dst over TCP.
 func (Direct) DialStream(ctx context.Context, dst transport.Address) (net.Conn, error) {
-	var d net.Dialer
-	return d.DialContext(ctx, "tcp", dst.String())
+	return sockmark.Dialer().DialContext(ctx, "tcp", dst.String())
 }
 
 // DialPacket opens a UDP socket connected to dst.
 func (Direct) DialPacket(ctx context.Context, dst transport.Address) (net.PacketConn, error) {
-	var d net.Dialer
-	conn, err := d.DialContext(ctx, "udp", dst.String())
+	conn, err := sockmark.Dialer().DialContext(ctx, "udp", dst.String())
 	if err != nil {
 		return nil, err
 	}
