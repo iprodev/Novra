@@ -125,9 +125,10 @@ func (s *Server) handle(ctx context.Context, conn net.Conn) {
 	dctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	upstream, err := s.Dialer.DialStream(dctx, dst)
 	cancel()
-	if err := writeReply(conn, transport.CodeOf(err)); err != nil || upstream == nil {
+	if replyErr := writeReply(conn, transport.CodeOf(err)); replyErr != nil || upstream == nil {
 		if upstream != nil {
 			upstream.Close()
+			err = replyErr // the client went away before it was told
 		}
 		s.Logger.Debug("socks5 connect failed", "dst", dst, "err", err)
 		return
