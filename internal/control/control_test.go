@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -22,6 +23,7 @@ import (
 	"github.com/iprodev/novra/internal/store"
 	"github.com/iprodev/novra/internal/testpeer"
 	"github.com/iprodev/novra/internal/transport"
+	"github.com/iprodev/novra/internal/warp"
 )
 
 // service is an engine with a store and its control API, for a test.
@@ -437,5 +439,80 @@ func TestTheEngineGoesAway(t *testing.T) {
 	}
 	if _, err := c.Status(context.Background()); err == nil {
 		t.Error("a call to an engine that is gone was answered")
+	}
+}
+
+// A WARP profile can be made over the API: a device is registered and the
+// profile stored, under a name that is free; and a stored profile can be
+// had back as a link.
+func TestWARPRegisterAndLink(t *testing.T) {
+	ctx := context.Background()
+	api := testpeer.StartWARP(t)
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{Store: st, WARP: &warp.Client{BaseURL: api.API}}
+	call := func(method string, params, result any) error {
+		t.Helper()
+		raw, _ := json.Marshal(params)
+		got, err := s.Call(ctx, method, raw)
+		if err != nil || result == nil {
+			return err
+		}
+		raw, _ = json.Marshal(got)
+		return json.Unmarshal(raw, result)
+	}
+
+	var made ImportResult
+	if err := call(MethodWARPRegister, WARPParams{}, &made); err != nil || made.ID != "warp" || made.Name != "WARP" {
+		t.Fatalf("the first profile: %+v, %v", made, err)
+	}
+	if err := call(MethodWARPRegister, WARPParams{MASQUEFirst: true, Name: "Second"}, &made); err != nil || made.ID != "warp-2" || made.Name != "Second" {
+		t.Fatalf("the second profile: %+v, %v", made, err)
+	}
+	first, err := st.Profile("warp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, _ := st.Profile("warp-2")
+	if len(first.Chains) != 3 || first.Chains[0].Exit.Type != "warp-wg" || len(second.Chains) != 3 || second.Chains[0].Exit.Type != "warp-masque" {
+		t.Errorf("the chains: %v, %v", Summary(first).Chains, Summary(second).Chains)
+	}
+	// The stand-in's API is not Cloudflare's, and the profile says where
+	// its device is known.
+	if !strings.Contains(string(first.Chains[0].Exit.Options), api.API) {
+		t.Errorf("the profile does not name its API: %s", first.Chains[0].Exit.Options)
+	}
+
+	var link LinkResult
+	if err := call(MethodProfilesLink, IDParams{ID: "warp"}, &link); err != nil {
+		t.Fatal(err)
+	}
+	back, err := config.DecodeLink(link.Link)
+	if err != nil || back.ID != "warp" || len(back.Chains) != 3 {
+		t.Fatalf("the link does not hold the profile: %+v, %v", Summary(back), err)
+	}
+	var stored, linked map[string]any
+	json.Unmarshal(first.Chains[0].Exit.Options, &stored)
+	json.Unmarshal(back.Chains[0].Exit.Options, &linked)
+	if len(stored) == 0 || !reflect.DeepEqual(stored, linked) {
+		t.Errorf("the link's first exit is not the profile's:\n%v\n%v", linked, stored)
+	}
+	if err := call(MethodProfilesLink, IDParams{ID: "missing"}, &link); codeOf(err) != CodeNotFound {
+		t.Errorf("the link of a profile that is not there: %v", err)
+	}
+
+	// An API that is down is said, and nothing is stored.
+	api.Down(true)
+	if err := call(MethodWARPRegister, WARPParams{}, &made); err == nil {
+		t.Error("a profile was made with the API down")
+	}
+	if list, _ := st.Profiles(); len(list) != 2 {
+		t.Errorf("%d profiles after a failed registration", len(list))
+	}
+	// Without an engine there is nothing to check.
+	if err := call(MethodCheck, nil, nil); codeOf(err) != CodeStopped {
+		t.Errorf("engine.check without an engine: %v", err)
 	}
 }

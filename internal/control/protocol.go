@@ -32,6 +32,9 @@ const (
 	MethodSettingsGet    = "settings.get"
 	MethodSettingsPut    = "settings.put"
 	MethodSubscribe      = "events.subscribe"
+	MethodCheck          = "engine.check"
+	MethodProfilesLink   = "profiles.link"
+	MethodWARPRegister   = "warp.register"
 
 	// NotificationEvent is the method of the notifications a
 	// subscriber is sent.
@@ -161,4 +164,20 @@ type ImportResult struct {
 // SettingsParams are the parameters of settings.put.
 type SettingsParams struct {
 	Settings config.Settings `json:"settings"`
+}
+
+// LinkResult is the result of profiles.link.
+type LinkResult struct {
+	// Link is the profile as a novra:// link. It holds the profile's
+	// keys.
+	Link string `json:"link"`
+}
+
+// WARPParams are the parameters of warp.register.
+type WARPParams struct {
+	// MASQUEFirst puts MASQUE before WireGuard in what the profile
+	// tries.
+	MASQUEFirst bool `json:"masque_first,omitempty"`
+	// Name is the profile's; empty means "WARP".
+	Name string `json:"name,omitempty"`
 }

@@ -794,8 +794,11 @@ dials through it meanwhile is told there is no connection.
 | `engine.status`                | state, active chain, counters               | implemented |
 | `engine.connect`               | connect with a profile ID                   | implemented |
 | `engine.disconnect`            |                                             | implemented |
+| `engine.check`                 | look at the connection now: the network changed | implemented |
 | `profiles.list/get/put/delete` | manage profiles                             | implemented |
 | `profiles.import`              | import a `novra://` link or QR payload      | implemented |
+| `profiles.link`                | a stored profile as a `novra://` link       | implemented |
+| `warp.register`                | register a WARP device and store its profile | implemented |
 | `events.subscribe`             | stream of state changes and logs            | implemented |
 | `settings.get` / `settings.put`|                                             | implemented |
 | `scan.start` / `scan.cancel`   | resolver and edge scans                     | planned |
@@ -954,12 +957,13 @@ internal/
   control/          JSON-RPC API: server, client, in-process calls
   service/          engine, store and control API run together: what novrad is
   store/            profiles, settings and memory as files
+  provision/        profiles that need a device registered first (WARP)
   config/           schemas of profiles and settings, validation, share links
   server/           novra-server internals
   platform/         per-OS integration (build-tagged); network identity
   cli/              reading command lines and saying what is wrong with one
   version/          build metadata
-mobile/             gomobile bindings (Android)
+mobile/             the engine as an app has it: the control API and a host, through gomobile
 app/                Flutter UI and the Kotlin VpnService shim
 docs/               this document, protocol notes, operator guide
 scripts/            server installer, release helpers

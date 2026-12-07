@@ -112,7 +112,11 @@ func (e *Engine) openTUN(s *session) (*tunnelDevice, error) {
 		cfg.Tunnel = append(cfg.Tunnel, client)
 	}
 	if s.router != nil {
-		for _, server := range hostdns.Upstreams() {
+		resolvers := hostdns.Upstreams
+		if e.cfg.Resolvers != nil {
+			resolvers = e.cfg.Resolvers
+		}
+		for _, server := range resolvers() {
 			if addr, err := netip.ParseAddrPort(server); err == nil {
 				client := carrier.NewClient(carrier.Endpoint{Scheme: carrier.SchemeUDP, Addr: addr}, carrier.Options{})
 				t.clients = append(t.clients, client)

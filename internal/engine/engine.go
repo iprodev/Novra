@@ -62,6 +62,10 @@ type Config struct {
 	// device is up, so that the routing into the device can leave them
 	// alone; zero where the device needs none.
 	Mark uint32
+	// Resolvers, if set, returns the resolvers of the network the device
+	// is on, as host:port, for the names the routing rules send directly.
+	// Nil means what the system's files say.
+	Resolvers func() []string
 }
 
 // ConnectOptions say how a connection is made.
@@ -225,6 +229,16 @@ func (e *Engine) send(ctx context.Context, c command) error {
 		return ErrStopped
 	case <-ctx.Done():
 		return ctx.Err()
+	}
+}
+
+// Check has the connection looked at now instead of when it is next due:
+// for when something says the network changed. It does nothing unless the
+// engine is connected.
+func (e *Engine) Check() {
+	select {
+	case e.out.suspect <- struct{}{}:
+	default: // a look is due already
 	}
 }
 

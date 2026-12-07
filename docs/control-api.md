@@ -32,12 +32,15 @@ an engine for the methods that only need the store.
 | `engine.status` | none | the status, below, and `version` |
 | `engine.connect` | `profile` (ID), `keep_trying` (optional) | `{}` once the request is taken; how it went is told by the status and to subscribers |
 | `engine.disconnect` | none | `{}` when the engine is idle; no error if it was idle already |
+| `engine.check` | none | `{}`; the connection is looked at now instead of when it is next due, for when something says the network changed |
 | `events.subscribe` | none | the status at that moment; from then on the connection also receives notifications |
 | `profiles.list` | none | an array of `{id, name, chains}`; `chains` are the stage names of each chain, top down, with no options and so no keys |
 | `profiles.get` | `id` | the profile, keys and all |
 | `profiles.put` | `profile`, `replace` (optional) | `{id, name}` |
 | `profiles.delete` | `id` | `{}`; what is connected stays connected |
 | `profiles.import` | `link`, `id` (optional), `replace` (optional) | `{id, name}`: the ID it was stored under, which is the next free one (`warp-2`) if the ID is taken and `replace` is not set |
+| `profiles.link` | `id` | `{link}`: the profile as a `novra://` link, keys and all |
+| `warp.register` | `masque_first` (optional), `name` (optional) | `{id, name}` of a new profile: a WARP device is registered with Cloudflare and the profile that reaches the internet through it is stored. Registering accepts Cloudflare's terms of service for WARP; whoever calls this has told the user so |
 | `settings.get` | none | the settings |
 | `settings.put` | `settings` | `{}`; they take effect with the next connection |
 
