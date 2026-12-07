@@ -16,7 +16,7 @@ TARGETS := linux/amd64 linux/arm64 linux/arm linux/mips/softfloat linux/mipsle/s
 
 SPDX := // SPDX-License-Identifier: AGPL-3.0-or-later
 
-.PHONY: all build test race vet fmt fmt-check license-check header-check deps-check fuzz cross clean
+.PHONY: all build test test-root race vet fmt fmt-check license-check header-check deps-check fuzz cross clean
 
 all: fmt-check license-check vet test build
 
@@ -53,6 +53,11 @@ deps-check:
 
 FUZZTIME ?= 30s
 
+# What needs root: the tunnel device, on a real kernel, in networks of its
+# own. Run as root; without it the tests skip themselves.
+test-root:
+	$(GO) test -count=1 -v -run 'TestMarked|TestOpen|TestSystemTunnel' ./internal/sockmark ./internal/tundev ./internal/e2e
+
 fuzz:
 	$(GO) test -run '^$$' -fuzz FuzzDecodeLink -fuzztime $(FUZZTIME) ./internal/config
 	$(GO) test -run '^$$' -fuzz FuzzParse -fuzztime $(FUZZTIME) ./internal/dnswire
@@ -61,6 +66,7 @@ fuzz:
 	$(GO) test -run '^$$' -fuzz FuzzReadCapsules -fuzztime $(FUZZTIME) ./internal/masque
 	$(GO) test -run '^$$' -fuzz FuzzName -fuzztime $(FUZZTIME) ./internal/router
 	$(GO) test -run '^$$' -fuzz FuzzParseList -fuzztime $(FUZZTIME) ./internal/router
+	$(GO) test -run '^$$' -fuzz FuzzExchange -fuzztime $(FUZZTIME) ./internal/tundns
 
 cross:
 	@set -e; for t in $(TARGETS); do \

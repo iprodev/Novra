@@ -51,8 +51,9 @@ carries traffic, notices when it stops, and connects again. It remembers
 which way of a profile connected on which network and tries that first.
 `novra` tells it what to do. Routing rules say what goes through the tunnel:
 destinations inside Iran can be reached directly, so that banks and public
-services there keep working, and others refused. Next: TUN mode. See the
-[roadmap](docs/ARCHITECTURE.md#19-roadmap).
+services there keep working, and others refused. On Linux, as root, a tunnel
+device takes the whole system's traffic, DNS included. Next: the Android
+app. See the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
 
 ## Download
 
@@ -215,6 +216,21 @@ choose by port; see
 next connection. An application that hands the proxy names (`socks5h://`, or
 "proxy DNS" in a browser) is routed by name, one that hands it addresses by
 address: Novra looks nothing up to decide.
+
+**The whole system, not one application** (Linux, as root). With a tunnel
+device every application's traffic goes through the tunnel without being
+told about a proxy, and so does every DNS query:
+
+```sh
+novra settings set tun.enabled true
+sudo novra connect warp             # or: sudo novrad
+```
+
+The local network stays reachable, the routing rules apply as with the
+proxy, and stopping puts the system's routing back. Names are looked up
+through the tunnel (`tun.dns`), except those the rules send directly. On
+Android this needs the app, which is the next milestone: a program started
+from Termux may not open a device.
 
 ## Documentation
 
