@@ -4,9 +4,11 @@ package socks5
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -331,5 +333,57 @@ func TestUDPAssociateNeedsAPacketDialer(t *testing.T) {
 	rep := make([]byte, 10)
 	if _, err := io.ReadFull(conn, rep); err != nil || rep[1] != byte(transport.DialCommandNotSupported) {
 		t.Errorf("UDP ASSOCIATE without a packet dialer: %v, %v", rep, err)
+	}
+}
+
+// packetsOf is a packet dialer for a server that is only asked whether it
+// has one.
+type packetsOf struct{}
+
+func (packetsOf) DialPacket(context.Context, transport.Address) (net.PacketConn, error) {
+	return nil, errors.New("not in this test")
+}
+
+// A server whose dialer carries datagrams at some times and not at others
+// is asked with every request, and says no when the answer is no: a client
+// that is told can fall back on TCP.
+func TestUDPAssociateAsksWhetherDatagramsAreCarried(t *testing.T) {
+	var carried atomic.Bool
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	server := &Server{
+		Dialer: &pipeDialer{got: make(chan transport.Address, 1)}, PacketDialer: packetsOf{},
+		Datagrams: carried.Load,
+	}
+	go func() { server.Serve(ctx, ln); close(done) }()
+	defer func() { cancel(); <-done }()
+
+	associate := func() byte {
+		t.Helper()
+		conn, err := net.Dial("tcp", ln.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		conn.SetDeadline(time.Now().Add(5 * time.Second))
+		conn.Write([]byte{5, 1, 0})
+		io.ReadFull(conn, make([]byte, 2))
+		conn.Write([]byte{5, 3, 0, 1, 0, 0, 0, 0, 0, 0})
+		rep := make([]byte, 10)
+		if _, err := io.ReadFull(conn, rep); err != nil {
+			t.Fatal(err)
+		}
+		return rep[1]
+	}
+	if code := associate(); code != byte(transport.DialCommandNotSupported) {
+		t.Errorf("with no datagrams carried, the answer is %d", code)
+	}
+	carried.Store(true)
+	if code := associate(); code != byte(transport.DialOK) {
+		t.Errorf("with datagrams carried, the answer is %d", code)
 	}
 }
