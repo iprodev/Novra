@@ -605,14 +605,29 @@ endpoint reported, is planned.
 
 ### 9.3 Ladder
 
-A profile may contain several chains in preference order. The engine races
-the top candidates with staggered starts, keeps the first one that passes
-end-to-end validation and remembers it for the current network. A typical
-ladder:
+A profile may contain several chains in preference order. The engine tries
+them one after the other and keeps the first one that passes end-to-end
+validation (§10).
+
+**Memory** (implemented). The chain that connected is remembered for the
+network the device was on, and tried first the next time on that network;
+on a network nothing is known of, the chain that connected last anywhere is
+tried first. The others follow in the profile's order. A chain is
+remembered by a digest of its configuration, so the memory survives the
+chains being reordered and does not outlive a chain that was changed. A
+network is known by the address the device has on it (its /24, or /64 for
+IPv6), which needs no permission to learn and is only a hint: networks can
+share it, and a wrong guess costs one attempt.
+
+**Racing** (planned): starting the top candidates a little apart and keeping
+the first that validates. Chains that share one WARP device cannot be raced,
+since the device has one key at a time (§8.4).
+
+A typical ladder:
 
 1. WARP over WireGuard
 2. WARP over MASQUE / HTTP/3
-3. WARP over MASQUE / HTTP/2 with fragmentation
+3. WARP over MASQUE / HTTP/2
 4. `quic` session over DNS
 5. `noise-kcp` session over DNS
 6. WARP over MASQUE / HTTP/2 over a DNS tunnel in pipe mode
@@ -633,32 +648,60 @@ events on channels. Nothing else mutates state.
 | Connecting, Connected, Reconnecting, Failed   | `disconnect` | Disconnecting |
 | Disconnecting                                 | `stopped`    | Idle          |
 
-Retries with back-off happen inside `Connecting` and `Reconnecting`; `failed`
-means the ladder is exhausted. This table is implemented verbatim in
-`internal/engine`; any other transition is rejected as a programming error.
+This table is implemented verbatim in `internal/engine`; any other
+transition is rejected as a programming error.
+
+What the events mean in practice (implemented):
+
+- **`validated`**: a chain was built, and a stream opened through it to one
+  of the health targets in the settings (two public addresses on port 443
+  by default). A stream that opens, or is refused, was answered from the far
+  end; nothing is sent on it. A chain that is up and carries nothing is
+  closed and the next is tried.
+- **`failed`**: in `Connecting`, one round over the ladder connected
+  nothing, unless the connection was asked for with `keep_trying`, in which
+  case rounds repeat with back-off (2 s doubling to 60 s) until one does. In
+  `Reconnecting` rounds always repeat, for as long as the settings say
+  (`reconnect.give_up_after_s`; forever by default). On failure everything
+  is taken down, the listeners included.
+- **`path_lost`**: the active chain stopped carrying traffic. Every stream
+  that opens through the tunnel is news of it, so the engine asks only when
+  there has been none for `health.interval_s` (60 s by default), or when
+  three dials in a row failed in the way a dead tunnel fails. A check that
+  fails is made once more before the path counts as lost.
+
+The ingress (the SOCKS5 listener) belongs to the connection, not to the
+chain: it stays where it is while chains are replaced under it, and what
+dials through it meanwhile is told there is no connection.
 
 ---
 
 ## 11. Control API
 
-- **Protocol:** JSON-RPC 2.0.
-- **Transport:** Unix socket (Linux, macOS), named pipe (Windows), and
-  in-process on Android. On Android the same handler is exported through
-  gomobile, so there is still exactly one API.
-- **Access:** socket file permissions / pipe ACL. No network listener.
+- **Protocol:** JSON-RPC 2.0, one JSON object to a line.
+- **Transport:** a Unix socket, `novrad.sock` in the engine's directory
+  (Linux, macOS, Android, and Windows 10 and later, which has Unix sockets
+  too), and in-process: the same handler can be called without a socket,
+  which is what the Android binding will do and what `novra` does for
+  profiles and settings when no engine is running. So there is exactly one
+  API.
+- **Access:** the socket is a file in a directory of its owner's, readable
+  by its owner alone. No network listener.
 
-| Method                         | Purpose                                     |
-|--------------------------------|---------------------------------------------|
-| `engine.status`                | state, active chain, counters               |
-| `engine.connect`               | connect with a profile ID                   |
-| `engine.disconnect`            |                                             |
-| `profiles.list/get/put/delete` | manage profiles                             |
-| `profiles.import`              | import a `novra://` link or QR payload      |
-| `scan.start` / `scan.cancel`   | resolver and edge scans                     |
-| `events.subscribe`             | stream of state changes, stats and logs     |
-| `settings.get` / `settings.put`|                                             |
+| Method                         | Purpose                                     | |
+|--------------------------------|---------------------------------------------|-|
+| `engine.status`                | state, active chain, counters               | implemented |
+| `engine.connect`               | connect with a profile ID                   | implemented |
+| `engine.disconnect`            |                                             | implemented |
+| `profiles.list/get/put/delete` | manage profiles                             | implemented |
+| `profiles.import`              | import a `novra://` link or QR payload      | implemented |
+| `events.subscribe`             | stream of state changes and logs            | implemented |
+| `settings.get` / `settings.put`|                                             | implemented |
+| `scan.start` / `scan.cancel`   | resolver and edge scans                     | planned |
 
-Closing the UI never stops the engine.
+Parameters, results and error codes are in
+[`docs/control-api.md`](control-api.md). Closing the UI never stops the
+engine.
 
 ---
 
@@ -693,6 +736,27 @@ Each stage decodes its own options and rejects fields it does not know. To
 reach a stock dnstt server, use `"protocol": "dnstt"`, `"profile": "compat"`
 and, if the server forwards to a SOCKS5 proxy, the `socks5` exit.
 `novra-server link` writes such profiles for you.
+
+**Settings** are what the engine runs with whichever profile is connected,
+in a second versioned schema (`config.Settings`):
+
+```json
+{
+  "schema": 1,
+  "socks5": { "listen": "127.0.0.1:1080" },
+  "connect_on_start": "home-dns",
+  "health": { "targets": ["1.1.1.1:443", "8.8.8.8:443"], "interval_s": 60 },
+  "reconnect": { "give_up_after_s": 0 }
+}
+```
+
+`socks5.listen` may be `"off"`; an address other devices can reach needs
+`username` and `password`. They take effect with the next connection.
+
+**The store** (`internal/store`) is one directory, `novra` in the user's
+configuration directory unless another is named: a file for each profile,
+one for the settings, one for the engine's memory (§9.3). Everything in it
+is for its owner alone, and each file is replaced in one step.
 
 **Share links:** `novra://` followed by base64url (no padding) of the
 DEFLATE-compressed profile JSON. The same payload is used for QR codes.
@@ -774,14 +838,17 @@ internal/
   masque/           WARP's MASQUE tunnel: QUIC, and the HTTP/3 it needs
   hostdns/          host name lookups on Android, where Go finds no resolver
   netstack/         the user-space TCP/IP stack (gVisor) as exits use it; TUN later
-  ingress/          tun, socks5, httpproxy
+  ingress/          tun, httpproxy
   router/           rules and decisions
-  discovery/        resolver scanner, edge scanner, ladder
-  engine/           actor, state machine, lifecycle
-  control/          JSON-RPC API and transports
-  config/           schema, validation, share links
+  discovery/        ladder
+  engine/           actor, state machine, lifecycle, health, memory of chains
+  control/          JSON-RPC API: server, client, in-process calls
+  service/          engine, store and control API run together: what novrad is
+  store/            profiles, settings and memory as files
+  config/           schemas of profiles and settings, validation, share links
   server/           novra-server internals
-  platform/         per-OS integration (build-tagged)
+  platform/         per-OS integration (build-tagged); network identity
+  cli/              reading command lines and saying what is wrong with one
   version/          build metadata
 mobile/             gomobile bindings (Android)
 app/                Flutter UI and the Kotlin VpnService shim
@@ -911,7 +978,9 @@ Novra is licensed under **AGPL-3.0-or-later**.
 | **M3b**   | WARP endpoint scanner (`novra warp scan`): a WireGuard handshake probe, paced, over the documented ranges and ports. | done |
 | **M3c**   | `warp-masque` exit over HTTP/3 (QUIC, with the HTTP/3 it needs written out; pinned endpoint key; reopening; a check that the tunnel carries data); MASQUE key enrolment and `novra warp register -masque`. | done |
 | **M3d**   | One device for every WARP exit: one registration, one link with a chain for each, and exits that move the device between its two keys through the API. MASQUE over HTTP/2 (`warp-masque-h2`). A scan for MASQUE endpoints, and `novra warp prefer`. The HTTP/2 exit and the move between keys are tested against stand-ins, not yet against Cloudflare. | done |
-| **M4**    | `novrad` service; control API; TUN ingress with netstack; router with domestic bypass.  |        |
+| **M4a**   | The engine as an actor (connecting, validating, watching, reconnecting); memory of which chain connects on which network; profile and settings store; control API over a Unix socket; `novrad`; `novra profile`, `up`, `down`, `status`, `log`, `settings`; `novra connect` on the same engine. | done |
+| **M4b**   | Router: rules by domain, address and port, with a domestic bypass.                       |        |
+| **M4c**   | TUN ingress with netstack; DNS inside the tunnel.                                        |        |
 | **M5**    | Android: Kotlin shim, gomobile bindings, Flutter UI (Persian and English, RTL).         |        |
 | **M6**    | `quic` session; connection ladder; desktop UI; OpenWrt packaging; installer script.     |        |
 | Later     | Nested exits, Tor as an isolated module, peer-to-peer sharing.                          |        |

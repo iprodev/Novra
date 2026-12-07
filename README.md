@@ -43,8 +43,14 @@ not. All are tested against stand-ins built from what is known of WARP;
 WireGuard and MASQUE over HTTP/3 have connected to Cloudflare itself, the
 rest has not been run there yet. See
 [what is known about WARP](docs/protocols/warp.md) for what has been run
-where. Next up: the service and TUN mode (M4).
-See the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
+where.
+
+**Milestone M4 — the engine as a service** (in progress). `novrad` keeps
+profiles, connects one and keeps it connected: it checks that the tunnel
+carries traffic, notices when it stops, and connects again. It remembers
+which way of a profile connected on which network and tries that first.
+`novra` tells it what to do. Next: routing with a domestic bypass, then TUN
+mode. See the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
 
 ## Download
 
@@ -166,9 +172,34 @@ ones:
 novra scan -link 'novra://…' -top 10 resolvers.txt
 ```
 
+**Keeping profiles, and running as a service.** A link can be kept under a
+name and connected by it:
+
+```sh
+novra profile add 'novra://…'       # prints the name it got, e.g. warp
+novra connect warp                  # in this terminal, until stopped
+```
+
+Or let `novrad` hold the connection, and tell it what to do from anywhere:
+
+```sh
+novrad &                            # the engine; it stays when the terminal goes
+novra up warp                       # connect, and wait until it is connected
+novra status
+novra log                           # follow what it does
+novra down
+novra settings set connect_on_start warp   # connect when novrad starts
+```
+
+Either way the connection is watched: when the tunnel stops carrying
+traffic it is made again, and the way that connected is tried first next
+time on that network. `novra settings` shows what can be set.
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md) — how Novra is built and why.
+- [The control API](docs/control-api.md) — how a program drives `novrad`.
+- [What is known about WARP](docs/protocols/warp.md).
 
 ## Building
 

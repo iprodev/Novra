@@ -11,8 +11,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net"
-	"net/netip"
 	"os"
 	"os/signal"
 	"strings"
@@ -23,20 +21,45 @@ import (
 	"github.com/iprodev/novra/internal/chain"
 	"github.com/iprodev/novra/internal/cli"
 	"github.com/iprodev/novra/internal/config"
+	"github.com/iprodev/novra/internal/engine"
 	"github.com/iprodev/novra/internal/hostdns"
-	"github.com/iprodev/novra/internal/socks5"
+	"github.com/iprodev/novra/internal/platform"
+	"github.com/iprodev/novra/internal/store"
 	"github.com/iprodev/novra/internal/transport"
 	"github.com/iprodev/novra/internal/version"
 )
 
 const usage = `usage:
   novra version                     print build information
-  novra connect [-listen ADDR] [-auth USER:PASSWORD] [-v] <link|file|->
-                                    connect with a profile and serve SOCKS5
-                                    on ADDR (default 127.0.0.1:1080). To
+  novra connect [-listen ADDR] [-auth USER:PASSWORD] [-v] <link|file|profile>
+                                    connect a profile, here in this terminal,
+                                    and keep it connected until stopped:
+                                    SOCKS5 on ADDR (127.0.0.1:1080 unless the
+                                    settings say otherwise). The chain that
+                                    connected is tried first next time. To
                                     share the tunnel with other devices,
                                     listen on a network address, which
                                     needs -auth.
+  novra profile add [-id ID] [-replace] <link|file>
+                                    keep a profile, under the ID in it or
+                                    the one given; prints the ID it got,
+                                    which is the next free one if the ID is
+                                    taken and -replace is not said.
+  novra profile list                the profiles kept, and their chains
+  novra profile show [-link] <profile>
+                                    a profile, as JSON or as a link
+  novra profile remove <profile>
+  novra up [-keep-trying] <profile> have novrad connect a profile, and wait
+                                    until it is connected or has failed.
+                                    With -keep-trying it does not fail: it
+                                    tries until it connects.
+  novra down                        have novrad take the connection down
+  novra status [-json]              what novrad is doing
+  novra log                         follow novrad: states and log lines
+  novra settings                    print the settings
+  novra settings set <name> <value> change one: socks5.listen 127.0.0.1:1081,
+                                    connect_on_start warp. They take effect
+                                    with the next connection.
   novra scan (-link LINK | -zone ZONE [-protocol novra|dnstt])
              [-c 64] [-timeout 4s] [-fingerprint NAME] [-stealth]
              [-record txt|aaaa] [-all] [-top N] <file|->
@@ -87,6 +110,12 @@ resolvers:
 
 TLS and HTTPS resolvers see the handshake of a browser: chrome unless the
 profile or -fingerprint says firefox, safari, or go for Go's own.
+
+profiles and settings:
+  They are kept in a directory of your own (novra, in your settings
+  directory); -dir DIR names another, for these commands and for novrad.
+  novra profile and novra settings work with or without novrad running;
+  up, down, status and log talk to novrad.
 `
 
 // buildTimeout bounds connecting one chain.
@@ -128,6 +157,18 @@ func dispatch(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		return err
 	case "connect":
 		return connect(ctx, args[1:], stdin, stderr)
+	case "profile":
+		return profileCmd(ctx, args[1:], stdin, stdout)
+	case "up":
+		return upCmd(ctx, args[1:], stdout, stderr)
+	case "down":
+		return downCmd(ctx, args[1:])
+	case "status":
+		return statusCmd(ctx, args[1:], stdout)
+	case "log":
+		return logCmd(ctx, args[1:], stdout)
+	case "settings":
+		return settingsCmd(ctx, args[1:], stdout)
 	case "scan":
 		return scanCmd(ctx, args[1:], stdin, stdout, stderr)
 	case "link":
@@ -142,12 +183,15 @@ func dispatch(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 	}
 }
 
+// connect runs the engine in this process: it connects a profile and keeps
+// it connected until the program is stopped.
 func connect(ctx context.Context, args []string, stdin io.Reader, stderr io.Writer) error {
 	fs := flag.NewFlagSet("connect", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	listen := fs.String("listen", "127.0.0.1:1080", "")
+	listen := fs.String("listen", "", "")
 	auth := fs.String("auth", "", "")
 	verbose := fs.Bool("v", false, "")
+	dir := dirFlag(fs)
 	if err := cli.Parse(fs, args, 1, 1, "the link"); err != nil {
 		return err
 	}
@@ -155,45 +199,74 @@ func connect(ctx context.Context, args []string, stdin io.Reader, stderr io.Writ
 	if err != nil {
 		return err
 	}
-	if username == "" {
-		if err := requireLoopback(*listen); err != nil {
-			return err
-		}
-	}
-	p, err := loadProfile(fs.Arg(0), stdin)
-	if err != nil {
-		return err
-	}
-
 	level := slog.LevelInfo
 	if *verbose {
 		level = slog.LevelDebug
 	}
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: level}))
 
-	ch, err := buildFirst(ctx, p, log)
+	// The store gives the settings and the memory of which chain
+	// connects where, and takes a profile's ID for the profile. A link
+	// connects without one.
+	settings := config.DefaultSettings()
+	var memory engine.Memory
+	st, err := openStore(*dir)
 	if err != nil {
+		log.Debug("no store; connecting without settings and without memory", "err", err)
+	} else {
+		if settings, err = st.Settings(); err != nil {
+			return err
+		}
+		memory = st
+	}
+	if *listen != "" {
+		settings.SOCKS5.Listen = *listen
+	}
+	if username != "" {
+		settings.SOCKS5.Username, settings.SOCKS5.Password = username, password
+	}
+	if err := settings.Validate(); err != nil {
 		return err
 	}
-	defer ch.Close()
-	dialer, err := ch.Dialer()
+	p, err := loadProfile(fs.Arg(0), stdin)
 	if err != nil {
-		return err
+		// Not a link and not a file: the ID of a stored profile.
+		stored, notStored := config.Profile{}, error(store.ErrNotFound)
+		if st != nil && !config.IsLink(fs.Arg(0)) {
+			stored, notStored = st.Profile(fs.Arg(0))
+		}
+		if notStored != nil {
+			return err
+		}
+		p = stored
 	}
 
-	ln, err := net.Listen("tcp", *listen)
-	if err != nil {
+	eng := engine.New(engine.Config{Registry: builtin.Registry(), Logger: log, Memory: memory, Network: platform.NetworkID})
+	updates := eng.Subscribe()
+	defer updates.Cancel()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		eng.Run(ctx)
+		close(done)
+	}()
+	defer func() { cancel(); <-done }()
+	if err := eng.Connect(ctx, p, settings, engine.ConnectOptions{}); err != nil {
 		return err
 	}
-	log.Info("connected", "profile", p.Name, "chain", ch.String(), "socks5", ln.Addr().String())
-	proxy := &socks5.Server{
-		Dialer: dialer, Username: username, Password: password, Logger: log.With("component", "socks5"),
+	// Until it is up, a failure ends the program with the reasons.
+	// Once it is up it is kept up, and made again when it is lost.
+	for {
+		select {
+		case u := <-updates.C:
+			if u.Status != nil && u.Status.State == engine.StateFailed {
+				return errors.New(u.Status.Error)
+			}
+		case <-ctx.Done():
+			return nil
+		}
 	}
-	// UDP too, where the chain carries datagrams.
-	if packets, ok := ch.PacketDialer(); ok {
-		proxy.PacketDialer = packets
-	}
-	return proxy.Serve(ctx, ln)
 }
 
 // buildFirst connects the profile's chains in order of preference and
@@ -216,22 +289,6 @@ func buildFirst(ctx context.Context, p config.Profile, log *slog.Logger) (*chain
 		errs = append(errs, fmt.Errorf("chain %d: %w", i, err))
 	}
 	return nil, fmt.Errorf("no chain could connect: %w", errors.Join(errs...))
-}
-
-// requireLoopback refuses listen addresses outside this device, where the
-// SOCKS5 server must not be open to everyone.
-func requireLoopback(listen string) error {
-	host, _, err := net.SplitHostPort(listen)
-	if err != nil {
-		return fmt.Errorf("%w: -listen: %v", errUsage, err)
-	}
-	if host == "localhost" {
-		return nil
-	}
-	if ip, err := netip.ParseAddr(host); err == nil && ip.IsLoopback() {
-		return nil
-	}
-	return fmt.Errorf("-listen %s: an address other devices can reach needs -auth USER:PASSWORD", listen)
 }
 
 // parseAuth splits "user:password". The empty string means no
