@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:material_ui/material_ui.dart';
+
+import 'home.dart';
+import 'log.dart';
+import 'profiles.dart';
+import 'settings.dart';
+import 'state.dart';
+import 'strings.dart';
+import 'theme.dart';
+
+class NovraApp extends StatelessWidget {
+  const NovraApp({super.key, required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) => MaterialApp(
+        title: 'Novra',
+        debugShowCheckedModeBanner: false,
+        theme: novraTheme(Brightness.light),
+        darkTheme: novraTheme(Brightness.dark),
+        // The language the user chose; otherwise the phone's if it is one
+        // of the app's, and Persian if it is not.
+        locale: state.language.isEmpty ? null : Locale(state.language),
+        supportedLocales: S.locales,
+        localeResolutionCallback: (phone, supported) =>
+            supported.firstWhere((l) => l.languageCode == phone?.languageCode, orElse: () => supported.first),
+        localizationsDelegates: const [S.delegate, ...GlobalMaterialLocalizations.delegates],
+        home: Shell(state: state),
+      ),
+    );
+  }
+}
+
+/// The three places of the app, and the bar that goes between them.
+class Shell extends StatefulWidget {
+  const Shell({super.key, required this.state});
+
+  final AppState state;
+
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> {
+  int _place = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.state.addListener(_offerLink);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _offerLink());
+  }
+
+  @override
+  void dispose() {
+    widget.state.removeListener(_offerLink);
+    super.dispose();
+  }
+
+  /// A link the app was opened with is shown to be added, once.
+  void _offerLink() {
+    final link = widget.state.pendingLink;
+    if (link == null || !mounted) return;
+    widget.state.takePendingLink();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _place = 1);
+      showImportDialog(context, widget.state, link: link);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final state = widget.state;
+    return Scaffold(
+      body: IndexedStack(
+        index: _place,
+        children: [
+          HomeScreen(
+            state: state,
+            onProfiles: () => setState(() => _place = 1),
+            onLog: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogScreen(state: state))),
+          ),
+          ProfilesScreen(state: state),
+          SettingsScreen(state: state),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _place,
+        onDestinationSelected: (i) => setState(() => _place = i),
+        destinations: [
+          NavigationDestination(icon: const Icon(Icons.route_outlined), selectedIcon: const Icon(Icons.route), label: s.home),
+          NavigationDestination(icon: const Icon(Icons.vpn_key_outlined), selectedIcon: const Icon(Icons.vpn_key), label: s.profiles),
+          NavigationDestination(icon: const Icon(Icons.tune_outlined), selectedIcon: const Icon(Icons.tune), label: s.settings),
+        ],
+      ),
+    );
+  }
+}

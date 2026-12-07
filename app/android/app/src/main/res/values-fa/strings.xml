@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_connection">اتصال</string>
+    <string name="state_connecting">در حال وصل شدن</string>
+    <string name="state_connected">وصل است</string>
+    <string name="action_disconnect">قطع کن</string>
+</resources>
