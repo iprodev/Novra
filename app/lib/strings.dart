@@ -1,0 +1,408 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:material_ui/material_ui.dart';
+
+import 'models.dart';
+
+/// The app's words, in Persian and in English.
+abstract class S {
+  const S();
+
+  static S of(BuildContext context) => Localizations.of<S>(context, S)!;
+
+  static const delegate = _Delegate();
+  static const locales = [Locale('fa'), Locale('en')];
+
+  // Navigation
+  String get home;
+  String get profiles;
+  String get settings;
+  String get log;
+
+  // Home
+  String state(EngineState s);
+  String get connect;
+  String get disconnect;
+  String get cancel;
+  String get noProfile;
+  String get chooseProfile;
+  String get thisPhone;
+  String get internet;
+  String get sent;
+  String get received;
+  String direct(String n);
+  String blocked(String n);
+  String get vpnDenied;
+
+  /// What a stage of a chain is, in a user's words.
+  String stage(String type);
+
+  // Profiles
+  String get noProfilesTitle;
+  String get noProfilesBody;
+  String get pasteLink;
+  String get makeWarp;
+  String get linkHint;
+  String get add;
+  String get badLink;
+  String get warpTitle;
+  String get warpBody;
+  String get make;
+  String get makingWarp;
+  String get copyLink;
+  String get linkCopied;
+  String get linkIsSecret;
+  String get delete;
+  String deleteQuestion(String name);
+  String get used;
+  String added(String name);
+  String get tries;
+
+  // Settings
+  String get routing;
+  String get iranDirect;
+  String get iranDirectBody;
+  String get localDirect;
+  String get localDirectBody;
+  String get nextConnection;
+  String get language;
+  String get systemLanguage;
+  String get about;
+  String get aboutBody;
+  String get version;
+
+  // Log
+  String get emptyLog;
+  String get copyAll;
+  String get logCopied;
+
+  String get somethingWrong;
+
+  /// A number in the digits of the language.
+  String number(String latin) => latin;
+
+  String bytes(int n) {
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    var value = n.toDouble();
+    var unit = 0;
+    while (value >= 1024 && unit < units.length - 1) {
+      value /= 1024;
+      unit++;
+    }
+    final text = unit == 0 || value >= 100 ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
+    return '${number(text)} ${byteUnit(units[unit])}';
+  }
+
+  String byteUnit(String unit) => unit;
+}
+
+class _Delegate extends LocalizationsDelegate<S> {
+  const _Delegate();
+
+  @override
+  bool isSupported(Locale locale) => locale.languageCode == 'fa' || locale.languageCode == 'en';
+
+  @override
+  Future<S> load(Locale locale) async => locale.languageCode == 'fa' ? const SFa() : const SEn();
+
+  @override
+  bool shouldReload(_Delegate old) => false;
+}
+
+const _stagesEn = {
+  'warp-wg': 'WARP over WireGuard',
+  'warp-masque': 'WARP over MASQUE',
+  'warp-masque-h2': 'WARP over MASQUE (HTTP/2)',
+  'relay': 'Relay server',
+  'socks5': 'SOCKS5 server',
+  'noise-kcp': 'Encrypted session',
+  'dns': 'DNS tunnel',
+  'direct': 'This network',
+};
+
+const _stagesFa = {
+  'warp-wg': 'WARP با WireGuard',
+  'warp-masque': 'WARP با MASQUE',
+  'warp-masque-h2': 'WARP با MASQUE (HTTP/2)',
+  'relay': 'سرور رله',
+  'socks5': 'سرور SOCKS5',
+  'noise-kcp': 'نشست رمزشده',
+  'dns': 'تونل DNS',
+  'direct': 'همین شبکه',
+};
+
+class SEn extends S {
+  const SEn();
+
+  @override
+  String get home => 'Home';
+  @override
+  String get profiles => 'Profiles';
+  @override
+  String get settings => 'Settings';
+  @override
+  String get log => 'Log';
+
+  @override
+  String state(EngineState s) => switch (s) {
+        EngineState.idle => 'Not connected',
+        EngineState.connecting => 'Connecting',
+        EngineState.connected => 'Connected',
+        EngineState.reconnecting => 'Connecting again',
+        EngineState.disconnecting => 'Disconnecting',
+        EngineState.failed => 'Could not connect',
+      };
+  @override
+  String get connect => 'Connect';
+  @override
+  String get disconnect => 'Disconnect';
+  @override
+  String get cancel => 'Cancel';
+  @override
+  String get noProfile => 'No profile yet';
+  @override
+  String get chooseProfile => 'Add a profile';
+  @override
+  String get thisPhone => 'This phone';
+  @override
+  String get internet => 'Internet';
+  @override
+  String get sent => 'Sent';
+  @override
+  String get received => 'Received';
+  @override
+  String direct(String n) => '$n reached directly';
+  @override
+  String blocked(String n) => '$n refused';
+  @override
+  String get vpnDenied => 'Novra needs permission to set up a VPN on this phone.';
+  @override
+  String stage(String type) => _stagesEn[type] ?? type;
+
+  @override
+  String get noProfilesTitle => 'No way out yet';
+  @override
+  String get noProfilesBody =>
+      'A profile is a way to reach the internet. Paste a novra:// link you were given, or make a free WARP profile.';
+  @override
+  String get pasteLink => 'Paste a link';
+  @override
+  String get makeWarp => 'Make a WARP profile';
+  @override
+  String get linkHint => 'novra://…';
+  @override
+  String get add => 'Add';
+  @override
+  String get badLink => 'This is not a novra:// link that can be read.';
+  @override
+  String get warpTitle => 'Make a WARP profile';
+  @override
+  String get warpBody =>
+      'A new device is registered with Cloudflare WARP, and the profile that uses it is kept on this phone. By going on you accept Cloudflare\'s terms of service for WARP.';
+  @override
+  String get make => 'Make';
+  @override
+  String get makingWarp => 'Registering with Cloudflare…';
+  @override
+  String get copyLink => 'Copy link';
+  @override
+  String get linkCopied => 'Link copied';
+  @override
+  String get linkIsSecret => 'The link holds this profile\'s keys. Share it only with someone who should use it.';
+  @override
+  String get delete => 'Delete';
+  @override
+  String deleteQuestion(String name) => 'Delete “$name”?';
+  @override
+  String get used => 'In use';
+  @override
+  String added(String name) => 'Added “$name”';
+  @override
+  String get tries => 'Tries, in order';
+
+  @override
+  String get routing => 'What goes through the tunnel';
+  @override
+  String get iranDirect => 'Reach sites inside Iran directly';
+  @override
+  String get iranDirectBody =>
+      'Banks and public services inside Iran refuse visitors from abroad. With this on, destinations inside Iran do not go through the tunnel.';
+  @override
+  String get localDirect => 'Reach the local network directly';
+  @override
+  String get localDirectBody => 'Printers, routers and other devices on your own Wi-Fi.';
+  @override
+  String get nextConnection => 'Takes effect the next time you connect.';
+  @override
+  String get language => 'Language';
+  @override
+  String get systemLanguage => 'Phone\'s';
+  @override
+  String get about => 'About';
+  @override
+  String get aboutBody =>
+      'Novra is free software under the GNU Affero General Public License, version 3 or later. It sends nothing about you anywhere.';
+  @override
+  String get version => 'Version';
+
+  @override
+  String get emptyLog => 'Nothing yet. What the engine does while connecting shows up here.';
+  @override
+  String get copyAll => 'Copy all';
+  @override
+  String get logCopied => 'Log copied';
+
+  @override
+  String get somethingWrong => 'That did not work';
+}
+
+class SFa extends S {
+  const SFa();
+
+  @override
+  String get home => 'خانه';
+  @override
+  String get profiles => 'پروفایل‌ها';
+  @override
+  String get settings => 'تنظیمات';
+  @override
+  String get log => 'گزارش';
+
+  @override
+  String state(EngineState s) => switch (s) {
+        EngineState.idle => 'وصل نیست',
+        EngineState.connecting => 'در حال وصل شدن',
+        EngineState.connected => 'وصل است',
+        EngineState.reconnecting => 'دوباره وصل می‌شود',
+        EngineState.disconnecting => 'در حال قطع شدن',
+        EngineState.failed => 'وصل نشد',
+      };
+  @override
+  String get connect => 'وصل شو';
+  @override
+  String get disconnect => 'قطع کن';
+  @override
+  String get cancel => 'انصراف';
+  @override
+  String get noProfile => 'هنوز پروفایلی نیست';
+  @override
+  String get chooseProfile => 'افزودن پروفایل';
+  @override
+  String get thisPhone => 'این گوشی';
+  @override
+  String get internet => 'اینترنت';
+  @override
+  String get sent => 'ارسال';
+  @override
+  String get received => 'دریافت';
+  @override
+  String direct(String n) => '$n مقصد مستقیم';
+  @override
+  String blocked(String n) => '$n مقصد ردشده';
+  @override
+  String get vpnDenied => 'Novra برای کار کردن باید اجازه‌ی ساختن VPN روی این گوشی را داشته باشد.';
+  @override
+  String stage(String type) => _stagesFa[type] ?? type;
+
+  @override
+  String get noProfilesTitle => 'هنوز راهی نداری';
+  @override
+  String get noProfilesBody =>
+      'پروفایل یعنی یک راه برای رسیدن به اینترنت. لینک novra:// را که به تو داده‌اند بچسبان، یا یک پروفایل رایگان WARP بساز.';
+  @override
+  String get pasteLink => 'چسباندن لینک';
+  @override
+  String get makeWarp => 'ساختن پروفایل WARP';
+  @override
+  String get linkHint => 'novra://…';
+  @override
+  String get add => 'افزودن';
+  @override
+  String get badLink => 'این یک لینک novra:// خوانا نیست.';
+  @override
+  String get warpTitle => 'ساختن پروفایل WARP';
+  @override
+  String get warpBody =>
+      'یک دستگاه تازه نزد Cloudflare WARP ثبت می‌شود و پروفایلش روی همین گوشی می‌ماند. با ادامه دادن، شرایط استفاده‌ی Cloudflare برای WARP را می‌پذیری.';
+  @override
+  String get make => 'بساز';
+  @override
+  String get makingWarp => 'در حال ثبت نزد Cloudflare…';
+  @override
+  String get copyLink => 'کپی لینک';
+  @override
+  String get linkCopied => 'لینک کپی شد';
+  @override
+  String get linkIsSecret => 'کلیدهای این پروفایل داخل لینک است. فقط به کسی بده که باید از آن استفاده کند.';
+  @override
+  String get delete => 'حذف';
+  @override
+  String deleteQuestion(String name) => '«$name» حذف شود؟';
+  @override
+  String get used => 'در حال استفاده';
+  @override
+  String added(String name) => '«$name» افزوده شد';
+  @override
+  String get tries => 'به ترتیب امتحان می‌کند';
+
+  @override
+  String get routing => 'چه چیزی از تونل برود';
+  @override
+  String get iranDirect => 'سایت‌های داخل ایران مستقیم باز شوند';
+  @override
+  String get iranDirectBody =>
+      'بانک‌ها و سرویس‌های دولتی داخل ایران به بازدیدکننده‌ی خارجی جواب نمی‌دهند. با روشن بودن این گزینه، مقصدهای داخل ایران از تونل نمی‌روند.';
+  @override
+  String get localDirect => 'شبکه‌ی محلی مستقیم باشد';
+  @override
+  String get localDirectBody => 'چاپگر، مودم و دستگاه‌های دیگرِ وای‌فای خودت.';
+  @override
+  String get nextConnection => 'از اتصال بعدی اثر می‌کند.';
+  @override
+  String get language => 'زبان';
+  @override
+  String get systemLanguage => 'زبان گوشی';
+  @override
+  String get about => 'درباره';
+  @override
+  String get aboutBody =>
+      'Novra نرم‌افزار آزاد است، با مجوز GNU Affero General Public License نسخه‌ی ۳ یا بالاتر. چیزی درباره‌ی تو به جایی نمی‌فرستد.';
+  @override
+  String get version => 'نسخه';
+
+  @override
+  String get emptyLog => 'هنوز چیزی نیست. کارهایی که موتور هنگام وصل شدن می‌کند این‌جا دیده می‌شود.';
+  @override
+  String get copyAll => 'کپی همه';
+  @override
+  String get logCopied => 'گزارش کپی شد';
+
+  @override
+  String get somethingWrong => 'نشد';
+
+  static const _digits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+
+  @override
+  String number(String latin) {
+    final out = StringBuffer();
+    for (final unit in latin.codeUnits) {
+      if (unit >= 0x30 && unit <= 0x39) {
+        out.write(_digits[unit - 0x30]);
+      } else if (unit == 0x2e) {
+        out.write('٫'); // the Persian decimal mark
+      } else {
+        out.writeCharCode(unit);
+      }
+    }
+    return out.toString();
+  }
+
+  @override
+  String byteUnit(String unit) => switch (unit) {
+        'B' => 'بایت',
+        'KB' => 'کیلوبایت',
+        'MB' => 'مگابایت',
+        'GB' => 'گیگابایت',
+        _ => 'ترابایت',
+      };
+}
