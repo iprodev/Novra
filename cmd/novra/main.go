@@ -58,8 +58,13 @@ const usage = `usage:
   novra log                         follow novrad: states and log lines
   novra settings                    print the settings
   novra settings set <name> <value> change one: socks5.listen 127.0.0.1:1081,
-                                    connect_on_start warp. They take effect
-                                    with the next connection.
+                                    connect_on_start warp, routing.direct
+                                    iran. They take effect with the next
+                                    connection.
+  novra route [-udp] <host[:port]>...
+                                    what the routing rules of the settings
+                                    make of destinations: tunnel, direct or
+                                    block, and which rule said so
   novra scan (-link LINK | -zone ZONE [-protocol novra|dnstt])
              [-c 64] [-timeout 4s] [-fingerprint NAME] [-stealth]
              [-record txt|aaaa] [-all] [-top N] <file|->
@@ -169,6 +174,8 @@ func dispatch(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		return logCmd(ctx, args[1:], stdout)
 	case "settings":
 		return settingsCmd(ctx, args[1:], stdout)
+	case "route":
+		return routeCmd(ctx, args[1:], stdout)
 	case "scan":
 		return scanCmd(ctx, args[1:], stdin, stdout, stderr)
 	case "link":

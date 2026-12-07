@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/netip"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,8 +19,10 @@ import (
 	"github.com/iprodev/novra/internal/config"
 	"github.com/iprodev/novra/internal/control"
 	"github.com/iprodev/novra/internal/engine"
+	"github.com/iprodev/novra/internal/router"
 	"github.com/iprodev/novra/internal/service"
 	"github.com/iprodev/novra/internal/store"
+	"github.com/iprodev/novra/internal/transport"
 	"github.com/iprodev/novra/internal/version"
 )
 
@@ -331,6 +334,54 @@ func statusCmd(ctx context.Context, args []string, stdout io.Writer) error {
 	if status.StateName != engine.StateIdle.String() && status.StateName != engine.StateFailed.String() {
 		fmt.Fprintf(stdout, "streams: %d opened, %d failed; %s sent, %s received\n",
 			status.StreamsOpened, status.StreamsFailed, bytesText(status.BytesSent), bytesText(status.BytesReceived))
+		if status.Direct+status.Blocked > 0 {
+			fmt.Fprintf(stdout, "routing: %d reached directly, %d refused\n", status.Direct, status.Blocked)
+		}
+	}
+	return nil
+}
+
+// routeCmd says what the routing rules of the settings make of
+// destinations, without connecting anything.
+func routeCmd(ctx context.Context, args []string, stdout io.Writer) error {
+	fs := flag.NewFlagSet("route", flag.ContinueOnError)
+	dir := dirFlag(fs)
+	udp := fs.Bool("udp", false, "")
+	if err := cli.Parse(fs, args, 1, 64, ""); err != nil {
+		return err
+	}
+	a, err := openAPI(ctx, *dir)
+	if err != nil {
+		return err
+	}
+	defer a.close()
+	var settings config.Settings
+	if err := a.call(ctx, control.MethodSettingsGet, nil, &settings); err != nil {
+		return err
+	}
+	rules, err := router.New(settings.Routing)
+	if err != nil {
+		return fmt.Errorf("routing.%w", err)
+	}
+	network := "tcp"
+	if *udp {
+		network = "udp"
+	}
+	for _, arg := range fs.Args() {
+		var dst transport.Address
+		var err error
+		// The port matters to few rules; where none is given, 443 is
+		// what most destinations are asked on.
+		if ip, ipErr := netip.ParseAddr(arg); ipErr == nil {
+			dst = transport.AddressFromAddrPort(netip.AddrPortFrom(ip, 443))
+		} else if dst, err = transport.ParseAddress(arg); errors.Is(err, transport.ErrMissingPort) {
+			dst, err = transport.ParseAddress(arg + ":443")
+		}
+		if err != nil {
+			return cli.Bad("%s: %v", arg, err)
+		}
+		d := rules.Route(network, dst)
+		fmt.Fprintf(stdout, "%s %s: %s (%s)\n", network, dst, d.Action, d.Why)
 	}
 	return nil
 }
@@ -420,17 +471,37 @@ func settingsCmd(ctx context.Context, args []string, stdout io.Writer) error {
 // names, such as socks5.listen, set to value. The value is read as JSON
 // where that fits the setting, and as the text itself where it does not,
 // so that text needs no quotation marks, also when it is a number: a
-// profile may be called 7. Names are the ones novra settings prints.
+// profile may be called 7. Where the setting is a list of texts, the
+// value may name them with commas between, and nothing for none:
+// routing.direct iran,private. Names are the ones novra settings prints.
 func withSetting(settings config.Settings, path, value string) (config.Settings, error) {
 	var parsed any
 	if json.Unmarshal([]byte(value), &parsed) != nil {
 		parsed = value
 	}
 	changed, err := setIn(settings, path, parsed)
-	if _, isText := parsed.(string); err != nil && !isText {
+	if err == nil {
+		return changed, nil
+	}
+	if _, isText := parsed.(string); !isText {
 		if as, textErr := setIn(settings, path, value); textErr == nil {
 			return as, nil
 		}
+	}
+	// As a list. What is wrong with the list is said when the setting
+	// takes lists; otherwise the first complaint stands.
+	list := []any{}
+	for _, item := range strings.Split(value, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			list = append(list, item)
+		}
+	}
+	as, listErr := setIn(settings, path, list)
+	if listErr == nil {
+		return as, nil
+	}
+	if !strings.Contains(listErr.Error(), "cannot unmarshal") && !strings.Contains(listErr.Error(), "there is no setting") {
+		return changed, listErr
 	}
 	return changed, err
 }

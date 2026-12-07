@@ -57,14 +57,26 @@ Not there yet: `scan.start` and `scan.cancel`.
   "streams_opened": 12,
   "streams_failed": 1,
   "bytes_sent": 48211,
-  "bytes_received": 1930442
+  "bytes_received": 1930442,
+  "direct": 3,
+  "blocked": 0
 }
 ```
 
 `state` is one of `idle`, `connecting`, `connected`, `reconnecting`,
 `disconnecting`, `failed`. `error` says why the engine failed, or why it is
 reconnecting. Fields that have nothing to say are left out. The counters are
-of what applications sent through the tunnel since the engine left `idle`.
+of what applications sent through the tunnel since the engine left `idle`;
+`direct` and `blocked` count the destinations the routing rules had reached
+directly, or refused.
+
+## Settings
+
+The settings are one object, read and written whole; its sections are
+described in the [architecture](ARCHITECTURE.md#12-configuration), and
+`routing` in [its own section](ARCHITECTURE.md#53-router). Settings that
+cannot be used are refused with code 4 and say which setting it was; a
+routing list whose file cannot be read is said by `engine.connect`.
 
 ## Notifications
 

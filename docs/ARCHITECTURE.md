@@ -208,10 +208,72 @@ results. DNS never leaks to the local network while connected.
 
 ### 5.3 Router
 
-Rules match on domain (from SNI or HTTP `Host` sniffing), IP/CIDR, port, and on
-Android also the app. Actions are `tunnel`, `direct` or `block`. A bundled,
-updatable list sends domestic destinations `direct`, so banking and government
-sites that refuse foreign IPs keep working.
+The router (`internal/router`, implemented) sits between the ingress and the
+chain and decides what happens to each destination an application asks for:
+`tunnel` (through the chain), `direct` (from this device's own network) or
+`block` (refused; a SOCKS5 client is told "not allowed by ruleset").
+
+It decides by the `routing` section of the settings (§12):
+
+```json
+"routing": {
+  "rules": [
+    { "domain_suffix": ["ads.example"], "action": "block" },
+    { "network": "udp", "port": ["443"], "action": "block" },
+    { "list": ["work"], "port": ["22", "8000-8100"], "action": "direct" }
+  ],
+  "direct": ["iran", "private"],
+  "lists": { "work": "/path/to/work.txt" },
+  "default": "tunnel"
+}
+```
+
+- **Rules** are looked at in order and the first that fits decides. A rule
+  fits a destination that is one of those it names — by `domain` (the name as
+  it is), `domain_suffix` (the name and every name under it), `ip` (addresses
+  and prefixes) or `list` — on one of its `port`s, over its `network` (`tcp`
+  or `udp`). What a rule does not say, it does not ask.
+- **`direct`** names lists whose destinations are reached directly. It is the
+  short way to write the rule most people want, and is looked at after the
+  rules.
+- **`default`** is what happens to what no rule fits: `tunnel` unless said
+  otherwise. With `"default": "direct"` only what the rules name goes through
+  the tunnel.
+- **Lists.** Two come with Novra. `iran` holds the destinations inside Iran:
+  the names under `.ir` and `.ایران`, and the addresses the regional
+  registries list as allocated or assigned there (§16.1). Banks and public
+  services there refuse visitors from abroad, and reaching them directly is
+  also faster. `private` holds what is not on the internet at all: this
+  device, the local network (RFC 1918, 6598, 3927, 4193, 4291), and the names
+  `localhost`, `.local` and `.home.arpa`. A list of the user's own is a file:
+  one name, address or prefix on a line, `#` for comments. Lists are read
+  when a connection is made; nothing is ever fetched.
+
+With no rules everything goes through the tunnel, which is how a fresh
+installation behaves: the domestic bypass is a choice, `novra settings set
+routing.direct iran`. `novra route <host>` says what the rules make of a
+destination without connecting anything.
+
+**A name is compared with names and an address with addresses.** Nothing is
+looked up to decide: a rule about addresses does not fit a destination given
+by name. Looking the name up from here would tell the local network every
+name that is asked for, and where names are answered falsely would decide by
+a false answer. So a client that sends names (`socks5h`) is routed by the
+names in the rules and lists, and one that sends addresses by the addresses.
+An ingress that only ever sees addresses (TUN, planned) reads the name from
+what the application sends first — the server name of a TLS ClientHello or
+the `Host` of an HTTP request (`router.Name`, implemented) — and a rule fits
+if it fits the address or that name. With Encrypted ClientHello the name
+found is the one sent in the clear, not the real one. UDP flows are routed by
+address and port only.
+
+What is reached directly does not wait for the tunnel: it works while the
+engine is connecting or reconnecting. A name reached directly is looked up by
+the system's resolver, as any direct connection is. Putting `private` in
+`direct` on a proxy other devices can use lets them reach this device's own
+services and its local network through it.
+
+On Android the router will also match on the app (planned).
 
 ---
 
@@ -746,12 +808,14 @@ in a second versioned schema (`config.Settings`):
   "socks5": { "listen": "127.0.0.1:1080" },
   "connect_on_start": "home-dns",
   "health": { "targets": ["1.1.1.1:443", "8.8.8.8:443"], "interval_s": 60 },
-  "reconnect": { "give_up_after_s": 0 }
+  "reconnect": { "give_up_after_s": 0 },
+  "routing": { "direct": ["iran"] }
 }
 ```
 
 `socks5.listen` may be `"off"`; an address other devices can reach needs
-`username` and `password`. They take effect with the next connection.
+`username` and `password`. `routing` is described in §5.3; empty, everything
+goes through the tunnel. They take effect with the next connection.
 
 **The store** (`internal/store`) is one directory, `novra` in the user's
 configuration directory unless another is named: a file for each profile,
@@ -839,7 +903,7 @@ internal/
   hostdns/          host name lookups on Android, where Go finds no resolver
   netstack/         the user-space TCP/IP stack (gVisor) as exits use it; TUN later
   ingress/          tun, httpproxy
-  router/           rules and decisions
+  router/           rules, lists and decisions; the name in a first packet
   discovery/        ladder
   engine/           actor, state machine, lifecycle, health, memory of chains
   control/          JSON-RPC API: server, client, in-process calls
@@ -896,6 +960,16 @@ in tests alone, as the server the MASQUE client is tested against. The
 HTTP/2 of `golang.org/x/net` carries DNS over HTTPS and the MASQUE tunnel
 over HTTP/2.
 
+Data that ships inside the binaries:
+
+| Data | Use | Source and licence |
+|------|-----|--------------------|
+| Address prefixes registered in Iran | the `iran` routing list (§5.3) | [ipverse/country-ip-blocks](https://github.com/ipverse/country-ip-blocks), aggregated from the registries' delegation statistics; CC0 1.0 |
+
+The copy in `internal/router/lists/iran.txt` says when it was taken. It is
+refreshed with releases, by hand; a user who needs a newer one names a file
+of their own in the settings.
+
 ### 16.2 Specifications implemented
 
 RFC 1035 (DNS), RFC 6891 (EDNS(0)), RFC 7766 (DNS over TCP), RFC 7858 (DoT),
@@ -949,7 +1023,8 @@ Novra is licensed under **AGPL-3.0-or-later**.
 
 ## 18. Security and privacy
 
-- No telemetry, no analytics, no remote configuration.
+- No telemetry, no analytics, no remote configuration. The routing lists are
+  part of the binary or files of the user's; none is fetched.
 - Profiles and keys are stored with owner-only permissions.
 - Threat model: an on-path censor with DPI, active probing, resolver
   hijacking, IP blocking and throttling. Out of scope: a compromised device.
@@ -979,7 +1054,7 @@ Novra is licensed under **AGPL-3.0-or-later**.
 | **M3c**   | `warp-masque` exit over HTTP/3 (QUIC, with the HTTP/3 it needs written out; pinned endpoint key; reopening; a check that the tunnel carries data); MASQUE key enrolment and `novra warp register -masque`. | done |
 | **M3d**   | One device for every WARP exit: one registration, one link with a chain for each, and exits that move the device between its two keys through the API. MASQUE over HTTP/2 (`warp-masque-h2`). A scan for MASQUE endpoints, and `novra warp prefer`. The HTTP/2 exit and the move between keys are tested against stand-ins, not yet against Cloudflare. | done |
 | **M4a**   | The engine as an actor (connecting, validating, watching, reconnecting); memory of which chain connects on which network; profile and settings store; control API over a Unix socket; `novrad`; `novra profile`, `up`, `down`, `status`, `log`, `settings`; `novra connect` on the same engine. | done |
-| **M4b**   | Router: rules by domain, address and port, with a domestic bypass.                       |        |
+| **M4b**   | Router: rules by name, address, list, port and network, with actions `tunnel`, `direct` and `block`; the lists `iran` (domestic bypass) and `private`, and lists of the user's own; `novra route`; the name in a TLS ClientHello or an HTTP request, for the TUN ingress to come. | done |
 | **M4c**   | TUN ingress with netstack; DNS inside the tunnel.                                        |        |
 | **M5**    | Android: Kotlin shim, gomobile bindings, Flutter UI (Persian and English, RTL).         |        |
 | **M6**    | `quic` session; connection ladder; desktop UI; OpenWrt packaging; installer script.     |        |
