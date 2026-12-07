@@ -42,6 +42,29 @@ jobs:
         run: make android-apk ANDROID_ABIS=android/arm64,android/amd64 ANDROID_APKS=android-arm64,android-x64
       - name: what was built
         run: ls -l app/build/app/outputs/flutter-apk/ && unzip -l app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk | grep -E "\.so$|classes"
+      - name: an emulator
+        run: |
+          set -euo pipefail
+          # The runner's user may use the machine's virtualisation.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-34;default;x86_64"
+          "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
+          echo no | "$tools/avdmanager" create avd --force -n novra -k "$image" > /dev/null
+          nohup "$ANDROID_HOME/emulator/emulator" -avd novra -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb="$ANDROID_HOME/platform-tools/adb"
+          timeout 300 "$adb" wait-for-device
+          for _ in $(seq 1 150); do
+            [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            sleep 2
+          done
+          [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -n 40 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          echo "Android $("$adb" shell getprop ro.build.version.release | tr -d '\r') is up"
+      - name: the app on the emulator
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/android-e2e.sh app/build/app/outputs/flutter-apk/app-x86_64-release.apk
 
   build:
     needs: check
