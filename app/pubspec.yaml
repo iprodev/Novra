@@ -1,0 +1,27 @@
+name: novra
+description: "Novra for Android"
+publish_to: 'none'
+
+# The release workflow sets both from the version being released.
+version: 0.0.0+1
+
+environment:
+  sdk: ^3.14.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  fonts:
+    # Vazirmatn 33.0.3, SIL Open Font License 1.1 (assets/fonts/OFL.txt).
+    - family: Vazirmatn
+      fonts:
+        - asset: assets/fonts/Vazirmatn.ttf

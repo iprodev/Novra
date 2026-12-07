@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:novra/control.dart';
+
+/// What the engine itself answered, written by its own test
+/// (mobile/contract_test.go). The stand-in below starts from it, so that
+/// the app is tested with the shapes the engine sends.
+final Map<String, Object?> engineAnswers =
+    (jsonDecode(File('test/fixtures/api.json').readAsStringSync()) as Map).cast<String, Object?>();
+
+Map<String, Object?> _answer(String name) =>
+    (jsonDecode(jsonEncode(engineAnswers[name])) as Map).cast<String, Object?>();
+
+/// An engine and a phone for tests: it keeps profiles and settings as the
+/// real ones do, and connects at once unless told otherwise.
+class FakeControl implements Control {
+  final calls = <String>[];
+  final prefs = <String, String>{};
+  final profiles = <Map<String, Object?>>[];
+  Map<String, Object?> settings = _answer('settings.get, new');
+  Map<String, Object?> status = {..._answer('engine.status, new'), 'version': 'novra test'};
+  String? opened;
+  bool denyVpn = false;
+  bool warpDown = false;
+  // Events are delivered as they are sent, so that a test sees what an
+  // event did without waiting for it.
+  final _events = StreamController<Map<String, Object?>>.broadcast(sync: true);
+
+  void emit(Map<String, Object?> event) => _events.add(event);
+
+  void setState(String state, {String chain = '', String error = ''}) {
+    status = {...status, 'state': state, 'chain': chain, 'error': error};
+    emit({'status': status});
+  }
+
+  Object? _copy(Object? v) => jsonDecode(jsonEncode(v));
+
+  @override
+  Future<Object?> call(String method, [Map<String, Object?>? params]) async {
+    calls.add(method);
+    switch (method) {
+      case 'engine.status':
+        return _copy(status);
+      case 'profiles.list':
+        return _copy(profiles);
+      case 'settings.get':
+        return _copy(settings);
+      case 'settings.put':
+        settings = (_copy(params!['settings']) as Map).cast<String, Object?>();
+        return null;
+      case 'profiles.import':
+        final link = '${params!['link']}';
+        if (!link.startsWith('novra://')) throw ControlError(ControlError.invalid, 'config: invalid profile: not a link');
+        return _add(link.substring('novra://'.length), 'relay > noise-kcp > dns > dns');
+      case 'warp.register':
+        if (warpDown) throw ControlError(-32603, 'warp: the API did not answer');
+        final added = _add('warp', 'warp-wg > direct');
+        (profiles.last['chains'] as List)
+          ..add('warp-masque > direct')
+          ..add('warp-masque-h2 > direct');
+        profiles.last['name'] = 'WARP';
+        return {...added, 'name': 'WARP'};
+      case 'profiles.delete':
+        profiles.removeWhere((p) => p['id'] == params!['id']);
+        return null;
+      case 'profiles.link':
+        return {'link': 'novra://${params!['id']}'};
+    }
+    throw ControlError(-32601, 'there is no method "$method"');
+  }
+
+  Map<String, Object?> _add(String id, String chain) {
+    var free = id;
+    for (var n = 2; profiles.any((p) => p['id'] == free); n++) {
+      free = '$id-$n';
+    }
+    profiles.add({
+      'id': free,
+      'name': free,
+      'chains': [chain],
+    });
+    return {'id': free, 'name': free};
+  }
+
+  @override
+  Stream<Map<String, Object?>> get events => _events.stream;
+
+  @override
+  Future<void> connect(String profile) async {
+    calls.add('connect $profile');
+    if (denyVpn) throw ControlError(ControlError.denied, 'denied');
+    final chain = '${(profiles.firstWhere((p) => p['id'] == profile)['chains'] as List).first}';
+    status = {...status, 'profile': profile, 'bytes_sent': 1536, 'bytes_received': 5 * 1024 * 1024};
+    setState('connected', chain: chain);
+  }
+
+  @override
+  Future<void> disconnect() async {
+    calls.add('disconnect');
+    setState('idle');
+  }
+
+  @override
+  Future<String?> pref(String key) async => prefs[key];
+
+  @override
+  Future<void> setPref(String key, String value) async => prefs[key] = value;
+
+  @override
+  Future<String?> initialLink() async => opened;
+}
