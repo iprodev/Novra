@@ -125,7 +125,7 @@ func openH2(ctx context.Context, stream net.Conn, cfg Config) (*H2, error) {
 	conn.SetReadDeadline(time.Now().Add(wait))
 	n, err := conn.Read(first)
 	conn.SetReadDeadline(time.Time{})
-	if n == 0 && err != nil && !errors.Is(err, os.ErrDeadlineExceeded) {
+	if n == 0 && err != nil && !timedOut(err) {
 		return nil, streamError(ctx, err)
 	}
 
@@ -185,6 +185,18 @@ func openH2(ctx context.Context, stream net.Conn, cfg Config) (*H2, error) {
 	go t.write()
 	go t.read(cfg)
 	return t, nil
+}
+
+// timedOut reports whether a read ended because its deadline passed. The
+// stream may be of any kind (a connection of the system's, a stream of a
+// session, a connection inside another tunnel) and each kind has an error
+// of its own for this; what they share is that they say so when asked.
+func timedOut(err error) bool {
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		return true
+	}
+	var ne net.Error
+	return errors.As(err, &ne) && ne.Timeout()
 }
 
 // readNoter is a TLS connection that begins with what was already read of
