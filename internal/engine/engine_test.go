@@ -1,0 +1,772 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package engine
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/iprodev/novra/internal/carrier"
+	"github.com/iprodev/novra/internal/config"
+	"github.com/iprodev/novra/internal/testpeer"
+	"github.com/iprodev/novra/internal/transport"
+)
+
+// registryOf returns a registry with the direct carrier and the stand-in
+// exits of a test.
+func registryOf(t *testing.T, w *testpeer.Exits) *transport.Registry {
+	t.Helper()
+	reg := transport.NewRegistry()
+	for _, spec := range []transport.Spec{carrier.DirectSpec, w.Spec()} {
+		if err := reg.Register(spec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return reg
+}
+
+// profileOf returns a profile with one chain for each name.
+func profileOf(names ...string) config.Profile {
+	return testpeer.ExitsProfile("test", names...)
+}
+
+// settingsFor returns settings for tests: a proxy on a port of the
+// system's choosing, and a health check to a name the fake exits answer.
+func settingsFor() config.Settings {
+	s := config.DefaultSettings()
+	s.SOCKS5.Listen = "127.0.0.1:0"
+	s.Health.Targets = []string{"health.test:443"}
+	return s
+}
+
+// memoryOf is a Memory in a map.
+type memoryOf struct {
+	mu   sync.Mutex
+	m    map[string]string
+	said []string
+}
+
+func (m *memoryOf) Recall(profile, network string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.m[profile+"@"+network]
+}
+
+func (m *memoryOf) Remember(profile, network, chain string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.m == nil {
+		m.m = map[string]string{}
+	}
+	m.m[profile+"@"+network] = chain
+	m.said = append(m.said, profile+"@"+network+"="+chain)
+	return nil
+}
+
+// running starts an engine for a test, with waits cut short, and stops it
+// when the test ends.
+func running(t *testing.T, w *testpeer.Exits, change func(*Config)) *Engine {
+	t.Helper()
+	cfg := Config{Registry: registryOf(t, w), Network: func() string { return "net-1" }}
+	if change != nil {
+		change(&cfg)
+	}
+	e := New(cfg)
+	e.retryFirst, e.recheckAfter, e.probeTimeout = 20*time.Millisecond, 20*time.Millisecond, 200*time.Millisecond
+	e.healthInterval = 80 * time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		e.Run(ctx)
+		close(done)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			t.Error("the engine did not stop")
+		}
+		if n := w.Open(); n != 0 {
+			t.Errorf("%d stages were left open", n)
+		}
+	})
+	return e
+}
+
+// await waits for the engine to be in a state, and returns its status.
+func await(t *testing.T, e *Engine, want State) Status {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		s := e.Status()
+		if s.State == want {
+			return s
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the engine is %s (%s), not %s", s.State, s.Error, want)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// throughProxy opens a stream to dst through a SOCKS5 proxy and returns
+// it, or the reply code the proxy refused with.
+func throughProxy(t *testing.T, proxy, dst string) (net.Conn, byte) {
+	t.Helper()
+	conn, err := net.Dial("tcp", proxy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn.SetDeadline(time.Now().Add(10 * time.Second))
+	host, port, _ := strings.Cut(dst, ":")
+	var p uint16
+	fmt.Sscan(port, &p)
+	request := []byte{5, 1, 0, 5, 1, 0, 3, byte(len(host))}
+	request = append(request, host...)
+	request = append(request, byte(p>>8), byte(p))
+	conn.Write(request)
+	reply := make([]byte, 2+10)
+	if _, err := io.ReadFull(conn, reply); err != nil {
+		conn.Close()
+		t.Fatalf("the proxy's answer: %v", err)
+	}
+	if reply[3] != 0 {
+		conn.Close()
+		return nil, reply[3]
+	}
+	return conn, 0
+}
+
+func TestConnectAndDisconnect(t *testing.T) {
+	ctx := context.Background()
+	w := testpeer.NewExits()
+	e := running(t, w, nil)
+	if s := e.Status(); s.State != StateIdle || s.StateName != "idle" || s.Profile != "" {
+		t.Fatalf("a new engine: %+v", s)
+	}
+
+	if err := e.Connect(ctx, profileOf("a"), settingsFor(), ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	s := await(t, e, StateConnected)
+	if s.Profile != "test" || s.Name != "Test" || s.Chain != "fake-a > direct" || s.Network != "net-1" || s.Error != "" || s.SOCKS5 == "" {
+		t.Errorf("connected: %+v", s)
+	}
+
+	// Applications reach the far end through the proxy, and are counted.
+	conn, code := throughProxy(t, s.SOCKS5, "echo.test:80")
+	if conn == nil {
+		t.Fatalf("the proxy refused with %d", code)
+	}
+	message := bytes.Repeat([]byte("novra "), 500)
+	go conn.Write(message)
+	got := make([]byte, len(message))
+	if _, err := io.ReadFull(conn, got); err != nil || !bytes.Equal(got, message) {
+		t.Fatalf("the echo: %v", err)
+	}
+	conn.Close()
+	if _, code := throughProxy(t, s.SOCKS5, "refused.test:80"); code != byte(transport.DialConnectionRefused) {
+		t.Errorf("a refusal at the far end came back as %d", code)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for s = e.Status(); s.BytesSent != uint64(len(message)) || s.BytesReceived != uint64(len(message)); s = e.Status() {
+		if time.Now().After(deadline) {
+			t.Fatalf("counters: %+v", s)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	// One stream opened and one refused. The streams the engine opens
+	// itself, to see that the chain carries traffic, are not counted.
+	if s.StreamsOpened != 1 || s.StreamsFailed != 1 {
+		t.Errorf("streams: %d opened, %d failed", s.StreamsOpened, s.StreamsFailed)
+	}
+
+	// What is connected cannot be connected again.
+	if err := e.Connect(ctx, profileOf("a"), settingsFor(), ConnectOptions{}); !errors.Is(err, ErrInvalidTransition) {
+		t.Errorf("connecting twice: %v", err)
+	}
+
+	proxy := s.SOCKS5
+	if err := e.Disconnect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Disconnect returns when it is done: idle, the proxy gone, the
+	// chain closed.
+	if s := e.Status(); s.State != StateIdle || s.Profile != "" || s.Chain != "" || s.SOCKS5 != "" {
+		t.Errorf("after disconnecting: %+v", s)
+	}
+	if conn, err := net.DialTimeout("tcp", proxy, time.Second); err == nil {
+		conn.Close()
+		t.Error("the proxy still listens")
+	}
+	if n := w.Open(); n != 0 {
+		t.Errorf("%d stages are open", n)
+	}
+	if err := e.Disconnect(ctx); !errors.Is(err, ErrInvalidTransition) {
+		t.Errorf("disconnecting what is idle: %v", err)
+	}
+
+	// And it connects again, with the counters at zero.
+	if err := e.Connect(ctx, profileOf("a"), settingsFor(), ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if s := await(t, e, StateConnected); s.BytesSent != 0 || s.StreamsFailed != 0 {
+		t.Errorf("counters of a new connection: %+v", s)
+	}
+
+	// What is not a profile or not settings is not taken.
+	if err := e.Connect(ctx, config.Profile{}, settingsFor(), ConnectOptions{}); !errors.Is(err, config.ErrInvalid) {
+		t.Errorf("no profile: %v", err)
+	}
+	if err := e.Connect(ctx, profileOf("a"), config.Settings{}, ConnectOptions{}); !errors.Is(err, config.ErrInvalid) {
+		t.Errorf("no settings: %v", err)
+	}
+}
+
+// The chain that connected is tried first the next time, on the network it
+// connected on; the others follow in the profile's order.
+func TestTheChainThatConnectedIsTriedFirst(t *testing.T) {
+	ctx := context.Background()
+	w := testpeer.NewExits()
+	memory := &memoryOf{}
+	network := "net-1"
+	e := running(t, w, func(c *Config) {
+		c.Memory = memory
+		c.Network = func() string { return network }
+	})
+	p := profileOf("a", "b", "c")
+	connect := func(want string) {
+		t.Helper()
+		if err := e.Connect(ctx, p, settingsFor(), ConnectOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		if s := await(t, e, StateConnected); s.Chain != "fake-"+want+" > direct" {
+			t.Fatalf("connected over %s, want %s", s.Chain, want)
+		}
+	}
+	again := func() {
+		t.Helper()
+		if err := e.Disconnect(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// The first time, in the profile's order: a fails, b connects.
+	w.Break("a", true)
+	connect("b")
+	if got := w.Builds(); got != "a b" {
+		t.Errorf("built %q", got)
+	}
+	if want := "test@net-1=" + p.Chains[1].Digest(); len(memory.said) != 1 || memory.said[0] != want {
+		t.Errorf("remembered %v, want %s", memory.said, want)
+	}
+	// The second time, b at once, though a is first in the profile and
+	// works again.
+	again()
+	w.Break("a", false)
+	connect("b")
+	if got := w.Builds(); got != "b" {
+		t.Errorf("built %q", got)
+	}
+	// When what is remembered fails, the others in their order; and
+	// what connects then is what is remembered.
+	again()
+	w.Break("b", true)
+	w.Break("a", true)
+	connect("c")
+	if got := w.Builds(); got != "b a c" {
+		t.Errorf("built %q", got)
+	}
+	again()
+	connect("c")
+	if got := w.Builds(); got != "c" {
+		t.Errorf("built %q", got)
+	}
+	// Another network has a memory of its own, and starts from the
+	// profile's order.
+	again()
+	network = "net-2"
+	w.Break("a", false)
+	connect("a")
+	if got := w.Builds(); got != "a" {
+		t.Errorf("on another network, built %q", got)
+	}
+	again()
+	network = "net-1"
+	connect("c")
+	// The same chains in another order are the same chains.
+	again()
+	turned := profileOf("b", "a", "c")
+	if err := e.Connect(ctx, turned, settingsFor(), ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if s := await(t, e, StateConnected); s.Chain != "fake-c > direct" {
+		t.Errorf("with the profile turned round, connected over %s", s.Chain)
+	}
+	if !reflect.DeepEqual(order(turned.Chains, turned.Chains[2].Digest()), []int{2, 0, 1}) ||
+		!reflect.DeepEqual(order(turned.Chains, "nothing"), []int{0, 1, 2}) || !reflect.DeepEqual(order(turned.Chains, ""), []int{0, 1, 2}) {
+		t.Error("the order of chains")
+	}
+}
+
+func TestFailed(t *testing.T) {
+	ctx := context.Background()
+	w := testpeer.NewExits()
+	e := running(t, w, nil)
+	w.Break("a", true)
+	w.Silence("b", true)
+	settings := settingsFor()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings.SOCKS5.Listen = ln.Addr().String()
+	ln.Close()
+
+	// One round, and then the reasons: a chain that cannot be built, and
+	// one that is up and carries nothing.
+	if err := e.Connect(ctx, profileOf("a", "b"), settings, ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	s := await(t, e, StateFailed)
+	for _, want := range []string{"no chain could connect", "chain 0: ", "a is broken", "chain 1: fake-b > direct is up and carries nothing", "no stream to health.test:443"} {
+		if !strings.Contains(s.Error, want) {
+			t.Errorf("the reasons lack %q: %s", want, s.Error)
+		}
+	}
+	if s.Profile != "test" || s.Chain != "" || s.SOCKS5 != "" || w.Builds() != "a b" {
+		t.Errorf("failed: %+v", s)
+	}
+	// Nothing is left up: the proxy's address is free, the chains closed.
+	if n := w.Open(); n != 0 {
+		t.Errorf("%d stages are open", n)
+	}
+	held, err := net.Listen("tcp", settings.SOCKS5.Listen)
+	if err != nil {
+		t.Fatalf("the proxy's address is not free: %v", err)
+	}
+
+	// Connecting again from there is allowed. With the proxy's address
+	// taken it fails at once, and says so to the caller too.
+	err = e.Connect(ctx, profileOf("a", "b"), settings, ConnectOptions{})
+	if err == nil || !strings.Contains(err.Error(), "the SOCKS5 proxy cannot listen") {
+		t.Errorf("connecting with the proxy's address taken: %v", err)
+	}
+	if s := e.Status(); s.State != StateFailed || !strings.Contains(s.Error, "cannot listen") {
+		t.Errorf("after that: %+v", s)
+	}
+	held.Close()
+
+	// Disconnecting clears the failure.
+	if err := e.Disconnect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if s := e.Status(); s.State != StateIdle || s.Error != "" || s.Profile != "" {
+		t.Errorf("after disconnecting a failure: %+v", s)
+	}
+	// And with the chains mended it connects.
+	w.Silence("b", false)
+	if err := e.Connect(ctx, profileOf("a", "b"), settings, ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if s := await(t, e, StateConnected); s.Chain != "fake-b > direct" || s.SOCKS5 != settings.SOCKS5.Listen {
+		t.Errorf("connected: %+v", s)
+	}
+}
+
+func TestKeepTrying(t *testing.T) {
+	ctx := context.Background()
+	w := testpeer.NewExits()
+	e := running(t, w, nil)
+	w.Break("a", true)
+	if err := e.Connect(ctx, profileOf("a"), settingsFor(), ConnectOptions{KeepTrying: true}); err != nil {
+		t.Fatal(err)
+	}
+	// Round after round, and the proxy is up meanwhile: what dials
+	// through it is told there is no connection.
+	deadline := time.Now().Add(5 * time.Second)
+	for strings.Count(w.Builds(), "a") < 1 || e.Status().SOCKS5 == "" {
+		if time.Now().After(deadline) {
+			t.Fatal("no attempts")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if rounds := strings.Count(w.Builds(), "a"); rounds < 2 {
+		t.Errorf("%d more rounds in a tenth of a second", rounds)
+	}
+	s := e.Status()
+	if s.State != StateConnecting {
+		t.Fatalf("while trying: %+v", s)
+	}
+	if _, code := throughProxy(t, s.SOCKS5, "echo.test:80"); code != byte(transport.DialNetworkUnreachable) {
+		t.Errorf("a dial with no connection came back as %d", code)
+	}
+	w.Break("a", false)
+	await(t, e, StateConnected)
+
+	// Disconnecting ends the trying, too.
+	if err := e.Disconnect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	w.Break("a", true)
+	if err := e.Connect(ctx, profileOf("a"), settingsFor(), ConnectOptions{KeepTrying: true}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if err := e.Disconnect(ctx); err != nil || e.Status().State != StateIdle {
+		t.Fatalf("disconnecting while trying: %v, %s", err, e.Status().State)
+	}
+	w.Builds()
+	time.Sleep(100 * time.Millisecond)
+	if got := w.Builds(); got != "" {
+		t.Errorf("built %q after disconnecting", got)
+	}
+}
+
+// A connection that stops carrying traffic is noticed, and made again.
+func TestALostConnectionIsMadeAgain(t *testing.T) {
+	ctx := context.Background()
+	w := testpeer.NewExits()
+	e := running(t, w, nil)
+	sub := e.Subscribe()
+	defer sub.Cancel()
+	if err := e.Connect(ctx, profileOf("a", "b"), settingsFor(), ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	s := await(t, e, StateConnected)
+	proxy := s.SOCKS5
+	w.Builds()
+
+	// The tunnel goes quiet. Nothing dials, so it is the engine's own
+	// check that finds out; a goes on failing and b takes over, with the
+	// proxy where it was.
+	w.Silence("a", true)
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if s = e.Status(); s.State == StateConnected && s.Chain == "fake-b > direct" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("after the tunnel went quiet: %+v", s)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if s.SOCKS5 != proxy {
+		t.Errorf("the proxy moved from %s to %s", proxy, s.SOCKS5)
+	}
+	if conn, code := throughProxy(t, proxy, "echo.test:80"); conn == nil {
+		t.Errorf("the proxy refused with %d", code)
+	} else {
+		conn.Close()
+	}
+	if got := w.Builds(); got != "a b" {
+		t.Errorf("built %q", got)
+	}
+	if n := w.Open(); n != 1 { // b; a was closed when it was lost
+		t.Errorf("%d stages are open", n)
+	}
+
+	// The states it went through, as a subscriber saw them, and why.
+	var states []string
+	why := ""
+	for len(states) < 4 {
+		select {
+		case u := <-sub.C:
+			if u.Status != nil {
+				states = append(states, u.Status.StateName)
+				if u.Status.State == StateReconnecting {
+					why = u.Status.Error
+				}
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("saw only %v", states)
+		}
+	}
+	if strings.Join(states, " ") != "connecting connected reconnecting connected" || !strings.Contains(why, "no stream to health.test:443") {
+		t.Errorf("states %v, reconnecting because %q", states, why)
+	}
+}
+
+// With only chains that stay down, a lost connection is tried again for as
+// long as the settings say, and then the engine fails.
+func TestALostConnectionIsGivenUp(t *testing.T) {
+	ctx := context.Background()
+	w := testpeer.NewExits()
+	e := running(t, w, nil)
+	settings := settingsFor()
+	settings.Reconnect.GiveUpAfterS = 1
+	if err := e.Connect(ctx, profileOf("a"), settings, ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	await(t, e, StateConnected)
+	w.Break("a", true)
+	w.Silence("a", true)
+	lost := time.Now()
+	await(t, e, StateReconnecting)
+	s := await(t, e, StateFailed)
+	if took := time.Since(lost); took < time.Second || took > 5*time.Second {
+		t.Errorf("gave up after %v", took)
+	}
+	if !strings.Contains(s.Error, "a is broken") || s.SOCKS5 != "" || w.Open() != 0 {
+		t.Errorf("after giving up: %+v, %d stages open", s, w.Open())
+	}
+	if rounds := strings.Count(w.Builds(), "a"); rounds < 3 {
+		t.Errorf("%d rounds in a second", rounds)
+	}
+}
+
+// Dials that fail in the way a dead tunnel fails bring the check forward:
+// the engine does not wait out its interval while applications get nothing.
+func TestFailingDialsBringTheCheckForward(t *testing.T) {
+	ctx := context.Background()
+	w := testpeer.NewExits()
+	e := running(t, w, nil)
+	e.healthInterval = time.Hour
+	if err := e.Connect(ctx, profileOf("a", "b"), settingsFor(), ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	await(t, e, StateConnected)
+	w.Silence("a", true)
+	for range suspicionThreshold {
+		dctx, cancel := context.WithTimeout(ctx, 20*time.Millisecond)
+		if _, err := e.out.DialStream(dctx, mustAddress(t, "echo.test:80")); transport.CodeOf(err) != transport.DialTimeout {
+			t.Fatalf("a dial into a dead tunnel: %v", err)
+		}
+		cancel()
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for e.Status().Chain != "fake-b > direct" {
+		if time.Now().After(deadline) {
+			t.Fatalf("the dead tunnel was not noticed: %+v", e.Status())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	// A caller that goes away, or a destination that refuses, says
+	// nothing against the tunnel.
+	before := e.out.doubts.Load()
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+	e.out.judge(gone, &transport.DialError{Code: transport.DialTimeout})
+	if e.out.doubts.Load() != before {
+		t.Error("a caller that went away counted against the tunnel")
+	}
+	e.out.judge(ctx, &transport.DialError{Code: transport.DialGeneralFailure})
+	e.out.judge(ctx, &transport.DialError{Code: transport.DialConnectionRefused})
+	if e.out.doubts.Load() != 0 {
+		t.Error("a refusal from the far end did not clear the doubts")
+	}
+}
+
+func mustAddress(t *testing.T, s string) transport.Address {
+	t.Helper()
+	a, err := transport.ParseAddress(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+// Without targets nothing is checked: a chain that could be built counts
+// as connected, and stays so.
+func TestWithoutAHealthCheck(t *testing.T) {
+	ctx := context.Background()
+	w := testpeer.NewExits()
+	e := running(t, w, nil)
+	settings := settingsFor()
+	settings.Health.Targets = nil
+	w.Silence("a", true)
+	if err := e.Connect(ctx, profileOf("a"), settings, ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	await(t, e, StateConnected)
+	time.Sleep(300 * time.Millisecond)
+	dials := w.Dials()
+	if s := e.Status(); s.State != StateConnected || dials != 0 {
+		t.Errorf("without a health check: %+v, %d dials", s, dials)
+	}
+	// No proxy either, when the settings say so.
+	if err := e.Disconnect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	settings.SOCKS5.Listen = config.SOCKS5Off
+	if err := e.Connect(ctx, profileOf("a"), settings, ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if s := await(t, e, StateConnected); s.SOCKS5 != "" {
+		t.Errorf("with the proxy off: %+v", s)
+	}
+}
+
+// Subscribers get every change of state and the log, and a slow one holds
+// nothing up.
+func TestSubscribers(t *testing.T) {
+	ctx := context.Background()
+	w := testpeer.NewExits()
+	var logged lockedBuffer
+	e := running(t, w, func(c *Config) {
+		c.Logger = slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	})
+	sub, slow := e.Subscribe(), e.Subscribe()
+	defer slow.Cancel() // never read
+
+	w.Break("a", true)
+	if err := e.Connect(ctx, profileOf("a", "b"), settingsFor(), ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	await(t, e, StateConnected)
+	if err := e.Disconnect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var states, messages []string
+	for len(states) < 4 {
+		select {
+		case u := <-sub.C:
+			switch {
+			case u.Status != nil:
+				states = append(states, u.Status.StateName)
+			case u.Log != nil:
+				var record struct {
+					Level, Msg string
+					Chain      any
+				}
+				if err := json.Unmarshal(u.Log, &record); err != nil || record.Level == "" {
+					t.Fatalf("a log record: %s, %v", u.Log, err)
+				}
+				messages = append(messages, record.Level+" "+record.Msg)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("saw only %v", states)
+		}
+	}
+	if got := strings.Join(states, " "); got != "connecting connected disconnecting idle" {
+		t.Errorf("states %q", got)
+	}
+	if got := strings.Join(messages, "; "); got != "WARN chain failed; INFO connected" {
+		t.Errorf("log %q", got)
+	}
+	// The same went to the engine's own logger.
+	if text := logged.String(); !strings.Contains(text, "chain failed") || !strings.Contains(text, `msg=connected profile=Test chain="fake-b > direct"`) {
+		t.Errorf("the engine's log:\n%s", text)
+	}
+	// A subscription that was cancelled is closed, and gets no more.
+	sub.Cancel()
+	sub.Cancel()
+	select {
+	case _, open := <-sub.C:
+		if open {
+			// One update may have been on its way.
+			if _, open := <-sub.C; open {
+				t.Error("a cancelled subscription still delivers")
+			}
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("a cancelled subscription was not closed")
+	}
+}
+
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+// An engine that is stopped takes everything down, and says so to whoever
+// asks afterwards.
+func TestStopping(t *testing.T) {
+	w := testpeer.NewExits()
+	e := New(Config{Registry: registryOf(t, w)})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		e.Run(ctx)
+		close(done)
+	}()
+	if err := e.Connect(ctx, profileOf("a"), settingsFor(), ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	s := await(t, e, StateConnected)
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the engine did not stop")
+	}
+	if n := w.Open(); n != 0 {
+		t.Errorf("%d stages are open", n)
+	}
+	if conn, err := net.DialTimeout("tcp", s.SOCKS5, time.Second); err == nil {
+		conn.Close()
+		t.Error("the proxy still listens")
+	}
+	if s := e.Status(); s.State != StateIdle || s.Chain != "" {
+		t.Errorf("a stopped engine: %+v", s)
+	}
+	background := context.Background()
+	if err := e.Connect(background, profileOf("a"), settingsFor(), ConnectOptions{}); !errors.Is(err, ErrStopped) {
+		t.Errorf("connecting a stopped engine: %v", err)
+	}
+	if err := e.Disconnect(background); !errors.Is(err, ErrStopped) {
+		t.Errorf("disconnecting a stopped engine: %v", err)
+	}
+	// One that never ran gives way to the caller's patience.
+	never := New(Config{Registry: registryOf(t, w)})
+	short, stop := context.WithTimeout(background, 50*time.Millisecond)
+	defer stop()
+	if err := never.Disconnect(short); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("an engine that does not run: %v", err)
+	}
+}
+
+// Disconnects that come together are all answered when it is done.
+func TestDisconnectingTwice(t *testing.T) {
+	ctx := context.Background()
+	w := testpeer.NewExits()
+	e := running(t, w, nil)
+	if err := e.Connect(ctx, profileOf("a"), settingsFor(), ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	await(t, e, StateConnected)
+	errs := make(chan error, 4)
+	for range 4 {
+		go func() { errs <- e.Disconnect(ctx) }()
+	}
+	for range 4 {
+		select {
+		case err := <-errs:
+			// One takes it down; another may come when it is down.
+			if err != nil && !errors.Is(err, ErrInvalidTransition) {
+				t.Errorf("a disconnect among several: %v", err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("a disconnect was not answered")
+		}
+	}
+	if s := e.Status(); s.State != StateIdle {
+		t.Errorf("after them: %+v", s)
+	}
+}
