@@ -11,7 +11,7 @@ plugins {
 val keystore: String? = System.getenv("NOVRA_KEYSTORE")
 
 android {
-    namespace = "io.github.iprodev.novra"
+    namespace = "app.iprodev.novra"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -21,7 +21,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.iprodev.novra"
+        applicationId = "app.iprodev.novra"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

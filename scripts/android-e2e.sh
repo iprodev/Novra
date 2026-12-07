@@ -24,7 +24,7 @@
 set -euo pipefail
 
 APK=${1:?the APK to test}
-PKG=io.github.iprodev.novra
+PKG=app.iprodev.novra
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d)
 pids=()

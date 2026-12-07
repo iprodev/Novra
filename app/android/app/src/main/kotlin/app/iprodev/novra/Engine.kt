@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package io.github.iprodev.novra
+package app.iprodev.novra
 
 import android.content.Context
 import android.net.ConnectivityManager
-import io.github.iprodev.novra.engine.mobile.Host
-import io.github.iprodev.novra.engine.mobile.Mobile
-import io.github.iprodev.novra.engine.mobile.Service
+import app.iprodev.novra.engine.mobile.Host
+import app.iprodev.novra.engine.mobile.Mobile
+import app.iprodev.novra.engine.mobile.Service
 import java.io.File
 import java.util.concurrent.CopyOnWriteArraySet
 import org.json.JSONObject

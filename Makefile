@@ -73,7 +73,7 @@ android-engine:
 	$(GO) install golang.org/x/mobile/cmd/gomobile@$(MOBILE_VERSION) golang.org/x/mobile/cmd/gobind@$(MOBILE_VERSION)
 	@mkdir -p app/android/app/libs
 	PATH="$$($(GO) env GOPATH)/bin:$$PATH" gomobile bind -target=$(ANDROID_ABIS) -androidapi 24 \
-	  -javapkg io.github.iprodev.novra.engine -trimpath -ldflags '$(LDFLAGS)' \
+	  -javapkg app.iprodev.novra.engine -trimpath -ldflags '$(LDFLAGS)' \
 	  -o app/android/app/libs/novra.aar ./mobile
 
 android-check:

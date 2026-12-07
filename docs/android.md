@@ -18,7 +18,7 @@ what only an Android app can.
      │                    tunnel device from the system when the engine asks
      │  NovraTileService  the quick-settings tile
      │  Engine            the one engine of the process
-     │  gomobile          (package io.github.iprodev.novra.engine.mobile)
+     │  gomobile          (package app.iprodev.novra.engine.mobile)
  Go (mobile/)             Start, Call, NetworkChanged; a Host to call back
      └─ internal/…        engine, router, ingress, exits: all of Novra
 ```
