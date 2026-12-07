@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/quic-go/quic-go"
+
+	"github.com/iprodev/novra/internal/sockmark"
 )
 
 // ErrNoAnswer is returned by Probe when the endpoint did not answer the
@@ -72,7 +74,7 @@ func (p *Prober) Probe(ctx context.Context, endpoint netip.AddrPort) (time.Durat
 	if endpoint.Addr().Is6() {
 		network = "udp6"
 	}
-	socket, err := net.ListenUDP(network, nil)
+	socket, err := sockmark.ListenUDP(ctx, network)
 	if err != nil {
 		return 0, err
 	}

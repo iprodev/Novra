@@ -22,6 +22,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/iprodev/novra/internal/sockmark"
 )
 
 // public are the resolvers asked when nothing says which to ask.
@@ -42,6 +44,41 @@ func Install() {
 		servers = public
 	}
 	net.DefaultResolver = resolver(servers)
+}
+
+// Upstreams returns the resolvers of the network this device is on, as
+// host:port: the ones the system was told to ask, without any on this
+// device itself. A resolver on this device is a go-between that asks
+// others in its turn, and with a tunnel device up it would ask through
+// the tunnel. Where nothing says which resolvers the network has, the
+// public ones are returned.
+func Upstreams() []string {
+	for _, path := range []string{
+		"/run/systemd/resolve/resolv.conf", // what systemd's go-between asks
+		"/etc/resolv.conf",
+		filepath.Join(os.Getenv("PREFIX"), "etc", "resolv.conf"), // Termux
+	} {
+		var servers []string
+		for _, server := range fromFile(path) {
+			if addr, err := netip.ParseAddrPort(server); err == nil && !addr.Addr().IsLoopback() && !addr.Addr().IsUnspecified() {
+				servers = append(servers, server)
+			}
+		}
+		if len(servers) > 0 {
+			return servers
+		}
+	}
+	return append([]string(nil), public...)
+}
+
+// Use makes the process look names up at servers, given as host:port,
+// until the function it returns is called. An engine with a tunnel device
+// up uses it so that its own lookups, of an endpoint or an API it needs in
+// order to connect, do not wait for the tunnel they are for.
+func Use(servers []string) (restore func()) {
+	before := net.DefaultResolver
+	net.DefaultResolver = resolver(servers)
+	return func() { net.DefaultResolver = before }
 }
 
 // fromFile returns the resolvers a resolv.conf names, as host:port.
@@ -82,7 +119,8 @@ func resolver(servers []string) *net.Resolver {
 // the connection.
 func dial(ctx context.Context, network string, servers []string) (net.Conn, error) {
 	if !strings.HasPrefix(network, "udp") {
-		dialer := &net.Dialer{Timeout: 5 * time.Second}
+		dialer := sockmark.Dialer()
+		dialer.Timeout = 5 * time.Second
 		var last error
 		for _, server := range servers {
 			conn, err := dialer.DialContext(ctx, network, server)
@@ -93,7 +131,7 @@ func dial(ctx context.Context, network string, servers []string) (net.Conn, erro
 		}
 		return nil, last
 	}
-	conn, err := net.ListenUDP("udp", nil)
+	conn, err := sockmark.ListenUDP(ctx, "udp")
 	if err != nil {
 		return nil, err
 	}

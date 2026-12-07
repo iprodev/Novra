@@ -7,6 +7,8 @@ package platform
 import (
 	"net"
 	"net/netip"
+
+	"github.com/iprodev/novra/internal/sockmark"
 )
 
 // NetworkID names the network the device reaches the internet through, as
@@ -21,13 +23,15 @@ import (
 // device has no route out.
 //
 // Nothing is sent: a datagram socket is pointed at a public address and
-// asked which local address it would send from.
+// asked which local address it would send from. The socket is one of the
+// engine's own, so that with a tunnel device up the answer is still the
+// network under the tunnel, not the device.
 func NetworkID() string {
 	for _, probe := range []struct{ network, to string }{
 		{"udp4", "192.0.2.1:9"},     // TEST-NET-1: routed like any public address, and nobody's
 		{"udp6", "[2001:db8::1]:9"}, // the documentation prefix
 	} {
-		conn, err := net.Dial(probe.network, probe.to)
+		conn, err := sockmark.Dialer().Dial(probe.network, probe.to)
 		if err != nil {
 			continue
 		}

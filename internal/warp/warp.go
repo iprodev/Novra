@@ -29,6 +29,8 @@ import (
 	"net/netip"
 	"strings"
 	"time"
+
+	"github.com/iprodev/novra/internal/sockmark"
 )
 
 const (
@@ -115,10 +117,14 @@ func (e *apiError) Is(target error) bool {
 }
 
 func (c *Client) http() *http.Client {
+	dial := c.Dial
+	if dial == nil {
+		dial = sockmark.Dialer().DialContext
+	}
 	return &http.Client{
 		Timeout: 2 * time.Minute, // generous: the path may be a slow tunnel
 		Transport: &http.Transport{
-			DialContext: c.Dial,
+			DialContext: dial,
 			// The API is known to turn away TLS handshakes unlike its
 			// own client's; TLS 1.2 is what has kept working for
 			// third-party clients.
