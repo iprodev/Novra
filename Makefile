@@ -59,6 +59,8 @@ fuzz:
 	$(GO) test -run '^$$' -fuzz FuzzParseResolver -fuzztime $(FUZZTIME) ./internal/carrier
 	$(GO) test -run '^$$' -fuzz FuzzReadStatus -fuzztime $(FUZZTIME) ./internal/masque
 	$(GO) test -run '^$$' -fuzz FuzzReadCapsules -fuzztime $(FUZZTIME) ./internal/masque
+	$(GO) test -run '^$$' -fuzz FuzzName -fuzztime $(FUZZTIME) ./internal/router
+	$(GO) test -run '^$$' -fuzz FuzzParseList -fuzztime $(FUZZTIME) ./internal/router
 
 cross:
 	@set -e; for t in $(TARGETS); do \
