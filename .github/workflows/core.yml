@@ -30,4 +30,6 @@ jobs:
       - name: test
         run: make race
       - name: test as root (the tunnel device, on this runner's kernel)
-        run: sudo -E env "PATH=$PATH" make test-root
+        # With the modules the steps before fetched: left to itself root
+        # keeps its own and fetches every one of them again.
+        run: sudo -E env "PATH=$PATH" "GOMODCACHE=$(go env GOMODCACHE)" make test-root
