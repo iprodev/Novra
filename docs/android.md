@@ -71,10 +71,10 @@ make android-apk                    # the engine (gomobile) and the APKs
 `make android-apk` needs Go, the Android SDK and NDK (`ANDROID_HOME`,
 `ANDROID_NDK_HOME`) and a JDK of version 17 or later. The APKs are in
 `app/build/app/outputs/flutter-apk/`, one for each kind of processor.
-`scripts/android-release.sh v1.2.3` builds them as a release does and puts
-them in `dist/` under a release's names. CI runs it on every change, and
-the release workflow runs the same script and attaches the APKs to the
-release.
+`scripts/android-release.sh v1.2.3` builds them as a release does, signs
+them, asks each who signed it, and puts them in `dist/` under a release's
+names. CI runs it on every change, and the release workflow runs the same
+script and attaches the APKs to the release.
 
 The app's tests (`app/test`) run without a phone: the models, the state,
 and the screens against a stand-in engine. That stand-in starts from what
@@ -98,9 +98,25 @@ from.
 
 ## Signing
 
-Android installs an update only over an app signed with the same key. The
-release workflow signs with the project's key when the repository has these
-secrets (Settings → Secrets and variables → Actions):
+Android installs an update only over an app signed with the same key, so
+the app has one key, and every release is signed with it. The key's
+certificate has the SHA-256
+
+```
+07d7319e4d168dca12800a2e750443cb817cbbce4a607faa76acfbc2c1ba10d4
+```
+
+which is also in `app/android/release-cert.sha256`. Anyone can ask an APK
+who signed it:
+
+```sh
+apksigner verify --print-certs Novra-arm64-v8a.apk
+```
+
+An APK that names another certificate is not a release of this project.
+
+The key itself is not in the repository. A release gets it from the
+repository's secrets (Settings → Secrets and variables → Actions):
 
 | Secret | What it is |
 |--------|------------|
@@ -109,23 +125,25 @@ secrets (Settings → Secrets and variables → Actions):
 | `NOVRA_KEY_ALIAS` | the key's name in the keystore |
 | `NOVRA_KEY_PASSWORD` | the key's password |
 
-Without them a release is signed with a key made for that build alone, and
-says so in its notes: such an APK installs, but not over an earlier one.
+A release whose secrets are missing, or hold a key with another
+certificate, fails before anything is published: there is no release
+signed with some other key. After signing, each APK is asked who signed it,
+and the answer has to be that certificate.
 
-Making the key is done once, by whoever is to hold it, and never in CI.
-With a JDK (in Termux: `pkg install openjdk-17`):
+Every other build, for a change or a pull request or a dry run of a release
+in a repository without the secrets, is signed with a key made for that
+build alone, by the same steps, and checked the same way. Such an APK
+installs, but not over the released app.
 
-```sh
-keytool -genkeypair -v -keystore novra.jks -storetype PKCS12 \
-  -alias novra -keyalg RSA -keysize 4096 -validity 10000 \
-  -dname "CN=Novra"
-base64 -w0 novra.jks        # the value of NOVRA_KEYSTORE_BASE64
-```
+The first release of the app, v0.14.0, was made before the project had its
+key and under another application ID (`io.github.iprodev.novra`). To Android
+it is a different app: it is not updated by later releases and has to be
+uninstalled by hand.
 
-Keep `novra.jks` and its password somewhere safe and private. If the key is
-lost, updates signed with a new key will not install over the app people
-already have. If it leaks, someone else can sign an app that installs over
-it.
+Keep the keystore and its password somewhere safe and private, outside the
+repository's secrets too: a secret cannot be read back. If the key is lost,
+updates signed with a new key will not install over the app people already
+have. If it leaks, someone else can sign an app that installs over it.
 
 ## What is not there yet
 

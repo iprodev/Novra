@@ -68,8 +68,9 @@ root and no Termux. See [Novra for Android](docs/android.md) and the
 [`Novra-arm64-v8a.apk`](https://github.com/iprodev/Novra/releases/latest/download/Novra-arm64-v8a.apk)
 from the latest release and open it; Android asks once whether your browser
 may install apps. In the app, paste a `novra://` link or make a WARP
-profile, and connect. Old 32-bit phones take `Novra-armeabi-v7a.apk`. The
-notes of each release say which key its APKs are signed with.
+profile, and connect. Old 32-bit phones take `Novra-armeabi-v7a.apk`. Every
+release is signed with the project's key;
+[Novra for Android](docs/android.md#signing) says how to check an APK.
 
 <p>
   <img src="docs/img/app-home.png" width="230" alt="">

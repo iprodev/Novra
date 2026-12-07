@@ -69,8 +69,9 @@ WARP ساخته شده‌اند تست می‌شوند؛ WireGuard و MASQUE ر�
 [`Novra-arm64-v8a.apk`](https://github.com/iprodev/Novra/releases/latest/download/Novra-arm64-v8a.apk)
 را از آخرین نسخه بگیر و باز کن؛ اندروید یک بار می‌پرسد مرورگرت اجازه‌ی نصب اپ
 دارد یا نه. داخل اپ یک لینک `novra://` بچسبان یا یک پروفایل WARP بساز و وصل شو.
-گوشی‌های قدیمی ۳۲ بیتی `Novra-armeabi-v7a.apk` را می‌خواهند. در یادداشت هر نسخه
-نوشته شده APKها با کدام کلید امضا شده‌اند.
+گوشی‌های قدیمی ۳۲ بیتی `Novra-armeabi-v7a.apk` را می‌خواهند. هر نسخه با کلید
+خود پروژه امضا می‌شود؛ [Novra برای اندروید](docs/android.md#signing) می‌گوید چطور
+یک APK را بررسی کنی.
 
 <p>
   <img src="docs/img/app-home.png" width="230" alt="">
