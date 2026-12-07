@@ -555,6 +555,9 @@ func statusLine(s engine.Status) string {
 		if s.SOCKS5 != "" {
 			line += ", socks5 " + s.SOCKS5
 		}
+		if s.TUN != "" {
+			line += ", tun " + s.TUN
+		}
 	case engine.StateFailed.String():
 		line += ": " + what + ": " + s.Error
 	default:

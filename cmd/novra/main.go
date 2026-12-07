@@ -24,8 +24,10 @@ import (
 	"github.com/iprodev/novra/internal/engine"
 	"github.com/iprodev/novra/internal/hostdns"
 	"github.com/iprodev/novra/internal/platform"
+	"github.com/iprodev/novra/internal/service"
 	"github.com/iprodev/novra/internal/store"
 	"github.com/iprodev/novra/internal/transport"
+	"github.com/iprodev/novra/internal/tundev"
 	"github.com/iprodev/novra/internal/version"
 )
 
@@ -59,8 +61,9 @@ const usage = `usage:
   novra settings                    print the settings
   novra settings set <name> <value> change one: socks5.listen 127.0.0.1:1081,
                                     connect_on_start warp, routing.direct
-                                    iran. They take effect with the next
-                                    connection.
+                                    iran, tun.enabled true (the whole
+                                    system's traffic; Linux, as root). They
+                                    take effect with the next connection.
   novra route [-udp] <host[:port]>...
                                     what the routing rules of the settings
                                     make of destinations: tunnel, direct or
@@ -248,7 +251,10 @@ func connect(ctx context.Context, args []string, stdin io.Reader, stderr io.Writ
 		p = stored
 	}
 
-	eng := engine.New(engine.Config{Registry: builtin.Registry(), Logger: log, Memory: memory, Network: platform.NetworkID})
+	eng := engine.New(engine.Config{
+		Registry: builtin.Registry(), Logger: log, Memory: memory, Network: platform.NetworkID,
+		OpenTUN: service.OpenTUN, Mark: tundev.DefaultMark,
+	})
 	updates := eng.Subscribe()
 	defer updates.Cancel()
 	ctx, cancel := context.WithCancel(ctx)

@@ -19,6 +19,7 @@ import (
 	"github.com/iprodev/novra/internal/platform"
 	"github.com/iprodev/novra/internal/store"
 	"github.com/iprodev/novra/internal/transport"
+	"github.com/iprodev/novra/internal/tundev"
 )
 
 // SocketName is the control socket's file name in the store's directory.
@@ -67,7 +68,10 @@ func Run(ctx context.Context, o Options) error {
 		return err
 	}
 
-	eng := engine.New(engine.Config{Registry: o.Registry, Logger: o.Logger, Memory: st, Network: platform.NetworkID})
+	eng := engine.New(engine.Config{
+		Registry: o.Registry, Logger: o.Logger, Memory: st, Network: platform.NetworkID,
+		OpenTUN: OpenTUN, Mark: tundev.DefaultMark,
+	})
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var wg sync.WaitGroup
@@ -104,4 +108,13 @@ func Run(ctx context.Context, o Options) error {
 		return fmt.Errorf("the control socket: %w", served)
 	}
 	return nil
+}
+
+// OpenTUN opens the system's tunnel device for an engine.
+func OpenTUN(o engine.TUNOptions) (engine.TUNDevice, error) {
+	dev, err := tundev.Open(tundev.Config{Name: o.Name, MTU: o.MTU, Mark: o.Mark, Logger: o.Logger})
+	if err != nil {
+		return nil, err
+	}
+	return dev, nil
 }

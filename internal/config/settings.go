@@ -9,7 +9,9 @@ import (
 	"net"
 	"net/netip"
 	"strconv"
+	"strings"
 
+	"github.com/iprodev/novra/internal/carrier"
 	"github.com/iprodev/novra/internal/router"
 )
 
@@ -35,6 +37,23 @@ type Settings struct {
 	// reached directly and which are refused. Empty, everything goes
 	// through the tunnel.
 	Routing router.Config `json:"routing"`
+	// TUN is the tunnel device, which takes the whole system's traffic.
+	TUN TUNSettings `json:"tun"`
+}
+
+// TUNSettings describe the tunnel device. Opening one needs root, and is
+// so far done on Linux only.
+type TUNSettings struct {
+	// Enabled opens the device with a connection and closes it with it.
+	Enabled bool `json:"enabled"`
+	// Name is the device's name; empty means novra0.
+	Name string `json:"name,omitempty"`
+	// MTU is the size of its largest packet; zero means 1500.
+	MTU int `json:"mtu,omitempty"`
+	// DNS are the resolvers the names applications ask for are looked up
+	// at, through the tunnel, written as in a link: https://1.1.1.1/dns-query,
+	// tls://1.1.1.1 or tcp://1.1.1.1. They are asked in order.
+	DNS []string `json:"dns"`
 }
 
 // SOCKS5Settings configure the SOCKS5 proxy.
@@ -81,6 +100,8 @@ func DefaultSettings() Settings {
 			Targets:   []string{"1.1.1.1:443", "8.8.8.8:443"},
 			IntervalS: 60,
 		},
+		// DNS over HTTPS: port 443 is the one every exit lets through.
+		TUN: TUNSettings{DNS: []string{"https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"}},
 	}
 }
 
@@ -145,6 +166,29 @@ func (s *Settings) Validate() error {
 	}
 	if err := s.Routing.Validate(); err != nil {
 		return bad("routing.%v", err)
+	}
+	if name := s.TUN.Name; name != "" {
+		if len(name) > 15 || strings.Trim(name, "abcdefghijklmnopqrstuvwxyz0123456789-_") != "" {
+			return bad("tun.name: want at most 15 characters of a-z, 0-9, - and _")
+		}
+	}
+	if mtu := s.TUN.MTU; mtu != 0 && (mtu < 576 || mtu > 65535) {
+		return bad("tun.mtu: want 576 to 65535, or 0 for the usual")
+	}
+	if s.TUN.Enabled && len(s.TUN.DNS) == 0 {
+		return bad("tun.dns: a tunnel device needs a resolver for the names applications ask for")
+	}
+	if len(s.TUN.DNS) > 8 {
+		return bad("tun.dns: more than 8")
+	}
+	for i, text := range s.TUN.DNS {
+		resolver, err := carrier.ParseResolver(text)
+		if err != nil {
+			return bad("tun.dns[%d]: %v", i, err)
+		}
+		if resolver.Scheme == carrier.SchemeUDP {
+			return bad("tun.dns[%d]: %s: the tunnel's resolvers are asked over a stream: https://, tls:// or tcp://", i, text)
+		}
 	}
 	return nil
 }
