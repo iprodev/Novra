@@ -139,6 +139,7 @@ func TestEndToEnd(t *testing.T) {
 		w.Write(body)
 	}))
 	defer origin.Close()
+	terse := startTerseOrigin(t)
 
 	// Which resolvers the client is given.
 	const (
@@ -242,8 +243,83 @@ func TestEndToEnd(t *testing.T) {
 				t.Fatalf("body differs: got %d bytes, want %d", len(got), len(body))
 			}
 			t.Logf("%d KiB in %v", len(got)>>10, time.Since(start).Round(time.Millisecond))
+
+			// A program that sends its request and says at once that
+			// it has no more to send still gets its answer, though a
+			// stream in the tunnel cannot carry "no more".
+			if got := askAndFinish(t, ctx, proxy, terse); got != "answer" {
+				t.Fatalf("after finishing its request the client got %q", got)
+			}
 		})
 	}
+}
+
+// startTerseOrigin runs a server that reads a request up to its empty
+// line, answers "answer" a moment later and ends the connection.
+func startTerseOrigin(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				conn.SetDeadline(time.Now().Add(30 * time.Second))
+				var request []byte
+				buf := make([]byte, 512)
+				for !bytes.HasSuffix(request, []byte("\r\n\r\n")) {
+					n, err := conn.Read(buf)
+					if err != nil {
+						return
+					}
+					request = append(request, buf[:n]...)
+				}
+				// Long enough for the end of the client's sending
+				// to have gone as far as it goes.
+				time.Sleep(200 * time.Millisecond)
+				conn.Write([]byte("answer"))
+			}()
+		}
+	}()
+	return ln.Addr().String()
+}
+
+// askAndFinish sends a request to origin through the SOCKS5 proxy, ends
+// its side of the connection at once, and returns what comes back.
+func askAndFinish(t *testing.T, ctx context.Context, proxy, origin string) string {
+	t.Helper()
+	dst, err := transport.ParseAddress(origin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d net.Dialer
+	conn, err := d.DialContext(ctx, "tcp", proxy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(30 * time.Second))
+	if err := socks5.Connect(conn, dst); err != nil {
+		t.Fatalf("CONNECT through the tunnel: %v", err)
+	}
+	if _, err := conn.Write([]byte("GET / HTTP/1.0\r\n\r\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.(*net.TCPConn).CloseWrite(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := io.ReadAll(conn)
+	if err != nil {
+		t.Fatalf("reading the answer after %q: %v", got, err)
+	}
+	return string(got)
 }
 
 // withOptions returns stage with further options set.

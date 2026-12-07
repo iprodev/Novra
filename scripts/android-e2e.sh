@@ -32,6 +32,8 @@ finish() {
 	if [ "$status" -ne 0 ]; then
 		echo "--- the phone's log ---"
 		adb logcat -d -t 400 GoLog:V Novra:V flutter:V AndroidRuntime:E '*:S' 2>/dev/null | tail -n 200 || true
+		echo "--- the phone's network ---"
+		adb shell "ip -o -s link show | grep -v ' lo:'; ip rule" 2>/dev/null | head -n 60 || true
 		echo "--- novra-server ---"
 		tail -n 30 "$WORK/server.log" 2>/dev/null || true
 	fi
@@ -115,10 +117,19 @@ adb logcat -d -s GoLog:V | grep "msg=connected" | tail -n 1 | grep -q "tun=" || 
 adb logcat -d -s GoLog:V | grep "msg=connected" | tail -n 1
 
 say "what the phone's applications get"
-got=$(ask "$HOST" 8082)
-[ "$got" = "novra-e2e-page" ] || fail "through the tunnel the web server answered: '$got'"
+# The system gives a VPN the phone's traffic a moment after it gives the
+# app the device. The port the rules refuse stops answering when it has.
+for _ in $(seq 1 20); do
+	[ -z "$(ask "$HOST" 8083)" ] && break
+	sleep 1
+done
 got=$(ask "$HOST" 8083)
 [ -z "$got" ] || fail "the port the rules refuse answered: '$got'"
+# The client here ends its side as soon as it has asked, which a stream
+# in the tunnel cannot pass on: the answer has to come all the same.
+got=$(ask "$HOST" 8082)
+[ "$got" = "novra-e2e-page" ] || fail "through the tunnel the web server answered: '$got'"
+echo "through the tunnel: $got; the refused port: refused"
 # A name: looked up by the engine through the tunnel, over HTTPS at
 # 1.1.1.1, and reached through the tunnel.
 got=$(adb shell su shell sh -c "'printf \"HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n\" | nc -w 15 example.com 80 2>/dev/null | head -n 1'" | tr -d '\r')

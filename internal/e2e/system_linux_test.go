@@ -52,6 +52,21 @@ class H(http.server.BaseHTTPRequestHandler):
 http.server.ThreadingHTTPServer(("0.0.0.0", int(sys.argv[1])), H).serve_forever()
 `
 
+// askAndEnd is a client that sends its request, says at once that it has
+// no more to send, and prints the last line of what comes back.
+const askAndEnd = `
+import socket, sys
+s = socket.create_connection((sys.argv[1], int(sys.argv[2])), 15)
+s.sendall(b"GET / HTTP/1.0\r\n\r\n")
+s.shutdown(socket.SHUT_WR)
+got = b""
+while True:
+    part = s.recv(4096)
+    if not part: break
+    got += part
+print(got.decode().splitlines()[-1] if got else "nothing", end="")
+`
+
 // The real programs, on a real kernel, with the whole system's traffic in
 // the tunnel device. Two networks of their own stand for two machines, a
 // client and a server with a cable between them:
@@ -260,6 +275,12 @@ func TestSystemTunnel(t *testing.T) {
 			t.Errorf("%s with the tunnel up: %q, want %q", url, got, want)
 		}
 		t.Logf("%s: %s", url, got)
+	}
+	// A program that ends its side as soon as it has asked still gets
+	// its answer, through the device and the tunnel.
+	out, err := in(clientPID, "python3", "-c", askAndEnd, "198.51.100.1", "8082").CombinedOutput()
+	if string(out) != "from 198.51.100.1" {
+		t.Errorf("a client that ended its side after asking got %q, %v", out, err)
 	}
 	// What the rules refuse is refused.
 	got := ask("http://198.51.100.3:8082/")
