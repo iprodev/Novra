@@ -123,3 +123,22 @@ func TestValidateRejects(t *testing.T) {
 		})
 	}
 }
+
+func TestChainDigest(t *testing.T) {
+	var p Profile
+	raw := `{"schema":1,"id":"x","name":"x","chains":[
+		{"exit":{"type":"warp-wg","endpoint":"1.2.3.4:5","reserved":[1,2,3]},"carrier":{"type":"direct"}},
+		{"exit":{"endpoint":"1.2.3.4:5","reserved":[1,2,3],"type":"warp-wg"},"carrier":{"type":"direct"}},
+		{"exit":{"type":"warp-wg","endpoint":"1.2.3.4:6","reserved":[1,2,3]},"carrier":{"type":"direct"}},
+		{"exit":{"type":"warp-wg","endpoint":"1.2.3.4:5","reserved":[1,2,3]},"via":[{"type":"relay"}],"carrier":{"type":"direct"}}
+	]}`
+	if err := json.Unmarshal([]byte(raw), &p); err != nil {
+		t.Fatal(err)
+	}
+	a, b, c, d := p.Chains[0].Digest(), p.Chains[1].Digest(), p.Chains[2].Digest(), p.Chains[3].Digest()
+	// The same configuration, however its fields were ordered, is the
+	// same chain; any change makes another.
+	if len(a) != 16 || a != b || a == c || a == d || c == d {
+		t.Errorf("digests %q %q %q %q", a, b, c, d)
+	}
+}

@@ -6,6 +6,8 @@ package config
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -142,4 +144,17 @@ func (c *Chain) validate() error {
 		}
 	}
 	return nil
+}
+
+// Digest returns a short name for a chain that depends on nothing but its
+// configuration: the same chain has the same digest wherever it stands in
+// a profile, and a chain that was changed has another. It is what the
+// engine files its memory of a chain under.
+func (c Chain) Digest() string {
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:8])
 }
