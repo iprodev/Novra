@@ -50,8 +50,12 @@ var ErrAuth = errors.New("socks5: authentication failed")
 type Server struct {
 	Dialer transport.StreamDialer
 	// PacketDialer, if set, lets clients send UDP as well (UDP
-	// ASSOCIATE).
+	// ASSOCIATE). Datagrams, if set too, is asked with every such
+	// request whether the dialer carries datagrams at the moment: a
+	// client that is told no can fall back on TCP, one whose datagrams
+	// go nowhere cannot.
 	PacketDialer transport.PacketDialer
+	Datagrams    func() bool
 	// Username and Password, if Username is set, are required of every
 	// client.
 	Username, Password string
@@ -170,7 +174,7 @@ func (s *Server) readRequest(conn net.Conn) (byte, transport.Address, error) {
 	if req[0] != version5 {
 		return 0, transport.Address{}, fmt.Errorf("%w: version %d", ErrProtocol, req[0])
 	}
-	if req[1] != cmdConnect && !(req[1] == cmdAssociate && s.PacketDialer != nil) {
+	if req[1] != cmdConnect && !(req[1] == cmdAssociate && s.PacketDialer != nil && (s.Datagrams == nil || s.Datagrams())) {
 		return 0, transport.Address{}, &transport.DialError{Code: transport.DialCommandNotSupported}
 	}
 	if req[1] == cmdAssociate {
