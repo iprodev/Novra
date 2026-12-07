@@ -1,0 +1,110 @@
+# Novra for Android
+
+The app is the engine with a screen. The engine is the same Go code the
+command line programs are built from; the screen is Flutter; and between
+them, and between the engine and Android, is a little Kotlin that does
+what only an Android app can.
+
+## How it fits together
+
+```
+ Flutter (app/lib)                      the screens, in Persian and English
+     │  MethodChannel "novra/control"   call(method, params) → the control API
+     │  EventChannel  "novra/events"    the engine's events
+ Kotlin (app/android)
+     │  MainActivity      the channels; the question Android asks before an
+     │                    app may be a VPN; the app's own small preferences
+     │  NovraVpnService   asks the engine to connect and disconnect; gets the
+     │                    tunnel device from the system when the engine asks
+     │  NovraTileService  the quick-settings tile
+     │  Engine            the one engine of the process
+     │  gomobile          (package io.github.iprodev.novra.engine.mobile)
+ Go (mobile/)             Start, Call, NetworkChanged; a Host to call back
+     └─ internal/…        engine, router, ingress, exits: all of Novra
+```
+
+There is one API: the [control API](control-api.md). The screens call the
+same methods `novra` calls on `novrad`, in the same process instead of over
+a socket. Connecting is the one thing that does not go straight to the
+engine: Android has to ask the phone's owner first, so the screen asks
+Kotlin, Kotlin asks Android, and the VPN service then calls
+`engine.connect`.
+
+The engine opens its tunnel device by asking its host, and the host is the
+VPN service: it builds the device with `VpnService.Builder`, with this app
+left out of it (`addDisallowedApplication`), so that what the engine sends
+to carry the tunnel does not go into the tunnel. The descriptor is handed
+to Go, which owns it from then on. Every DNS query the phone makes arrives
+in the device and is answered by the engine
+([architecture, §5.2](ARCHITECTURE.md#52-dns-inside-the-tunnel)).
+
+The profile that is connected when nobody says which — by the tile, or by
+Android itself for an always-on VPN — is the one chosen in the app, kept in
+the settings as `connect_on_start`.
+
+## What the app keeps, and where
+
+Profiles, settings and the memory of which way connected are files in the
+app's own directory (`files/novra`), the same store `novra` and `novrad`
+use. Profiles hold keys: the app's data is left out of Android's cloud
+backup and device-to-device transfer. A profile is moved by its link, on
+purpose.
+
+The app has no analytics, no crash reporting and no network calls of its
+own. What it sends is what the engine sends.
+
+## Building
+
+```sh
+scripts/install-flutter.sh          # the Flutter SDK the app is built with; prints its bin directory
+make android-check                  # flutter analyze and the app's tests
+make android-apk                    # the engine (gomobile) and the APKs
+```
+
+`make android-apk` needs Go, the Android SDK and NDK (`ANDROID_HOME`,
+`ANDROID_NDK_HOME`) and a JDK of version 17 or later. The APKs are in
+`app/build/app/outputs/flutter-apk/`, one for each kind of processor.
+CI builds the app on every change, and the release workflow attaches the
+APKs to the release.
+
+The app's tests (`app/test`) run without a phone: the models, the state,
+and the screens against a stand-in engine. `scripts/android-e2e.sh` runs
+the real APK on an emulator against a real `novra-server` and checks what
+the phone's applications get; CI runs it too.
+
+## Signing
+
+Android installs an update only over an app signed with the same key. The
+release workflow signs with the project's key when the repository has these
+secrets (Settings → Secrets and variables → Actions):
+
+| Secret | What it is |
+|--------|------------|
+| `NOVRA_KEYSTORE_BASE64` | the keystore file, base64 |
+| `NOVRA_KEYSTORE_PASSWORD` | the keystore's password |
+| `NOVRA_KEY_ALIAS` | the key's name in the keystore |
+| `NOVRA_KEY_PASSWORD` | the key's password |
+
+Without them a release is signed with a key made for that build alone, and
+says so in its notes: such an APK installs, but not over an earlier one.
+
+Making the key is done once, by whoever is to hold it, and never in CI.
+With a JDK (in Termux: `pkg install openjdk-17`):
+
+```sh
+keytool -genkeypair -v -keystore novra.jks -storetype PKCS12 \
+  -alias novra -keyalg RSA -keysize 4096 -validity 10000 \
+  -dname "CN=Novra"
+base64 -w0 novra.jks        # the value of NOVRA_KEYSTORE_BASE64
+```
+
+Keep `novra.jks` and its password somewhere safe and private. If the key is
+lost, updates signed with a new key will not install over the app people
+already have. If it leaks, someone else can sign an app that installs over
+it.
+
+## What is not there yet
+
+- Choosing which apps go through the tunnel.
+- Scanning a QR code; a profile comes in as a link, pasted or opened.
+- Start at boot of its own: Android's "Always-on VPN" setting does it.

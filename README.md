@@ -45,19 +45,34 @@ rest has not been run there yet. See
 [what is known about WARP](docs/protocols/warp.md) for what has been run
 where.
 
-**Milestone M4 — the engine as a service** (in progress). `novrad` keeps
+**Milestone M4 — the engine as a service.** `novrad` keeps
 profiles, connects one and keeps it connected: it checks that the tunnel
 carries traffic, notices when it stops, and connects again. It remembers
 which way of a profile connected on which network and tries that first.
 `novra` tells it what to do. Routing rules say what goes through the tunnel:
 destinations inside Iran can be reached directly, so that banks and public
 services there keep working, and others refused. On Linux, as root, a tunnel
-device takes the whole system's traffic, DNS included. Next: the Android
-app. See the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
+device takes the whole system's traffic, DNS included.
+
+**Milestone M5 — the Android app.** The same engine with a screen, in
+Persian and English: one button to connect, the way the connection takes
+drawn stage by stage, profiles from a link or made with WARP in the app,
+sites inside Iran reached directly if you choose, and a tile in the quick
+settings. It is a VPN app: the whole phone goes through the tunnel, with no
+root and no Termux. See [Novra for Android](docs/android.md) and the
+[roadmap](docs/ARCHITECTURE.md#19-roadmap).
 
 ## Download
 
-Every release on the [Releases page](https://github.com/iprodev/Novra/releases)
+**The Android app.** Take
+[`Novra-arm64-v8a.apk`](https://github.com/iprodev/Novra/releases/latest/download/Novra-arm64-v8a.apk)
+from the latest release and open it; Android asks once whether your browser
+may install apps. In the app, paste a `novra://` link or make a WARP
+profile, and connect. Old 32-bit phones take `Novra-armeabi-v7a.apk`. The
+notes of each release say which key its APKs are signed with.
+
+**The command line programs.** Every release on the
+[Releases page](https://github.com/iprodev/Novra/releases)
 has static binaries for Linux (including MIPS routers), Windows, macOS and
 Android, with SHA-256 checksums in `sha256sums.txt`. On a phone, the Android
 binary runs in [Termux](https://termux.dev):
@@ -236,6 +251,7 @@ from Termux may not open a device.
 
 - [Architecture](docs/ARCHITECTURE.md) — how Novra is built and why.
 - [The control API](docs/control-api.md) — how a program drives `novrad`.
+- [Novra for Android](docs/android.md) — how the app is put together, built and signed.
 - [What is known about WARP](docs/protocols/warp.md).
 
 ## Building
@@ -248,6 +264,9 @@ make race       # tests with the race detector
 make fuzz       # fuzz the link, DNS and resolver-address parsers
 make cross      # static binaries for every release target into ./dist
 ```
+
+The Android app also needs Flutter and the Android SDK and NDK; see
+[Novra for Android](docs/android.md).
 
 ## Platforms
 

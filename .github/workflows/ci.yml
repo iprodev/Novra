@@ -28,7 +28,6 @@ jobs:
         run: sudo -E env "PATH=$PATH" make test-root
 
   android:
-    needs: check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

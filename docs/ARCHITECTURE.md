@@ -918,7 +918,12 @@ Release targets for the static binaries include `linux/{amd64,arm64,arm,mips,mip
 
 Android shell (Kotlin) responsibilities, and nothing more: obtain VPN
 permission, run the foreground `VpnService`, hand the TUN fd to the engine,
-quick-settings tile, start on boot.
+quick-settings tile, and be startable by the system for an always-on VPN
+(implemented; see [`docs/android.md`](android.md)). The engine is in the
+app's process, bound by gomobile from package `mobile`: the app calls the
+control API through one function and is told the engine's events through a
+callback. The app keeps itself out of its own VPN, so the engine's sockets
+need no mark there.
 
 ---
 
@@ -964,7 +969,8 @@ internal/
   cli/              reading command lines and saying what is wrong with one
   version/          build metadata
 mobile/             the engine as an app has it: the control API and a host, through gomobile
-app/                Flutter UI and the Kotlin VpnService shim
+app/                the Android app: Flutter UI (lib/) and the Kotlin shim (android/)
+scripts/            the Flutter SDK the app is built with; the app on an emulator
 docs/               this document, protocol notes, operator guide
 scripts/            server installer, release helpers
 ```
@@ -994,6 +1000,8 @@ In use:
 | `golang.zx2c4.com/wireguard`            | WireGuard                 | MIT        |
 | `gvisor.dev/gvisor`                     | user-space TCP/IP         | Apache-2.0 |
 | `github.com/vishvananda/netlink`        | addresses, routes and rules for the TUN device on Linux | Apache-2.0 |
+| `golang.org/x/mobile`                   | gomobile: the engine bound for the Android app | BSD-3-Clause |
+| Flutter, `material_ui`                  | the app's screens         | BSD-3-Clause |
 | `github.com/quic-go/quic-go`            | QUIC                      | MIT        |
 | `github.com/quic-go/qpack`              | HTTP/3 header compression | MIT        |
 
@@ -1015,6 +1023,7 @@ Data that ships inside the binaries:
 | Data | Use | Source and licence |
 |------|-----|--------------------|
 | Address prefixes registered in Iran | the `iran` routing list (§5.3) | [ipverse/country-ip-blocks](https://github.com/ipverse/country-ip-blocks), aggregated from the registries' delegation statistics; CC0 1.0 |
+| Vazirmatn 33.0.3 | the app's typeface, for Persian and Latin | [rastikerdar/vazirmatn](https://github.com/rastikerdar/vazirmatn); SIL Open Font License 1.1 |
 
 The copy in `internal/router/lists/iran.txt` says when it was taken. It is
 refreshed with releases, by hand; a user who needs a newer one names a file
@@ -1106,7 +1115,7 @@ Novra is licensed under **AGPL-3.0-or-later**.
 | **M4a**   | The engine as an actor (connecting, validating, watching, reconnecting); memory of which chain connects on which network; profile and settings store; control API over a Unix socket; `novrad`; `novra profile`, `up`, `down`, `status`, `log`, `settings`; `novra connect` on the same engine. | done |
 | **M4b**   | Router: rules by name, address, list, port and network, with actions `tunnel`, `direct` and `block`; the lists `iran` (domestic bypass) and `private`, and lists of the user's own; `novra route`; the name in a TLS ClientHello or an HTTP request, for the TUN ingress to come. | done |
 | **M4c**   | TUN ingress with netstack; DNS inside the tunnel, split by the routing rules; the device and the routing into it on Linux, with the engine's own sockets marked. Tested on a real kernel with the real programs, in networks of their own. Devices on Android, Windows and macOS come with their milestones. | done |
-| **M5**    | Android: Kotlin shim, gomobile bindings, Flutter UI (Persian and English, RTL).         |        |
+| **M5**    | Android: Kotlin shim (VPN service, quick-settings tile, always-on), gomobile binding, Flutter UI in Persian and English, right to left: connect, the way taken drawn stage by stage, profiles from a link or made with WARP, the domestic bypass, the log. Built and released as APKs by CI, and run on an emulator against a real server there. | done |
 | **M6**    | `quic` session; connection ladder; desktop UI; OpenWrt packaging; installer script.     |        |
 | Later     | Nested exits, Tor as an isolated module, peer-to-peer sharing.                          |        |
 
