@@ -19,6 +19,7 @@ import (
 
 	"github.com/iprodev/novra/internal/carrier"
 	"github.com/iprodev/novra/internal/config"
+	"github.com/iprodev/novra/internal/router"
 	"github.com/iprodev/novra/internal/testpeer"
 	"github.com/iprodev/novra/internal/transport"
 )
@@ -768,5 +769,224 @@ func TestDisconnectingTwice(t *testing.T) {
 	}
 	if s := e.Status(); s.State != StateIdle {
 		t.Errorf("after them: %+v", s)
+	}
+}
+
+// toAddress is throughProxy for a destination that is an IPv4 address.
+func toAddress(t *testing.T, proxy string, dst *net.TCPAddr) (net.Conn, byte) {
+	t.Helper()
+	conn, err := net.Dial("tcp", proxy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn.SetDeadline(time.Now().Add(10 * time.Second))
+	request := append([]byte{5, 1, 0, 5, 1, 0, 1}, dst.IP.To4()...)
+	request = append(request, byte(dst.Port>>8), byte(dst.Port))
+	conn.Write(request)
+	reply := make([]byte, 2+10)
+	if _, err := io.ReadFull(conn, reply); err != nil {
+		conn.Close()
+		t.Fatalf("the proxy's answer: %v", err)
+	}
+	if reply[3] != 0 {
+		conn.Close()
+		return nil, reply[3]
+	}
+	return conn, 0
+}
+
+// The routing rules decide what goes through the tunnel: what they send
+// directly is reached from this device, also while there is no tunnel, and
+// what they refuse is refused.
+func TestRouting(t *testing.T) {
+	ctx := context.Background()
+	// A server on this device that says who it is: what reaches it did
+	// not go through the exits, which echo.
+	local, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer local.Close()
+	go func() {
+		for {
+			conn, err := local.Accept()
+			if err != nil {
+				return
+			}
+			conn.Write([]byte("local"))
+			conn.Close()
+		}
+	}()
+	localAddr := local.Addr().(*net.TCPAddr)
+	saysLocal := func(conn net.Conn) bool {
+		defer conn.Close()
+		got, _ := io.ReadAll(conn)
+		return string(got) == "local"
+	}
+
+	w := testpeer.NewExits()
+	e := running(t, w, nil)
+	settings := settingsFor()
+	if err := json.Unmarshal([]byte(`{
+		"rules": [
+			{"domain_suffix": ["blocked.test"], "action": "block"},
+			{"domain": ["localhost"], "action": "direct"},
+			{"ip": ["127.0.0.0/8"], "port": ["`+fmt.Sprint(localAddr.Port)+`"], "action": "direct"},
+			{"ip": ["127.0.0.0/8"], "action": "block"}
+		]
+	}`), &settings.Routing); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Connect(ctx, profileOf("a"), settings, ConnectOptions{KeepTrying: true}); err != nil {
+		t.Fatal(err)
+	}
+	s := await(t, e, StateConnected)
+	w.Reached()
+
+	// Through the tunnel, as without rules.
+	conn, code := throughProxy(t, s.SOCKS5, "echo.test:80")
+	if conn == nil {
+		t.Fatalf("the proxy refused with %d", code)
+	}
+	conn.Write([]byte("ping"))
+	got := make([]byte, 4)
+	if _, err := io.ReadFull(conn, got); err != nil || string(got) != "ping" {
+		t.Fatalf("the echo: %q, %v", got, err)
+	}
+	conn.Close()
+	// Directly: by address and by name.
+	if conn, code = toAddress(t, s.SOCKS5, localAddr); conn == nil || !saysLocal(conn) {
+		t.Fatalf("an address the rules send directly: code %d", code)
+	}
+	if conn, code = throughProxy(t, s.SOCKS5, fmt.Sprintf("localhost:%d", localAddr.Port)); conn == nil || !saysLocal(conn) {
+		t.Fatalf("a name the rules send directly: code %d", code)
+	}
+	// Refused: by name and by address.
+	if conn, code = throughProxy(t, s.SOCKS5, "www.blocked.test:443"); conn != nil || code != byte(transport.DialNotAllowed) {
+		t.Errorf("a name the rules refuse: code %d", code)
+	}
+	if conn, code = toAddress(t, s.SOCKS5, &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9}); conn != nil || code != byte(transport.DialNotAllowed) {
+		t.Errorf("an address the rules refuse: code %d", code)
+	}
+	// Only what went through the tunnel was asked of the exit.
+	if reached := w.Reached(); len(reached) != 1 || reached[0] != "echo.test:80" {
+		t.Errorf("asked of the exit: %v", reached)
+	}
+	if s = e.Status(); s.StreamsOpened != 1 || s.StreamsFailed != 0 || s.Direct != 2 || s.Blocked != 2 {
+		t.Errorf("counted: %+v", s)
+	}
+
+	// Without a tunnel, what is reached directly still is; the rest has
+	// nowhere to go.
+	w.Break("a", true)
+	w.Silence("a", true)
+	await(t, e, StateReconnecting)
+	if conn, code = toAddress(t, s.SOCKS5, localAddr); conn == nil || !saysLocal(conn) {
+		t.Fatalf("directly while there is no tunnel: code %d", code)
+	}
+	if conn, code = throughProxy(t, s.SOCKS5, "echo.test:80"); conn != nil || code != byte(transport.DialNetworkUnreachable) {
+		t.Errorf("through the tunnel while there is none: code %d", code)
+	}
+	if conn, code = throughProxy(t, s.SOCKS5, "www.blocked.test:443"); conn != nil || code != byte(transport.DialNotAllowed) {
+		t.Errorf("refused while there is no tunnel: code %d", code)
+	}
+	w.Break("a", false)
+	w.Silence("a", false)
+	await(t, e, StateConnected)
+	if err := e.Disconnect(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	// A new connection counts from zero, and without rules everything
+	// goes through the tunnel again: the exit is asked for this device.
+	if err := e.Connect(ctx, profileOf("a"), settingsFor(), ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	s = await(t, e, StateConnected)
+	if s.Direct != 0 || s.Blocked != 0 {
+		t.Errorf("counters of a new connection: %+v", s)
+	}
+	w.Reached()
+	if conn, _ = toAddress(t, s.SOCKS5, localAddr); conn != nil {
+		conn.Close()
+	}
+	if reached := w.Reached(); len(reached) != 1 || reached[0] != localAddr.String() {
+		t.Errorf("without rules, asked of the exit: %v", reached)
+	}
+	if err := e.Disconnect(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	// Rules that name a list that cannot be read are not taken, and
+	// nothing is taken up for them.
+	settings = settingsFor()
+	settings.Routing.Direct = []string{"work"}
+	settings.Routing.Lists = map[string]string{"work": t.TempDir() + "/missing.txt"}
+	if err := e.Connect(ctx, profileOf("a"), settings, ConnectOptions{}); !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), `routing.direct: list "work"`) {
+		t.Errorf("a list that cannot be read: %v", err)
+	}
+	if s := e.Status(); s.State != StateIdle {
+		t.Errorf("after rules that were not taken: %+v", s)
+	}
+}
+
+// Datagrams are routed like streams.
+func TestRoutingDatagrams(t *testing.T) {
+	ctx := context.Background()
+	local, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer local.Close()
+	go func() {
+		buf := make([]byte, 1500)
+		for {
+			n, from, err := local.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			local.WriteTo(append([]byte("local:"), buf[:n]...), from)
+		}
+	}()
+	rules, err := router.New(router.Config{Rules: []router.Rule{
+		{IP: []string{"127.0.0.1"}, Network: "udp", Action: router.Direct},
+		{Port: []string{"443"}, Network: "udp", Action: router.Block},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var counted routeCounters
+	dial := &routed{router: rules, tunnel: newOutbound(), log: slog.New(slog.DiscardHandler), c: &counted}
+
+	dst, _ := transport.ParseAddress(local.LocalAddr().String())
+	conn, err := dial.DialPacket(ctx, dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(5 * time.Second))
+	if _, err := conn.WriteTo([]byte("ping"), nil); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 100)
+	n, _, err := conn.ReadFrom(buf)
+	if err != nil || string(buf[:n]) != "local:ping" {
+		t.Fatalf("a datagram sent directly: %q, %v", buf[:n], err)
+	}
+
+	quic, _ := transport.ParseAddress("example.com:443")
+	if _, err := dial.DialPacket(ctx, quic); transport.CodeOf(err) != transport.DialNotAllowed {
+		t.Errorf("a datagram the rules refuse: %v", err)
+	}
+	// A stream to the same destination is another matter.
+	if _, err := dial.DialStream(ctx, quic); transport.CodeOf(err) != transport.DialNetworkUnreachable {
+		t.Errorf("a stream the rules leave to the tunnel, without one: %v", err)
+	}
+	dns, _ := transport.ParseAddress("example.com:53")
+	if _, err := dial.DialPacket(ctx, dns); transport.CodeOf(err) != transport.DialNetworkUnreachable {
+		t.Errorf("a datagram the rules leave to the tunnel, without one: %v", err)
+	}
+	if counted.direct.Load() != 1 || counted.blocked.Load() != 1 {
+		t.Errorf("counted: %d direct, %d blocked", counted.direct.Load(), counted.blocked.Load())
 	}
 }

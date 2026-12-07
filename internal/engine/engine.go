@@ -13,6 +13,7 @@ import (
 
 	"github.com/iprodev/novra/internal/chain"
 	"github.com/iprodev/novra/internal/config"
+	"github.com/iprodev/novra/internal/router"
 	"github.com/iprodev/novra/internal/socks5"
 	"github.com/iprodev/novra/internal/transport"
 )
@@ -84,11 +85,16 @@ type Status struct {
 	// Network is the network the device was on when the chain was
 	// built, as far as that is known.
 	Network string `json:"network,omitempty"`
-	// Counters since the engine left idle.
+	// Counters since the engine left idle: of what went through the
+	// tunnel,
 	StreamsOpened uint64 `json:"streams_opened"`
 	StreamsFailed uint64 `json:"streams_failed"`
 	BytesSent     uint64 `json:"bytes_sent"`
 	BytesReceived uint64 `json:"bytes_received"`
+	// and of the destinations the routing rules had reached directly,
+	// or refused.
+	Direct  uint64 `json:"direct"`
+	Blocked uint64 `json:"blocked"`
 }
 
 // Engine connects a profile and keeps it connected. It is an actor: the
@@ -109,6 +115,7 @@ type Engine struct {
 	mu     sync.Mutex
 	status Status
 	out    *outbound
+	routes routeCounters
 
 	// For tests: shorter waits than a person is given.
 	retryFirst, recheckAfter, probeTimeout time.Duration
@@ -125,6 +132,7 @@ type connectCommand struct {
 	profile  config.Profile
 	settings config.Settings
 	options  ConnectOptions
+	router   *router.Router
 }
 
 // event is what the engine's workers tell it. gen names the connection
@@ -174,7 +182,16 @@ func (e *Engine) Connect(ctx context.Context, p config.Profile, s config.Setting
 	if err := s.Validate(); err != nil {
 		return err
 	}
-	return e.send(ctx, command{connect: &connectCommand{profile: p, settings: s, options: o}})
+	// The rules are read now, with the lists they name: a list that
+	// cannot be read is said before anything is taken up.
+	var rules *router.Router
+	if !s.Routing.Empty() {
+		var err error
+		if rules, err = router.New(s.Routing); err != nil {
+			return config.InvalidSettings("routing.%v", err)
+		}
+	}
+	return e.send(ctx, command{connect: &connectCommand{profile: p, settings: s, options: o, router: rules}})
 }
 
 // Disconnect takes the connection down and returns when the engine is
@@ -209,6 +226,7 @@ func (e *Engine) Status() Status {
 	e.mu.Unlock()
 	s.StreamsOpened, s.StreamsFailed = e.out.opened.Load(), e.out.failed.Load()
 	s.BytesSent, s.BytesReceived = e.out.sent.Load(), e.out.received.Load()
+	s.Direct, s.Blocked = e.routes.direct.Load(), e.routes.blocked.Load()
 	return s
 }
 
@@ -235,6 +253,9 @@ type session struct {
 
 	listener net.Listener
 	chain    *chain.Chain
+	// router decides what goes through the tunnel; nil when everything
+	// does.
+	router *router.Router
 }
 
 // Run runs the engine until ctx is done, then takes down whatever is up
@@ -316,7 +337,8 @@ func (e *Engine) Run(ctx context.Context) {
 				}
 				gen++
 				e.out.reset()
-				s = &session{gen: gen, profile: c.connect.profile, settings: c.connect.settings, options: c.connect.options}
+				e.routes.reset()
+				s = &session{gen: gen, profile: c.connect.profile, settings: c.connect.settings, options: c.connect.options, router: c.connect.router}
 				s.ctx, s.cancel = context.WithCancel(ctx)
 				if err := e.listen(s); err != nil {
 					s.cancel()
@@ -443,8 +465,9 @@ func (e *Engine) listen(s *session) error {
 		return fmt.Errorf("the SOCKS5 proxy cannot listen: %w", err)
 	}
 	s.listener = ln
+	dial := &routed{router: s.router, tunnel: e.out, log: e.log.With("component", "router"), c: &e.routes}
 	proxy := &socks5.Server{
-		Dialer: e.out, PacketDialer: e.out, Datagrams: e.out.carriesDatagrams,
+		Dialer: dial, PacketDialer: dial, Datagrams: e.out.carriesDatagrams,
 		Username: settings.Username, Password: settings.Password,
 		Logger: e.log.With("component", "socks5"),
 	}
