@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -36,6 +37,9 @@ func TestSettings(t *testing.T) {
 		"no health check":             `{"health": {"targets": [], "interval_s": 60}}`,
 		"a target by name":            `{"health": {"targets": ["example.com:443"], "interval_s": 5}}`,
 		"giving up after ten minutes": `{"reconnect": {"give_up_after_s": 600}}`,
+		"Iran reached directly":       `{"routing": {"direct": ["iran", "private"]}}`,
+		"rules":                       `{"routing": {"rules": [{"domain_suffix": ["example.com"], "port": ["80", "8000-8100"], "network": "tcp", "action": "block"}], "default": "direct"}}`,
+		"a list of the user's":        `{"routing": {"lists": {"work": "/somewhere/work.txt"}, "direct": ["work"]}}`,
 	} {
 		if _, err := DecodeSettings([]byte(in)); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -54,9 +58,18 @@ func TestSettings(t *testing.T) {
 		"a target without a port":        `{"health": {"targets": ["1.1.1.1"], "interval_s": 60}}`,
 		"checks every second":            `{"health": {"targets": [], "interval_s": 1}}`,
 		"giving up before starting":      `{"reconnect": {"give_up_after_s": -1}}`,
+		"a list nobody knows":            `{"routing": {"direct": ["mars"]}}`,
+		"a rule without an action":       `{"routing": {"rules": [{"domain": ["example.com"]}]}}`,
+		"a rule field nobody knows":      `{"routing": {"rules": [{"host": ["example.com"], "action": "block"}]}}`,
+		"an action nobody knows":         `{"routing": {"default": "drop"}}`,
 	} {
-		if _, err := DecodeSettings([]byte(in)); !errors.Is(err, ErrInvalid) {
+		_, err := DecodeSettings([]byte(in))
+		if !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s: %v", name, err)
+		}
+		// It is said as what it is: settings, not a profile.
+		if err != nil && !strings.HasPrefix(err.Error(), "invalid settings: ") {
+			t.Errorf("%s: said as %q", name, err)
 		}
 	}
 }

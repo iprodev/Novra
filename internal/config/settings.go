@@ -9,6 +9,8 @@ import (
 	"net"
 	"net/netip"
 	"strconv"
+
+	"github.com/iprodev/novra/internal/router"
 )
 
 // SettingsVersion is the settings schema this build reads and writes.
@@ -29,6 +31,10 @@ type Settings struct {
 	Health HealthSettings `json:"health"`
 	// Reconnect is what happens when a connection is lost.
 	Reconnect ReconnectSettings `json:"reconnect"`
+	// Routing says which destinations go through the tunnel, which are
+	// reached directly and which are refused. Empty, everything goes
+	// through the tunnel.
+	Routing router.Config `json:"routing"`
 }
 
 // SOCKS5Settings configure the SOCKS5 proxy.
@@ -78,6 +84,18 @@ func DefaultSettings() Settings {
 	}
 }
 
+// settingsError is ErrInvalid in the words that fit settings.
+type settingsError struct{ what string }
+
+func (e *settingsError) Error() string        { return "invalid settings: " + e.what }
+func (e *settingsError) Is(target error) bool { return target == ErrInvalid }
+
+// InvalidSettings returns the error for settings that cannot be used. It
+// is ErrInvalid to errors.Is.
+func InvalidSettings(format string, args ...any) error {
+	return &settingsError{what: fmt.Sprintf(format, args...)}
+}
+
 // DecodeSettings reads settings, refusing fields this build does not know,
 // and validates them.
 func DecodeSettings(raw []byte) (Settings, error) {
@@ -85,16 +103,14 @@ func DecodeSettings(raw []byte) (Settings, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&s); err != nil {
-		return Settings{}, fmt.Errorf("%w: settings: %v", ErrInvalid, err)
+		return Settings{}, InvalidSettings("%v", err)
 	}
 	return s, s.Validate()
 }
 
 // Validate checks the settings.
 func (s *Settings) Validate() error {
-	bad := func(format string, args ...any) error {
-		return fmt.Errorf("%w: settings: %s", ErrInvalid, fmt.Sprintf(format, args...))
-	}
+	bad := InvalidSettings
 	if s.Schema != SettingsVersion {
 		return bad("schema %d, this build supports %d", s.Schema, SettingsVersion)
 	}
@@ -126,6 +142,9 @@ func (s *Settings) Validate() error {
 	}
 	if s.Reconnect.GiveUpAfterS < 0 {
 		return bad("reconnect.give_up_after_s: want 0 or more")
+	}
+	if err := s.Routing.Validate(); err != nil {
+		return bad("routing.%v", err)
 	}
 	return nil
 }
