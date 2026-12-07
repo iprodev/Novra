@@ -108,10 +108,12 @@ certificate has the SHA-256
 ```
 
 which is also in `app/android/release-cert.sha256`. Anyone can ask an APK
-who signed it:
+who signed it, with the Android SDK's tool or, needing only Python (Termux
+has it), with the script the releases themselves are checked with:
 
 ```sh
 apksigner verify --print-certs Novra-arm64-v8a.apk
+python3 scripts/apk-signer.py Novra-arm64-v8a.apk
 ```
 
 An APK that names another certificate is not a release of this project.
@@ -128,8 +130,9 @@ repository's secrets (Settings → Secrets and variables → Actions):
 
 A release whose secrets are missing, or hold a key with another
 certificate, fails before anything is published: there is no release
-signed with some other key. After signing, each APK is asked who signed it,
-and the answer has to be that certificate.
+signed with some other key. After signing, each APK's signature is checked
+with `apksigner`, the APK is asked who signed it, and the answer has to be
+that certificate.
 
 Every other build, for a change or a pull request or a dry run of a release
 in a repository without the secrets, is signed with a key made for that

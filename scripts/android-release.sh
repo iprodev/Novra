@@ -18,9 +18,9 @@
 #
 # The project's key is given as NOVRA_KEYSTORE_BASE64 (the keystore, in
 # base64), NOVRA_KEYSTORE_PASSWORD, NOVRA_KEY_ALIAS and NOVRA_KEY_PASSWORD.
-# Whichever key signs, each APK is then asked who signed it, and the
-# answer has to be that key. NOTE, a file, is given a sentence that says
-# which key it was.
+# Whichever key signs, each APK's signature is then checked and the APK is
+# asked who signed it, and the answer has to be that key. NOTE, a file, is
+# given a sentence that says which key it was.
 set -euo pipefail
 
 TAG=${1:?the version, as v1.2.3}
@@ -97,8 +97,10 @@ for abi in arm64-v8a armeabi-v7a x86_64; do
 	for part in "lib/$abi/libgojni.so" "lib/$abi/libflutter.so" "lib/$abi/libapp.so" classes.dex; do
 		unzip -l "$apk" "$part" > /dev/null || fail "$apk has no $part"
 	done
-	# Who the APK itself says signed it.
-	by=$("${tools}apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+	# The signature holds, and the one signer the APK names is the key it
+	# was to be signed with.
+	"${tools}apksigner" verify "$apk" || fail "$apk: its signature does not hold"
+	by=$(scripts/apk-signer.py "$apk")
 	[ "$by" = "$signer" ] || fail "$apk says it was signed by '$by', not by the key it was to be signed with ($signer)"
 	ls -l "$apk"
 done
