@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import 'control.dart';
+import 'models.dart';
+
+/// What the app knows, and what it can be asked to do. The screens watch
+/// it; it talks to the engine.
+class AppState extends ChangeNotifier {
+  AppState(this.control);
+
+  final Control control;
+
+  EngineStatus status = const EngineStatus();
+  List<ProfileSummary> profiles = const [];
+  String version = '';
+
+  /// The settings as the engine keeps them. They are changed in place and
+  /// sent back whole, so that what this app does not show is not lost.
+  Map<String, Object?> settings = {};
+
+  /// The language the user chose: "fa", "en", or "" for the phone's.
+  String language = '';
+
+  final List<LogLine> log = [];
+  static const _logLimit = 500;
+
+  /// A link the app was opened with, waiting to be shown.
+  String? pendingLink;
+
+  bool loaded = false;
+  StreamSubscription<Map<String, Object?>>? _events;
+
+  /// The profile that is connected when the user, or the phone, asks.
+  String get chosen {
+    final id = '${settings['connect_on_start'] ?? ''}';
+    if (profiles.any((p) => p.id == id)) return id;
+    return profiles.isEmpty ? '' : profiles.first.id;
+  }
+
+  ProfileSummary? get chosenProfile {
+    final id = chosen;
+    for (final p in profiles) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  List<String> get _direct => [
+        for (final name in ((settings['routing'] as Map?)?['direct'] as List? ?? const [])) '$name',
+      ];
+
+  bool directs(String list) => _direct.contains(list);
+
+  Future<void> load() async {
+    _events ??= control.events.listen(_onEvent, onError: (Object _) {});
+    language = await control.pref('language') ?? '';
+    await refresh();
+    pendingLink = await control.initialLink();
+    loaded = true;
+    notifyListeners();
+  }
+
+  /// Reads everything again from the engine.
+  Future<void> refresh() async {
+    final answers = await Future.wait([
+      control.call('engine.status'),
+      control.call('profiles.list'),
+      control.call('settings.get'),
+    ]);
+    final statusJson = (answers[0] as Map).cast<String, Object?>();
+    status = EngineStatus.fromJson(statusJson);
+    version = '${statusJson['version'] ?? ''}';
+    profiles = [
+      for (final p in answers[1] as List) ProfileSummary.fromJson((p as Map).cast<String, Object?>()),
+    ];
+    settings = (answers[2] as Map).cast<String, Object?>();
+    notifyListeners();
+  }
+
+  void _onEvent(Map<String, Object?> event) {
+    final statusJson = event['status'];
+    final logJson = event['log'];
+    final link = event['link'];
+    if (statusJson is Map) {
+      status = EngineStatus.fromJson(statusJson.cast<String, Object?>());
+    } else if (logJson is Map) {
+      log.add(LogLine.fromJson(logJson.cast<String, Object?>()));
+      if (log.length > _logLimit) log.removeRange(0, log.length - _logLimit);
+    } else if (link is String) {
+      pendingLink = link;
+    } else {
+      return;
+    }
+    notifyListeners();
+  }
+
+  Future<void> connect() async {
+    final id = chosen;
+    if (id.isEmpty) return;
+    await control.connect(id);
+  }
+
+  Future<void> disconnect() => control.disconnect();
+
+  /// Makes a profile the one that is connected.
+  Future<void> choose(String id) async {
+    settings['connect_on_start'] = id;
+    notifyListeners();
+    await _putSettings();
+  }
+
+  Future<void> _putSettings() async {
+    try {
+      await control.call('settings.put', {'settings': settings});
+    } finally {
+      // What the engine has is what counts, also when it refused.
+      settings = ((await control.call('settings.get')) as Map).cast<String, Object?>();
+      notifyListeners();
+    }
+  }
+
+  /// Sends the destinations of a list directly, or through the tunnel
+  /// again.
+  Future<void> setDirect(String list, bool on) async {
+    final routing = Map<String, Object?>.from((settings['routing'] as Map?) ?? const {});
+    final direct = _direct..remove(list);
+    if (on) direct.add(list);
+    routing['direct'] = direct;
+    settings['routing'] = routing;
+    notifyListeners();
+    await _putSettings();
+  }
+
+  /// Stores the profile of a link and returns what it was stored as. The
+  /// first profile there is becomes the chosen one.
+  Future<ProfileSummary> importLink(String link) async {
+    final result = (await control.call('profiles.import', {'link': link}) as Map).cast<String, Object?>();
+    return _added(result);
+  }
+
+  /// Registers a WARP device and stores its profile.
+  Future<ProfileSummary> makeWarp() async {
+    final result = (await control.call('warp.register', const {}) as Map).cast<String, Object?>();
+    return _added(result);
+  }
+
+  Future<ProfileSummary> _added(Map<String, Object?> result) async {
+    final hadNone = profiles.isEmpty;
+    await refresh();
+    final id = '${result['id']}';
+    if (hadNone) await choose(id);
+    return profiles.firstWhere(
+      (p) => p.id == id,
+      orElse: () => ProfileSummary(id: id, name: '${result['name'] ?? id}'),
+    );
+  }
+
+  Future<void> delete(String id) async {
+    await control.call('profiles.delete', {'id': id});
+    await refresh();
+  }
+
+  Future<String> linkOf(String id) async {
+    final result = (await control.call('profiles.link', {'id': id}) as Map).cast<String, Object?>();
+    return '${result['link']}';
+  }
+
+  Future<void> setLanguage(String code) async {
+    language = code;
+    notifyListeners();
+    await control.setPref('language', code);
+  }
+
+  void takePendingLink() => pendingLink = null;
+
+  @override
+  void dispose() {
+    _events?.cancel();
+    super.dispose();
+  }
+}

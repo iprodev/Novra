@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:material_ui/material_ui.dart';
+
+import 'state.dart';
+import 'strings.dart';
+
+/// What goes through the tunnel, the language, and what Novra is.
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key, required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    Widget heading(String text) => Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(24, 24, 24, 4),
+          child: Text(text, style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.primary)),
+        );
+    return Scaffold(
+      appBar: AppBar(title: Text(s.settings)),
+      body: ListView(
+        children: [
+          heading(s.routing),
+          SwitchListTile(
+            contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 4, 16, 4),
+            title: Text(s.iranDirect),
+            subtitle: Text(s.iranDirectBody, style: theme.textTheme.bodySmall),
+            value: state.directs('iran'),
+            onChanged: (on) => state.setDirect('iran', on),
+          ),
+          SwitchListTile(
+            contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 4, 16, 4),
+            title: Text(s.localDirect),
+            subtitle: Text(s.localDirectBody, style: theme.textTheme.bodySmall),
+            value: state.directs('private'),
+            onChanged: (on) => state.setDirect('private', on),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 0),
+            child: Text(s.nextConnection, style: theme.textTheme.bodySmall),
+          ),
+          heading(s.language),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            child: SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [
+                const ButtonSegment(value: 'fa', label: Text('فارسی')),
+                const ButtonSegment(value: 'en', label: Text('English')),
+                ButtonSegment(value: '', label: Text(s.systemLanguage)),
+              ],
+              selected: {state.language},
+              onSelectionChanged: (chosen) => state.setLanguage(chosen.first),
+            ),
+          ),
+          heading(s.about),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
+            child: Text(s.aboutBody, style: theme.textTheme.bodyMedium),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
+            child: Text('${s.version}: ${state.version}', style: theme.textTheme.bodySmall),
+          ),
+        ],
+      ),
+    );
+  }
+}

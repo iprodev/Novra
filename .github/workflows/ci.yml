@@ -27,6 +27,23 @@ jobs:
       - name: test as root (the tunnel device, on this runner's kernel)
         run: sudo -E env "PATH=$PATH" make test-root
 
+  android:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: flutter
+        run: scripts/install-flutter.sh >> "$GITHUB_PATH"
+      - name: the app's own checks
+        run: make android-check
+      - name: the engine and the app
+        run: make android-apk ANDROID_ABIS=android/arm64,android/amd64 ANDROID_APKS=android-arm64,android-x64
+      - name: what was built
+        run: ls -l app/build/app/outputs/flutter-apk/ && unzip -l app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk | grep -E "\.so$|classes"
+
   build:
     needs: check
     runs-on: ubuntu-latest

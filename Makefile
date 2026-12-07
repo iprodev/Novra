@@ -16,7 +16,8 @@ TARGETS := linux/amd64 linux/arm64 linux/arm linux/mips/softfloat linux/mipsle/s
 
 SPDX := // SPDX-License-Identifier: AGPL-3.0-or-later
 
-.PHONY: all build test test-root race vet fmt fmt-check license-check header-check deps-check fuzz cross clean
+.PHONY: all build test test-root race vet fmt fmt-check license-check header-check deps-check fuzz cross clean \
+        android-engine android-check android-apk
 
 all: fmt-check license-check vet test build
 
@@ -57,6 +58,30 @@ FUZZTIME ?= 30s
 # own. Run as root; without it the tests skip themselves.
 test-root:
 	$(GO) test -count=1 -v -run 'TestMarked|TestOpen|TestSystemTunnel' ./internal/sockmark ./internal/tundev ./internal/e2e
+
+# The Android app. Its engine is package mobile, bound for Kotlin by
+# gomobile, which needs the Android NDK (ANDROID_NDK_HOME); the app itself
+# is built by Flutter (scripts/install-flutter.sh says which). The version
+# of gomobile is the one go.mod names.
+ANDROID_ABIS   ?= android/arm64,android/arm,android/amd64
+ANDROID_APKS   ?= android-arm64,android-arm,android-x64
+MOBILE_VERSION  = $(shell $(GO) list -m -f '{{.Version}}' golang.org/x/mobile)
+APP_VERSION    ?= 0.0.0
+APP_BUILD      ?= 1
+
+android-engine:
+	$(GO) install golang.org/x/mobile/cmd/gomobile@$(MOBILE_VERSION) golang.org/x/mobile/cmd/gobind@$(MOBILE_VERSION)
+	@mkdir -p app/android/app/libs
+	PATH="$$($(GO) env GOPATH)/bin:$$PATH" gomobile bind -target=$(ANDROID_ABIS) -androidapi 24 \
+	  -javapkg io.github.iprodev.novra.engine -trimpath -ldflags '$(LDFLAGS)' \
+	  -o app/android/app/libs/novra.aar ./mobile
+
+android-check:
+	cd app && flutter pub get && flutter analyze && flutter test
+
+android-apk: android-engine
+	cd app && flutter pub get && flutter build apk --release --split-per-abi \
+	  --target-platform $(ANDROID_APKS) --build-name=$(APP_VERSION) --build-number=$(APP_BUILD)
 
 fuzz:
 	$(GO) test -run '^$$' -fuzz FuzzDecodeLink -fuzztime $(FUZZTIME) ./internal/config
