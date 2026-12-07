@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package io.github.iprodev.novra
+package app.iprodev.novra
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -28,8 +28,8 @@ import org.json.JSONObject
  */
 class NovraVpnService : VpnService() {
     companion object {
-        const val ACTION_CONNECT = "io.github.iprodev.novra.CONNECT"
-        const val ACTION_DISCONNECT = "io.github.iprodev.novra.DISCONNECT"
+        const val ACTION_CONNECT = "app.iprodev.novra.CONNECT"
+        const val ACTION_DISCONNECT = "app.iprodev.novra.DISCONNECT"
         const val EXTRA_PROFILE = "profile"
         private const val TAG = "Novra"
         private const val CHANNEL = "connection"

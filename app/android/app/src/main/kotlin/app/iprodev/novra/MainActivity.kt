@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package io.github.iprodev.novra
+package app.iprodev.novra
 
 import android.Manifest
 import android.app.Activity
