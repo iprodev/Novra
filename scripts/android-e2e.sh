@@ -1,0 +1,188 @@
+#!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The app on an Android emulator, against a real server on this machine.
+#
+#   scripts/android-e2e.sh path/to/app-x86_64-release.apk
+#
+# Needs an emulator that adb can reach and that lets adb be root (an AOSP
+# image), Go and python3. What it does:
+#
+#   - runs novra-server here, and two web servers on this machine's own
+#     address, on ports 8082 and 8083;
+#   - gives the app a profile for that server and the rule "refuse port
+#     8083 there", by writing its store as the novra command writes it;
+#   - starts the app's VPN service the way the system starts an always-on
+#     VPN, and waits for the engine to say it is connected;
+#   - asks, as an application on the phone would: the web server answers
+#     through the tunnel, the refused port is refused, and a name is
+#     looked up and reached through the tunnel;
+#   - opens the screen and checks that it found the engine;
+#   - disconnects, and checks that the phone's traffic is its own again;
+#   - connects and disconnects once more from the tile in the quick
+#     settings.
+set -euo pipefail
+
+APK=${1:?the APK to test}
+PKG=io.github.iprodev.novra
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+WORK=$(mktemp -d)
+pids=()
+
+finish() {
+	status=$?
+	if [ "$status" -ne 0 ]; then
+		echo "--- the phone's log ---"
+		# The emulator's graphics write their own lines under the
+		# engine's tag.
+		adb logcat -d -t 2000 GoLog:V Novra:V flutter:V AndroidRuntime:E '*:S' 2>/dev/null | grep -v 's_gl' | tail -n 200 || true
+		echo "--- the phone's network ---"
+		adb shell "ip -o -s link show | grep -v ' lo:'; ip rule" 2>/dev/null | head -n 60 || true
+		echo "--- novra-server ---"
+		tail -n 30 "$WORK/server.log" 2>/dev/null || true
+	fi
+	for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+	exit "$status"
+}
+trap finish EXIT
+
+say() { echo "== $*"; }
+fail() {
+	echo "FAILED: $*" >&2
+	exit 1
+}
+
+# What the phone's applications see: the last line of what a web server
+# on this machine answers, or nothing.
+cat > "$WORK/ask.sh" <<'ASK'
+#!/system/bin/sh
+printf 'GET / HTTP/1.0\r\nHost: %s\r\n\r\n' "$1" | nc -w 10 "$1" "$2" 2>/dev/null | tail -n 1
+ASK
+ask() { adb shell su shell sh /data/local/tmp/ask.sh "$1" "${2:-8082}" | tr -d '\r'; }
+
+say "the server's side, on this machine"
+(cd "$HERE" && go build -o "$WORK/" ./cmd/novra ./cmd/novra-server)
+# This machine's own address: the phone reaches it through the emulator's
+# network, and the server's relay reaches it as itself.
+HOST=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+[ -n "$HOST" ] || fail "this machine's address could not be found"
+mkdir "$WORK/www" && echo "novra-e2e-page" > "$WORK/www/index.html"
+for port in 8082 8083; do
+	(cd "$WORK/www" && exec python3 -m http.server "$port" --bind 0.0.0.0) > /dev/null 2>&1 &
+	pids+=($!)
+done
+"$WORK/novra-server" keygen -key "$WORK/key" > /dev/null
+"$WORK/novra-server" run -zone t.example -key "$WORK/key" -listen 0.0.0.0:5399 -allow-private > "$WORK/server.log" 2>&1 &
+pids+=($!)
+# The emulator reaches this machine's loopback as 10.0.2.2.
+link=$("$WORK/novra-server" link -zone t.example -key "$WORK/key" -resolver 10.0.2.2:5399 -name Emulator)
+
+say "the app's store, as the novra command writes it"
+store="$WORK/store"
+id=$("$WORK/novra" profile add -dir "$store" "$link")
+"$WORK/novra" settings set -dir "$store" tun.enabled true
+"$WORK/novra" settings set -dir "$store" socks5.listen off
+"$WORK/novra" settings set -dir "$store" connect_on_start "$id"
+"$WORK/novra" settings set -dir "$store" health.targets "$HOST:8082"
+"$WORK/novra" settings set -dir "$store" routing.rules "[{\"ip\":[\"$HOST\"],\"port\":[\"8083\"],\"action\":\"block\"}]"
+
+say "the phone"
+adb wait-for-device
+adb root > /dev/null
+adb wait-for-device
+adb install -r "$APK" > /dev/null
+adb push "$WORK/ask.sh" /data/local/tmp/ask.sh > /dev/null
+adb logcat -c || true
+# A phone that has just started takes a moment to be on its network.
+for _ in $(seq 1 40); do
+	[ "$(ask "$HOST" 8082)" = "novra-e2e-page" ] && break
+	sleep 3
+done
+if [ "$(ask "$HOST" 8082)" != "novra-e2e-page" ]; then
+	echo "this machine: $HOST; from here: $(curl -s -m 5 "http://$HOST:8082/" || echo nothing)"
+	adb shell "id; su shell id; ip -4 addr show | grep inet; ip route; which nc toybox" || true
+	adb shell "su shell sh -c 'printf \"GET / HTTP/1.0\r\n\r\n\" | nc -w 5 $HOST 8082; echo status \$?'" || true
+	adb shell "su shell sh -c 'printf \"GET / HTTP/1.0\r\n\r\n\" | nc -w 5 10.0.2.2 8082; echo status \$?'" || true
+	fail "before any VPN the phone does not reach this machine's web server"
+fi
+[ "$(ask "$HOST" 8083)" = "novra-e2e-page" ] || fail "before any VPN the phone does not reach the port that will be refused"
+
+adb push "$store" /data/local/tmp/novra-store > /dev/null
+adb shell "mkdir -p /data/data/$PKG/files && rm -rf /data/data/$PKG/files/novra && cp -r /data/local/tmp/novra-store /data/data/$PKG/files/novra && chown -R \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/files && restorecon -R /data/data/$PKG/files"
+
+say "connecting, the way the system starts an always-on VPN"
+adb shell appops set "$PKG" ACTIVATE_VPN allow
+adb shell am start-foreground-service -n "$PKG/.NovraVpnService" > /dev/null
+for _ in $(seq 1 60); do
+	adb logcat -d -s GoLog:V 2>/dev/null | grep -q "msg=connected" && break
+	sleep 2
+done
+adb logcat -d -s GoLog:V | grep "msg=connected" | tail -n 1 | grep -q "tun=" || fail "the engine did not say it is connected with a tunnel device"
+adb logcat -d -s GoLog:V | grep "msg=connected" | tail -n 1
+
+say "what the phone's applications get"
+# The system gives a VPN the phone's traffic a moment after it gives the
+# app the device. The port the rules refuse stops answering when it has.
+for _ in $(seq 1 20); do
+	[ -z "$(ask "$HOST" 8083)" ] && break
+	sleep 1
+done
+got=$(ask "$HOST" 8083)
+[ -z "$got" ] || fail "the port the rules refuse answered: '$got'"
+# The client here ends its side as soon as it has asked, which a stream
+# in the tunnel cannot pass on: the answer has to come all the same.
+got=$(ask "$HOST" 8082)
+[ "$got" = "novra-e2e-page" ] || fail "through the tunnel the web server answered: '$got'"
+echo "through the tunnel: $got; the refused port: refused"
+# A name: looked up by the engine through the tunnel, over HTTPS at
+# 1.1.1.1, and reached through the tunnel.
+got=$(adb shell su shell sh -c "'printf \"HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n\" | nc -w 15 example.com 80 2>/dev/null | head -n 1'" | tr -d '\r')
+case "$got" in
+HTTP/1.*) echo "example.com answered: $got" ;;
+*) fail "a name was not reached through the tunnel: '$got'" ;;
+esac
+
+say "the screen finds the engine"
+adb shell am start -n "$PKG/.MainActivity" > /dev/null
+for _ in $(seq 1 30); do
+	adb logcat -d -s flutter:V 2>/dev/null | grep -q "novra: ready" && break
+	sleep 2
+done
+adb logcat -d -s flutter:V | grep "novra: ready" | tail -n 1 | grep -q "1 profiles, connected" || fail "the screen did not find the engine connected: $(adb logcat -d -s flutter:V | grep novra: | tail -n 2)"
+adb logcat -d -s flutter:V | grep "novra: ready" | tail -n 1
+
+say "disconnecting"
+adb shell am start-service -n "$PKG/.NovraVpnService" -a "$PKG.DISCONNECT" > /dev/null
+for _ in $(seq 1 20); do
+	[ "$(ask "$HOST" 8083)" = "novra-e2e-page" ] && break
+	sleep 1
+done
+[ "$(ask "$HOST" 8083)" = "novra-e2e-page" ] || fail "after disconnecting the phone's traffic is not its own again"
+
+say "the tile in the quick settings"
+TILE="$PKG/$PKG.NovraTileService"
+adb shell cmd statusbar add-tile "$TILE"
+adb shell cmd statusbar expand-settings
+sleep 2
+adb shell cmd statusbar click-tile "$TILE"
+for _ in $(seq 1 30); do
+	[ -z "$(ask "$HOST" 8083)" ] && break
+	sleep 1
+done
+[ -z "$(ask "$HOST" 8083)" ] || fail "after the tile was touched the phone's traffic is still its own"
+got=$(ask "$HOST" 8082)
+[ "$got" = "novra-e2e-page" ] || fail "connected from the tile, the web server answered: '$got'"
+adb shell cmd statusbar click-tile "$TILE"
+for _ in $(seq 1 20); do
+	[ "$(ask "$HOST" 8083)" = "novra-e2e-page" ] && break
+	sleep 1
+done
+[ "$(ask "$HOST" 8083)" = "novra-e2e-page" ] || fail "after the tile was touched again the phone's traffic is not its own again"
+adb shell cmd statusbar collapse
+echo "the tile connects and disconnects"
+
+adb shell pidof "$PKG" > /dev/null || fail "the app is gone"
+if adb logcat -d -s AndroidRuntime:E | grep -q "$PKG"; then
+	fail "the app crashed: $(adb logcat -d -s AndroidRuntime:E | tail -n 20)"
+fi
+say "all of it worked"
