@@ -49,8 +49,10 @@ where.
 profiles, connects one and keeps it connected: it checks that the tunnel
 carries traffic, notices when it stops, and connects again. It remembers
 which way of a profile connected on which network and tries that first.
-`novra` tells it what to do. Next: routing with a domestic bypass, then TUN
-mode. See the [roadmap](docs/ARCHITECTURE.md#19-roadmap).
+`novra` tells it what to do. Routing rules say what goes through the tunnel:
+destinations inside Iran can be reached directly, so that banks and public
+services there keep working, and others refused. Next: TUN mode. See the
+[roadmap](docs/ARCHITECTURE.md#19-roadmap).
 
 ## Download
 
@@ -194,6 +196,25 @@ novra settings set connect_on_start warp   # connect when novrad starts
 Either way the connection is watched: when the tunnel stops carrying
 traffic it is made again, and the way that connected is tried first next
 time on that network. `novra settings` shows what can be set.
+
+**What goes through the tunnel.** Everything, unless the routing rules say
+otherwise. To reach destinations inside Iran directly (banks and public
+services there refuse visitors from abroad) and the local network too:
+
+```sh
+novra settings set routing.direct iran,private
+novra route example.ir example.com 192.168.1.1   # what the rules make of them
+```
+
+`iran` holds the names under `.ir` and the addresses registered in Iran;
+`private` holds this device and the local network. Both are part of the
+program and nothing is fetched. A list of your own is a file with a name, an
+address or a prefix on each line, and rules can also refuse destinations or
+choose by port; see
+[the router](docs/ARCHITECTURE.md#53-router). The rules take effect with the
+next connection. An application that hands the proxy names (`socks5h://`, or
+"proxy DNS" in a browser) is routed by name, one that hands it addresses by
+address: Novra looks nothing up to decide.
 
 ## Documentation
 

@@ -182,6 +182,112 @@ func TestSettingsCommands(t *testing.T) {
 	}
 }
 
+// The routing rules are settings like the others, a list of names can be
+// written with commas, and novra route says what the rules make of a
+// destination.
+func TestRoutingCommands(t *testing.T) {
+	dir := shortDir(t)
+	route := func(args ...string) string {
+		t.Helper()
+		status, out, stderr := execute("", append([]string{"route", "-dir", dir}, args...)...)
+		if status != 0 {
+			t.Fatalf("route %v: %d %s", args, status, stderr)
+		}
+		return out
+	}
+	set := func(name, value string) {
+		t.Helper()
+		if status, _, stderr := execute("", "settings", "set", "-dir", dir, name, value); status != 0 {
+			t.Fatalf("set %s %s: %d %s", name, value, status, stderr)
+		}
+	}
+
+	// Without rules everything goes through the tunnel.
+	if out := route("example.ir", "192.168.1.1:80"); out != "tcp example.ir:443: tunnel (default)\ntcp 192.168.1.1:80: tunnel (default)\n" {
+		t.Errorf("without rules:\n%s", out)
+	}
+
+	set("routing.direct", "iran, private")
+	_, out, _ := execute("", "settings", "-dir", dir)
+	var settings config.Settings
+	if err := json.Unmarshal([]byte(out), &settings); err != nil || strings.Join(settings.Routing.Direct, "+") != "iran+private" {
+		t.Fatalf("after setting routing.direct: %v\n%s", err, out)
+	}
+	want := `tcp example.ir:443: direct (list iran)
+tcp example.com:443: tunnel (default)
+tcp 2.144.0.1:443: direct (list iran)
+tcp 192.168.1.1:80: direct (list private)
+tcp [2001:4860:4860::8888]:443: tunnel (default)
+tcp [fe80::1]:22: direct (list private)
+`
+	if out := route("example.ir", "example.com:443", "2.144.0.1", "192.168.1.1:80", "2001:4860:4860::8888", "[fe80::1]:22"); out != want {
+		t.Errorf("with the lists:\n%s", out)
+	}
+
+	// Rules, as JSON; they come before the lists.
+	set("routing.rules", `[{"domain_suffix":["ads.example"],"action":"block"},{"network":"udp","port":["443"],"action":"block"}]`)
+	if out := route("x.ads.example", "example.ir"); out != "tcp x.ads.example:443: block (rule 1)\ntcp example.ir:443: direct (list iran)\n" {
+		t.Errorf("with rules:\n%s", out)
+	}
+	if out := route("-udp", "example.ir:443", "example.ir:53"); out != "udp example.ir:443: block (rule 2)\nudp example.ir:53: direct (list iran)\n" {
+		t.Errorf("with rules, over UDP:\n%s", out)
+	}
+
+	// A list of the user's.
+	list := filepath.Join(dir, "work.txt")
+	if err := os.WriteFile(list, []byte("intranet.example\n10.20.0.0/16\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(map[string]string{"work": list})
+	set("routing.lists", string(raw))
+	set("routing.direct", "work")
+	set("routing.default", "block")
+	if out := route("wiki.intranet.example", "example.ir"); out != "tcp wiki.intranet.example:443: direct (list work)\ntcp example.ir:443: block (default)\n" {
+		t.Errorf("with a list of the user's:\n%s", out)
+	}
+	// A list that cannot be read is said when the rules are asked.
+	if err := os.Remove(list); err != nil {
+		t.Fatal(err)
+	}
+	if status, _, stderr := execute("", "route", "-dir", dir, "example.ir"); status != 1 || !strings.Contains(stderr, `routing.direct: list "work"`) {
+		t.Errorf("a list that is gone: %d %s", status, stderr)
+	}
+
+	// None again.
+	set("routing.direct", "")
+	set("routing.default", "tunnel")
+	set("routing.rules", "[]")
+	if out := route("example.ir"); out != "tcp example.ir:443: tunnel (default)\n" {
+		t.Errorf("after taking the rules away:\n%s", out)
+	}
+	// Other lists of texts take commas too; text stays text.
+	set("health.targets", "9.9.9.9:443,1.0.0.1:443")
+	_, out, _ = execute("", "settings", "-dir", dir)
+	json.Unmarshal([]byte(out), &settings)
+	if strings.Join(settings.Health.Targets, "+") != "9.9.9.9:443+1.0.0.1:443" {
+		t.Errorf("health.targets with commas: %v", settings.Health.Targets)
+	}
+
+	for name, c := range map[string]struct {
+		args   []string
+		status int
+		reason string
+	}{
+		"a list nobody knows":      {[]string{"settings", "set", "-dir", dir, "routing.direct", "nowhere"}, 1, `invalid settings: routing.direct: there is no list "nowhere"`},
+		"an action nobody knows":   {[]string{"settings", "set", "-dir", dir, "routing.default", "drop"}, 1, "invalid settings: routing.default"},
+		"a rule that will not do":  {[]string{"settings", "set", "-dir", dir, "routing.rules", `[{"ip":["example.com"],"action":"direct"}]`}, 1, "routing.rules[0]: ip"},
+		"a setting nobody knows":   {[]string{"settings", "set", "-dir", dir, "routing.bypass", "iran"}, 1, `there is no setting "routing.bypass"`},
+		"commas where text is due": {[]string{"settings", "set", "-dir", dir, "socks5.listen", "a,b"}, 1, "socks5.listen"},
+		"nothing to route":         {[]string{"route", "-dir", dir}, 2, "usage"},
+		"what is no destination":   {[]string{"route", "-dir", dir, "not a host"}, 2, "not a host"},
+	} {
+		status, _, stderr := execute("", c.args...)
+		if status != c.status || !strings.Contains(stderr, c.reason) {
+			t.Errorf("%s: status %d, %s", name, status, stderr)
+		}
+	}
+}
+
 // novrad stands in for the service: the same engine, store and socket,
 // with exits a test controls in place of the real ones.
 func novrad(t *testing.T, dir string) *testpeer.Exits {
@@ -222,7 +328,10 @@ func TestUpAndDown(t *testing.T) {
 	dir := shortDir(t)
 	// Settings and profiles are in place before the service starts, put
 	// there by the same commands.
-	for _, set := range [][2]string{{"socks5.listen", "127.0.0.1:0"}, {"health.targets", `["health.test:443"]`}} {
+	for _, set := range [][2]string{
+		{"socks5.listen", "127.0.0.1:0"}, {"health.targets", `["health.test:443"]`},
+		{"routing.rules", `[{"domain_suffix":["blocked.test"],"action":"block"}]`},
+	} {
 		if status, _, stderr := execute("", "settings", "set", "-dir", dir, set[0], set[1]); status != 0 {
 			t.Fatal(stderr)
 		}
@@ -267,6 +376,26 @@ func TestUpAndDown(t *testing.T) {
 	if status != 0 || !strings.HasPrefix(out, "connected: First (first) over fake-b > direct, socks5 127.0.0.1:") ||
 		!strings.Contains(out, "\nstreams: 0 opened, 0 failed; 0 B sent, 0 B received\n") {
 		t.Errorf("status while up: %d\n%s", status, out)
+	}
+	// The routing rules of the settings are the service's: what they
+	// refuse is refused by its proxy, and counted.
+	proxy := regexp.MustCompile(`socks5 (\S+)\n`).FindStringSubmatch(out)
+	if proxy == nil {
+		t.Fatalf("the proxy's address is not in the status:\n%s", out)
+	}
+	conn, err := net.Dial("tcp", proxy[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn.SetDeadline(time.Now().Add(10 * time.Second))
+	conn.Write(append(append([]byte{5, 1, 0, 5, 1, 0, 3, byte(len("www.blocked.test"))}, "www.blocked.test"...), 1, 187))
+	reply := make([]byte, 12)
+	if _, err := io.ReadFull(conn, reply); err != nil || reply[3] != byte(transport.DialNotAllowed) {
+		t.Errorf("a destination the rules refuse: %v, %v", reply, err)
+	}
+	conn.Close()
+	if _, out, _ = execute("", "status", "-dir", dir); !strings.Contains(out, "\nrouting: 0 reached directly, 1 refused\n") {
+		t.Errorf("status after a refusal:\n%s", out)
 	}
 	var asJSON struct {
 		State, Profile, Chain, Version string
