@@ -4,10 +4,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// A release is signed with the key these name, when they are there: the
-// release workflow sets them from the repository's secrets. Without them
-// it is signed with this machine's debug key, which is a different key on
-// every machine: such a build installs, but not over one signed otherwise.
+// A build is signed with the key these name, when they are there:
+// scripts/android-release.sh sets them, for a release from the project's
+// key and for every other build from a key it makes for that build. A
+// build made without that script is signed with this machine's debug key.
 val keystore: String? = System.getenv("NOVRA_KEYSTORE")
 
 android {
