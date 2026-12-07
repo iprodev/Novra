@@ -574,6 +574,24 @@ func (c *speaksSecond) Write(p []byte) (int, error) {
 	return c.Conn.Write(p)
 }
 
+// ownTimeouts is a connection that says a deadline passed in words of its
+// own, as the streams of a session and the connections inside a tunnel do.
+type ownTimeouts struct{ net.Conn }
+
+type ownTimeout struct{}
+
+func (ownTimeout) Error() string   { return "timeout" }
+func (ownTimeout) Timeout() bool   { return true }
+func (ownTimeout) Temporary() bool { return true }
+
+func (c ownTimeouts) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		err = ownTimeout{}
+	}
+	return n, err
+}
+
 // After the handshake the endpoint has the first word, so that an alert is
 // not lost. A server may leave the first word to the client all the same;
 // the tunnel opens then too, a little later.
@@ -661,6 +679,24 @@ func TestH2EndpointThatSpeaksSecond(t *testing.T) {
 	if got, err := tunnel.Receive(ctx); err != nil || !bytes.Equal(got, packet) {
 		t.Errorf("a packet came back as %d bytes: %v", len(got), err)
 	}
+
+	// The stream under the tunnel need not be a connection of the
+	// system's, and other kinds have other errors for a deadline that
+	// passed. The wait for the first word ends the same way on them.
+	if stream, err = net.Dial("tcp", ln.Addr().String()); err != nil {
+		t.Fatal(err)
+	}
+	over, err := OpenH2(ctx, ownTimeouts{stream}, Config{Key: device, Pins: []Pin{pin}})
+	if err != nil {
+		t.Fatalf("over a stream with a timeout of its own: %v", err)
+	}
+	if err := over.Send(packet); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := over.Receive(ctx); err != nil || !bytes.Equal(got, packet) {
+		t.Errorf("over a stream with a timeout of its own, a packet came back as %d bytes: %v", len(got), err)
+	}
+	over.Close()
 
 	// The wait for the first word is not longer than the time there is.
 	if stream, err = net.Dial("tcp", ln.Addr().String()); err != nil {
