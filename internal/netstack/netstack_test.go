@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/iprodev/novra/internal/transport"
 	"golang.org/x/net/dns/dnsmessage"
 	"golang.zx2c4.com/wireguard/tun"
 	"gvisor.dev/gvisor/pkg/tcpip"
@@ -156,10 +157,31 @@ func TestStreamsAndDatagrams(t *testing.T) {
 		echo.Close()
 	}
 
-	// Nothing listens on port 81: the stream is refused, not left to wait.
+	// Nothing listens on port 81: the stream is refused, not left to
+	// wait, and the refusal is known for one: it is the far end's answer,
+	// which whoever watches the tunnel wants to tell from silence.
 	if conn, err := a.DialContext(ctx, "tcp", "10.0.0.2:81"); err == nil {
 		conn.Close()
 		t.Error("connected to a port nothing listens on")
+	} else if transport.CodeOf(err) != transport.DialConnectionRefused {
+		t.Errorf("a refused stream: %v (%s)", err, transport.CodeOf(err))
+	}
+	// Silence is a timeout.
+	brief, enough := context.WithTimeout(ctx, 300*time.Millisecond)
+	_, silence := a.DialContext(brief, "tcp", "10.0.0.77:80")
+	enough()
+	if err := silence; transport.CodeOf(err) != transport.DialTimeout {
+		t.Errorf("a stream to nobody: %v (%s)", err, transport.CodeOf(err))
+	}
+	for text, want := range map[string]transport.DialCode{
+		"connection was refused": transport.DialConnectionRefused,
+		"no route":               transport.DialNetworkUnreachable,
+		"operation timed out":    transport.DialTimeout,
+		"endpoint is closed":     transport.DialGeneralFailure,
+	} {
+		if got := transport.CodeOf(dialError(&net.OpError{Op: "connect", Net: "tcp", Err: errors.New(text)})); got != want {
+			t.Errorf("%q is taken for %s", text, got)
+		}
 	}
 	for _, address := range []string{"10.0.0.2", "10.0.0.2:http", "10.0.0.2:70000"} {
 		if conn, err := a.DialContext(ctx, "tcp", address); err == nil {

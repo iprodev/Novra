@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/iprodev/novra/internal/transport"
 	"gvisor.dev/gvisor/pkg/buffer"
 	"gvisor.dev/gvisor/pkg/tcpip"
 	"gvisor.dev/gvisor/pkg/tcpip/adapters/gonet"
@@ -199,11 +200,40 @@ func (s *Stack) dial(ctx context.Context, network string, addr netip.AddrPort) (
 	remote, protocol := full(addr)
 	switch network {
 	case "tcp", "tcp4", "tcp6":
-		return gonet.DialContextTCP(ctx, s.stack, remote, protocol)
+		conn, err := gonet.DialContextTCP(ctx, s.stack, remote, protocol)
+		if err != nil {
+			return nil, dialError(err)
+		}
+		return conn, nil
 	case "udp", "udp4", "udp6":
 		return gonet.DialUDP(s.stack, nil, &remote, protocol)
 	}
 	return nil, net.UnknownNetworkError(network)
+}
+
+// dialError says why a connection through the stack was not made in the
+// terms the rest of Novra knows: whether the far end refused it, which is
+// an answer, or nothing came back, which is not. The stack keeps its
+// reasons to itself and gives only their text.
+func dialError(err error) error {
+	var op *net.OpError
+	if !errors.As(err, &op) || op.Err == nil {
+		return err
+	}
+	code := transport.DialGeneralFailure
+	switch op.Err.Error() {
+	case "connection was refused":
+		code = transport.DialConnectionRefused
+	case "network is unreachable", "no route":
+		code = transport.DialNetworkUnreachable
+	case "host is unreachable", "no route to host":
+		code = transport.DialHostUnreachable
+	case "operation timed out":
+		code = transport.DialTimeout
+	default:
+		return err
+	}
+	return &transport.DialError{Code: code, Err: err}
 }
 
 // DialContext connects to address, a host and a port, over network, "tcp"
