@@ -68,7 +68,8 @@ Not there yet: `scan.start` and `scan.cancel`.
 reconnecting. Fields that have nothing to say are left out. The counters are
 of what applications sent through the tunnel since the engine left `idle`;
 `direct` and `blocked` count the destinations the routing rules had reached
-directly, or refused.
+directly, or refused. `tun` is the name of the tunnel device, when the
+settings ask for one.
 
 ## Settings
 

@@ -186,10 +186,32 @@ stages up, validates the chain, builds it bottom-up and warms it.
 
 ### 5.1 Ingress
 
-- **TUN.** A user-space TCP/IP stack (gVisor `netstack`) turns packets from the
-  TUN device into TCP streams and UDP flows. The TUN file descriptor comes from
-  `VpnService` on Android, Wintun on Windows, `utun` on macOS and
-  `/dev/net/tun` on Linux.
+- **TUN** (implemented; the device is opened by Novra on Linux so far). A
+  user-space TCP/IP stack (gVisor `netstack`) stands behind the device and
+  answers for every destination (`internal/ingress`): a connection an
+  application opens is completed there and joined to a stream the engine
+  dials, a flow of datagrams to a socket the engine opens, and the router
+  decides for each like for anything else. Where no rule asks for names, the
+  destination is reached before the application's connection is completed,
+  so that a refusal reaches the application as one; where a rule does, the
+  connection is completed first and the name read from what the application
+  sends (§5.3). Echo requests are not answered. The device belongs to the
+  connection, like the proxy's listener: it is there while the engine
+  connects and reconnects, and until a chain is up nothing leaves it for the
+  network under the tunnel.
+
+  The device comes from `/dev/net/tun` on Linux (implemented,
+  `internal/tundev`; needs root), and will come from `VpnService` on
+  Android, Wintun on Windows and `utun` on macOS. On Linux the system is
+  made to send its traffic into the device by routing rules, in this order:
+  the engine's own packets, which carry a mark, go by the main table and by
+  nothing else; every other DNS query goes into the device, also one for a
+  resolver on the local network; what the main table reaches without its
+  default route, the local network above all, is reached as before; the rest
+  goes into the device. Strict reverse-path filtering, which would drop the
+  answers to the engine's own packets, is made loose while the device is up.
+  Close puts everything back, and a run that was killed is cleaned up after
+  by the next. `novra settings set tun.enabled true`.
 - **SOCKS5** with `CONNECT` and `UDP ASSOCIATE` (implemented), and
   **HTTP CONNECT** (planned), for per-app use and for sharing over the LAN.
   With `UDP ASSOCIATE` every destination a client sends to gets a flow of its
@@ -202,9 +224,23 @@ stages up, validates the chain, builds it bottom-up and warms it.
 
 ### 5.2 DNS inside the tunnel
 
-Applications' DNS queries are answered by the engine's own resolver, which
-sends them as DNS-over-HTTPS **through the active chain** and caches the
-results. DNS never leaks to the local network while connected.
+With a tunnel device, every DNS query an application sends, whomever it is
+sent to, over UDP or TCP, is answered by the engine's own resolver
+(`internal/tundns`, implemented). A name is asked **through the active
+chain**, at the resolvers of `tun.dns` — DNS over HTTPS at `1.1.1.1` and
+`8.8.8.8` unless set otherwise; `tls://` and `tcp://` resolvers work too —
+and the answer is remembered for as long as it allows, between five seconds
+and five minutes. No name is asked of the local network while connected.
+
+The exception is the routing rules: a name they send directly is asked
+where a direct connection would have asked, at the network's own resolvers,
+so that a service inside the country gives the answer it gives there and is
+found even while the tunnel is down; and a name they refuse does not exist.
+A name is judged as a connection to it on port 443 would be.
+
+The engine's own lookups — an endpoint or an API it needs in order to
+connect — go to the network's resolvers too, never into the device they are
+for.
 
 ### 5.3 Router
 
@@ -283,12 +319,15 @@ On Android the router will also match on the app (planned).
 
 Plain UDP and TCP sockets (implemented): streams, and datagram sockets
 connected to one destination. Loop prevention, needed once a TUN interface
-exists (planned):
+exists (implemented on Linux, planned elsewhere):
+
+- Linux: every socket the engine opens towards the network carries a mark
+  while a device is up (`internal/sockmark`), and the routing rules send
+  marked packets by the main table only (§5.1).
 
 - Android: the app excludes itself from its own VPN
   (`addDisallowedApplication`), so the engine's sockets bypass the tunnel
   without per-socket `protect()` calls.
-- Linux/OpenWrt: `SO_MARK` plus a policy routing rule.
 - Windows/macOS: bind to the physical interface.
 
 ### 6.2 `dns`
@@ -809,13 +848,16 @@ in a second versioned schema (`config.Settings`):
   "connect_on_start": "home-dns",
   "health": { "targets": ["1.1.1.1:443", "8.8.8.8:443"], "interval_s": 60 },
   "reconnect": { "give_up_after_s": 0 },
-  "routing": { "direct": ["iran"] }
+  "routing": { "direct": ["iran"] },
+  "tun": { "enabled": false, "dns": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"] }
 }
 ```
 
 `socks5.listen` may be `"off"`; an address other devices can reach needs
 `username` and `password`. `routing` is described in §5.3; empty, everything
-goes through the tunnel. They take effect with the next connection.
+goes through the tunnel. `tun` is the tunnel device (§5.1, §5.2), with a
+`name` (`novra0`) and an `mtu` (1500) that can be set. They take effect with
+the next connection.
 
 **The store** (`internal/store`) is one directory, `novra` in the user's
 configuration directory unless another is named: a file for each profile,
@@ -901,8 +943,11 @@ internal/
   warp/             WARP registration, handshake probe and endpoint scan
   masque/           WARP's MASQUE tunnel: QUIC, and the HTTP/3 it needs
   hostdns/          host name lookups on Android, where Go finds no resolver
-  netstack/         the user-space TCP/IP stack (gVisor) as exits use it; TUN later
-  ingress/          tun, httpproxy
+  netstack/         the user-space TCP/IP stack (gVisor): as a host, for exits, and as a gateway, for the TUN ingress
+  ingress/          packets from a tunnel device into streams, flows and DNS queries
+  tundev/           the system's TUN device and the routing into it (Linux)
+  tundns/           the resolver a tunnel device's applications get
+  sockmark/         the mark that keeps the engine's own sockets out of its device
   router/           rules, lists and decisions; the name in a first packet
   discovery/        ladder
   engine/           actor, state machine, lifecycle, health, memory of chains
@@ -944,6 +989,7 @@ In use:
 | `github.com/refraction-networking/utls` **v1.8.2** | browser TLS handshakes | BSD-3 |
 | `golang.zx2c4.com/wireguard`            | WireGuard                 | MIT        |
 | `gvisor.dev/gvisor`                     | user-space TCP/IP         | Apache-2.0 |
+| `github.com/vishvananda/netlink`        | addresses, routes and rules for the TUN device on Linux | Apache-2.0 |
 | `github.com/quic-go/quic-go`            | QUIC                      | MIT        |
 | `github.com/quic-go/qpack`              | HTTP/3 header compression | MIT        |
 
@@ -1055,7 +1101,7 @@ Novra is licensed under **AGPL-3.0-or-later**.
 | **M3d**   | One device for every WARP exit: one registration, one link with a chain for each, and exits that move the device between its two keys through the API. MASQUE over HTTP/2 (`warp-masque-h2`). A scan for MASQUE endpoints, and `novra warp prefer`. The HTTP/2 exit and the move between keys are tested against stand-ins, not yet against Cloudflare. | done |
 | **M4a**   | The engine as an actor (connecting, validating, watching, reconnecting); memory of which chain connects on which network; profile and settings store; control API over a Unix socket; `novrad`; `novra profile`, `up`, `down`, `status`, `log`, `settings`; `novra connect` on the same engine. | done |
 | **M4b**   | Router: rules by name, address, list, port and network, with actions `tunnel`, `direct` and `block`; the lists `iran` (domestic bypass) and `private`, and lists of the user's own; `novra route`; the name in a TLS ClientHello or an HTTP request, for the TUN ingress to come. | done |
-| **M4c**   | TUN ingress with netstack; DNS inside the tunnel.                                        |        |
+| **M4c**   | TUN ingress with netstack; DNS inside the tunnel, split by the routing rules; the device and the routing into it on Linux, with the engine's own sockets marked. Tested on a real kernel with the real programs, in networks of their own. Devices on Android, Windows and macOS come with their milestones. | done |
 | **M5**    | Android: Kotlin shim, gomobile bindings, Flutter UI (Persian and English, RTL).         |        |
 | **M6**    | `quic` session; connection ladder; desktop UI; OpenWrt packaging; installer script.     |        |
 | Later     | Nested exits, Tor as an isolated module, peer-to-peer sharing.                          |        |

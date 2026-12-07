@@ -24,6 +24,8 @@ jobs:
         run: make vet
       - name: test
         run: make race
+      - name: test as root (the tunnel device, on this runner's kernel)
+        run: sudo -E env "PATH=$PATH" make test-root
 
   build:
     needs: check
