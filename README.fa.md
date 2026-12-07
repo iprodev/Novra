@@ -72,6 +72,14 @@ WARP ساخته شده‌اند تست می‌شوند؛ WireGuard و MASQUE ر�
 گوشی‌های قدیمی ۳۲ بیتی `Novra-armeabi-v7a.apk` را می‌خواهند. در یادداشت هر نسخه
 نوشته شده APKها با کدام کلید امضا شده‌اند.
 
+<p>
+  <img src="docs/img/app-home.png" width="230" alt="">
+  <img src="docs/img/app-profiles.png" width="230" alt="">
+  <img src="docs/img/app-settings.png" width="230" alt="">
+</p>
+
+اپ: وصل، با راهی که می‌رود؛ پروفایل‌ها؛ تنظیمات.
+
 **برنامه‌های خط فرمان.** هر نسخه در
 [صفحه‌ی Releases](https://github.com/iprodev/Novra/releases) فایل‌های
 اجرایی آماده برای لینوکس (از جمله روترهای MIPS)، ویندوز، macOS و اندروید دارد و

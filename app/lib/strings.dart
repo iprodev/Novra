@@ -292,9 +292,9 @@ class SFa extends S {
   @override
   String get internet => 'اینترنت';
   @override
-  String get sent => 'فرستاده';
+  String get sent => 'ارسال';
   @override
-  String get received => 'گرفته';
+  String get received => 'دریافت';
   @override
   String direct(String n) => '$n مقصد مستقیم';
   @override

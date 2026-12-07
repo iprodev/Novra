@@ -71,6 +71,14 @@ may install apps. In the app, paste a `novra://` link or make a WARP
 profile, and connect. Old 32-bit phones take `Novra-armeabi-v7a.apk`. The
 notes of each release say which key its APKs are signed with.
 
+<p>
+  <img src="docs/img/app-home.png" width="230" alt="">
+  <img src="docs/img/app-profiles.png" width="230" alt="">
+  <img src="docs/img/app-settings.png" width="230" alt="">
+</p>
+
+The app: connected, with the way it takes; the profiles; the settings.
+
 **The command line programs.** Every release on the
 [Releases page](https://github.com/iprodev/Novra/releases)
 has static binaries for Linux (including MIPS routers), Windows, macOS and

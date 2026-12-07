@@ -91,8 +91,8 @@ void main() {
     expect(control.calls, contains('connect warp'));
     expect(find.text('وصل است'), findsOneWidget);
     expect(tester.widget<RouteView>(find.byType(RouteView)).mode, RouteMode.open);
-    expect(find.text('فرستاده ۱٫۵ کیلوبایت'), findsOneWidget);
-    expect(find.text('گرفته ۵٫۰ مگابایت'), findsOneWidget);
+    expect(find.text('ارسال ۱٫۵ کیلوبایت'), findsOneWidget);
+    expect(find.text('دریافت ۵٫۰ مگابایت'), findsOneWidget);
 
     // The engine finds the tunnel gone and connects again by another way.
     control.setState('reconnecting', error: 'the connection did not answer');
