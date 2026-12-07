@@ -101,7 +101,10 @@ jobs:
       # A release is signed with the project's key or not made. A dry run
       # uses that key if the repository has it, and says which it used.
       signing: ${{ inputs.dry_run && 'project-or-test' || 'project' }}
-    secrets: inherit
+    secrets:
+      NOVRA_KEYSTORE_BASE64: ${{ secrets.NOVRA_KEYSTORE_BASE64 }}
+      NOVRA_KEYSTORE_PASSWORD: ${{ secrets.NOVRA_KEYSTORE_PASSWORD }}
+      NOVRA_KEY_PASSWORD: ${{ secrets.NOVRA_KEY_PASSWORD }}
 
   publish:
     needs: [version, core, server, client-cli, client-android]
