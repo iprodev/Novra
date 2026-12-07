@@ -18,6 +18,16 @@ on:
         description: Which key signs (scripts/android-release.sh) - test, project or project-or-test
         type: string
         default: test
+    secrets:
+      # The project's key, for a release (docs/android.md). The name of
+      # the key in its keystore is no secret and is not passed as one:
+      # every secret's value is struck out of the logs wherever it occurs.
+      NOVRA_KEYSTORE_BASE64:
+        required: false
+      NOVRA_KEYSTORE_PASSWORD:
+        required: false
+      NOVRA_KEY_PASSWORD:
+        required: false
     outputs:
       signing:
         description: A sentence that says which key signed the APKs
@@ -49,7 +59,6 @@ jobs:
           # for it; every other build signs with a key of its own.
           NOVRA_KEYSTORE_BASE64: ${{ startsWith(inputs.signing, 'project') && secrets.NOVRA_KEYSTORE_BASE64 || '' }}
           NOVRA_KEYSTORE_PASSWORD: ${{ startsWith(inputs.signing, 'project') && secrets.NOVRA_KEYSTORE_PASSWORD || '' }}
-          NOVRA_KEY_ALIAS: ${{ startsWith(inputs.signing, 'project') && secrets.NOVRA_KEY_ALIAS || '' }}
           NOVRA_KEY_PASSWORD: ${{ startsWith(inputs.signing, 'project') && secrets.NOVRA_KEY_PASSWORD || '' }}
         run: |
           set -euo pipefail

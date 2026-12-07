@@ -125,8 +125,11 @@ repository's secrets (Settings → Secrets and variables → Actions):
 |--------|------------|
 | `NOVRA_KEYSTORE_BASE64` | the keystore file, base64 |
 | `NOVRA_KEYSTORE_PASSWORD` | the keystore's password |
-| `NOVRA_KEY_ALIAS` | the key's name in the keystore |
 | `NOVRA_KEY_PASSWORD` | the key's password |
+
+The key is called `novra` in its keystore. That name is not a secret and is
+not kept as one: GitHub strikes every secret's value out of the logs, and a
+secret holding `novra` strikes out the project's own name.
 
 A release whose secrets are missing, or hold a key with another
 certificate, fails before anything is published: there is no release

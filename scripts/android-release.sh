@@ -17,7 +17,8 @@
 #                    it is not
 #
 # The project's key is given as NOVRA_KEYSTORE_BASE64 (the keystore, in
-# base64), NOVRA_KEYSTORE_PASSWORD, NOVRA_KEY_ALIAS and NOVRA_KEY_PASSWORD.
+# base64), NOVRA_KEYSTORE_PASSWORD and NOVRA_KEY_PASSWORD. The key is called
+# "novra" in its keystore unless NOVRA_KEY_ALIAS says otherwise.
 # Whichever key signs, each APK's signature is then checked and the APK is
 # asked who signed it, and the answer has to be that key. NOTE, a file, is
 # given a sentence that says which key it was.
@@ -55,7 +56,8 @@ trap 'rm -rf "$work"' EXIT
 export NOVRA_KEYSTORE="$work/key.p12"
 
 if [ "$SIGNING" = project ]; then
-	[ -n "${NOVRA_KEYSTORE_BASE64:-}" ] || fail "the project's key was asked for and is not there: the repository needs the secrets NOVRA_KEYSTORE_BASE64, NOVRA_KEYSTORE_PASSWORD, NOVRA_KEY_ALIAS and NOVRA_KEY_PASSWORD (docs/android.md)"
+	[ -n "${NOVRA_KEYSTORE_BASE64:-}" ] || fail "the project's key was asked for and is not there: the repository needs the secrets NOVRA_KEYSTORE_BASE64, NOVRA_KEYSTORE_PASSWORD and NOVRA_KEY_PASSWORD (docs/android.md)"
+	export NOVRA_KEY_ALIAS="${NOVRA_KEY_ALIAS:-novra}"
 	printf '%s' "$NOVRA_KEYSTORE_BASE64" | base64 -d > "$NOVRA_KEYSTORE" 2> /dev/null || fail "NOVRA_KEYSTORE_BASE64 is not base64: it has to be the keystore file, whole, as base64 writes it"
 else
 	NOVRA_KEYSTORE_PASSWORD=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')
@@ -74,8 +76,8 @@ unset NOVRA_KEYSTORE_BASE64
 
 # The certificate of the key that is to sign: what an APK names its signer by.
 "$keytool" -exportcert -keystore "$NOVRA_KEYSTORE" -storepass:env NOVRA_KEYSTORE_PASSWORD \
-	-alias "${NOVRA_KEY_ALIAS:-}" -file "$work/cert.der" > "$work/keytool.log" 2>&1 ||
-	fail "the keystore does not open with NOVRA_KEYSTORE_PASSWORD, or holds no key called NOVRA_KEY_ALIAS"
+	-alias "$NOVRA_KEY_ALIAS" -file "$work/cert.der" > "$work/keytool.log" 2>&1 ||
+	fail "the keystore does not open with NOVRA_KEYSTORE_PASSWORD, or holds no key called '$NOVRA_KEY_ALIAS'"
 signer=$(sha256sum < "$work/cert.der" | cut -d' ' -f1)
 
 if [ "$SIGNING" = project ]; then
