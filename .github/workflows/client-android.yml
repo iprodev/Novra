@@ -1,34 +1,36 @@
-name: ci
+name: client-android
 
+# The Android client: the app's own checks, the engine bound for Android,
+# the APKs as a release carries them, and the app run on an emulator
+# against a real server.
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: The version the app says it is, as v1.2.3
+        type: string
+        default: ""
+      signing:
+        description: Which key signs (scripts/android-release.sh) - test, project or project-or-test
+        type: string
+        default: test
+    outputs:
+      signing:
+        description: A sentence that says which key signed the APKs
+        value: ${{ jobs.app.outputs.signing }}
 
 permissions:
   contents: read
 
 jobs:
-  check:
+  app:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - name: gofmt
-        run: make fmt-check
-      - name: licences (headers and dependencies)
-        run: make license-check
-      - name: vet
-        run: make vet
-      - name: test
-        run: make race
-      - name: test as root (the tunnel device, on this runner's kernel)
-        run: sudo -E env "PATH=$PATH" make test-root
-
-  android:
-    runs-on: ubuntu-latest
+    outputs:
+      signing: ${{ steps.build.outputs.signing }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -39,7 +41,21 @@ jobs:
       - name: the app's own checks
         run: make android-check
       - name: the engine and the app, as a release builds them
-        run: scripts/android-release.sh v0.0.1 "$RUNNER_TEMP/signing.txt" && cat "$RUNNER_TEMP/signing.txt"
+        id: build
+        env:
+          VERSION: ${{ inputs.version }}
+          NOVRA_SIGNING: ${{ inputs.signing || 'test' }}
+          # The project's key is handed over only where a release asks
+          # for it; every other build signs with a key of its own.
+          NOVRA_KEYSTORE_BASE64: ${{ startsWith(inputs.signing, 'project') && secrets.NOVRA_KEYSTORE_BASE64 || '' }}
+          NOVRA_KEYSTORE_PASSWORD: ${{ startsWith(inputs.signing, 'project') && secrets.NOVRA_KEYSTORE_PASSWORD || '' }}
+          NOVRA_KEY_ALIAS: ${{ startsWith(inputs.signing, 'project') && secrets.NOVRA_KEY_ALIAS || '' }}
+          NOVRA_KEY_PASSWORD: ${{ startsWith(inputs.signing, 'project') && secrets.NOVRA_KEY_PASSWORD || '' }}
+        run: |
+          set -euo pipefail
+          scripts/android-release.sh "${VERSION:-v0.0.1}" "$RUNNER_TEMP/signing.txt"
+          cat "$RUNNER_TEMP/signing.txt"
+          echo "signing=$(cat "$RUNNER_TEMP/signing.txt")" >> "$GITHUB_OUTPUT"
       - name: an emulator
         run: |
           set -euo pipefail
@@ -78,28 +94,9 @@ jobs:
           echo "Android $("$adb" shell getprop ro.build.version.release | tr -d '\r') is up"
       - name: the app on the emulator
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/android-e2e.sh dist/Novra-x86_64.apk
-
-  build:
-    needs: check
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        target:
-          - linux/amd64
-          - linux/arm64
-          - linux/arm
-          - linux/mips/softfloat
-          - linux/mipsle/softfloat
-          - windows/amd64
-          - windows/arm64
-          - darwin/amd64
-          - darwin/arm64
-          - android/arm64
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/upload-artifact@v7
         with:
-          go-version-file: go.mod
-      - name: build ${{ matrix.target }}
-        run: make cross TARGETS=${{ matrix.target }}
+          name: client-android
+          path: dist/Novra-*.apk
+          if-no-files-found: error
+          retention-days: 14

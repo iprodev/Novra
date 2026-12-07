@@ -1084,6 +1084,14 @@ Novra is licensed under **AGPL-3.0-or-later**.
   in-process client↔server end-to-end tests.
 - **Builds:** `CGO_ENABLED=0`, `-trimpath`, version injected with `-ldflags`;
   release artefacts ship with SHA-256 checksums.
+- **Workflows:** each part has one of its own, run on every change and by
+  hand: `core` checks and tests every Go package; `server` builds
+  `novra-server` and `client-cli` builds `novra` and `novrad`, for every
+  release target; `client-android` checks the app, builds its APKs and runs
+  the app on an emulator. `release` calls those four with the release's
+  version, and makes the tag and the release only when all of them
+  succeeded; its APKs are signed with the project's key
+  ([`docs/android.md`](android.md#signing)).
 - **Commits:** small, imperative subject lines, one logical change each.
 
 ---
