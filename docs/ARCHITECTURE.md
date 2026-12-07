@@ -575,7 +575,16 @@ over that virtual connection.
     datagrams (`CapDatagram`) as well as streams.
   - **`socks5`** speaks SOCKS5 over the stream, for servers that forward to a
     SOCKS5 proxy, as dnstt deployments usually do.
-- UDP over the tunnel is planned.
+- A stream cannot say "nothing more from here" and stay open for the answer:
+  smux ends a stream in both directions at once. So when an application has
+  finished sending and waits for its answer, as one does that sends a request
+  and ends its side at once, the client leaves the stream as it is and waits
+  for the answer, for as long as it keeps coming and through two minutes of
+  silence. The destination is not told that the application finished; one that
+  answers only after seeing that gets no such sign through a stream. When the
+  destination finishes, the server ends the stream, which is how the client
+  learns that the answer is complete. Exits with a network stack of their own
+  (the WARP exits) carry the end of sending as TCP does.
 
 ### 8.2 `quic` session
 
@@ -1115,3 +1124,6 @@ Novra is licensed under **AGPL-3.0-or-later**.
 ## 20. Open decisions
 
 - Distribution channels (GitHub releases, Telegram, F-Droid, direct APK sharing).
+- Whether the relay protocol should carry "the application has finished
+  sending" to the destination (§8.1). It needs a further message both sides
+  understand, and old servers have to keep working.
