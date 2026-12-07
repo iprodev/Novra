@@ -1,9 +1,14 @@
 name: release
 
-# Releases are cut from the Actions tab or the REST API (workflow_dispatch).
-# The workflow creates the tag itself, then tests, builds and publishes in
-# the same run: a tag pushed with GITHUB_TOKEN would not trigger another
-# workflow. Pushing a tag by hand also works.
+# A release is cut from the Actions tab or the REST API (workflow_dispatch).
+# Each part of Novra is checked and built by its own workflow, called from
+# here with the release's version: the core, the server, the command line
+# client and the Android client. Only when all of them have succeeded is the
+# tag made and the release published, so a run that fails leaves nothing
+# behind. Pushing a tag by hand also works.
+#
+# With dry_run everything is built and nothing is tagged or published: a
+# way to see that a release would work.
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
@@ -17,9 +22,13 @@ on:
       version:
         description: Exact version, e.g. v0.2.0 (empty = bump the latest)
         default: ""
+      dry_run:
+        description: Build everything, tag and publish nothing
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
@@ -61,65 +70,112 @@ jobs:
             echo "not a semantic version: $tag" >&2
             exit 1
           fi
-          if [ "$EVENT" != push ]; then
-            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-              echo "tag $tag already exists" >&2
-              exit 1
-            fi
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -a "$tag" -m "$tag"
-            git push origin "$tag"
+          if [ "$EVENT" != push ] && git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "tag $tag already exists" >&2
+            exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "the version: $tag"
 
-  release:
+  core:
     needs: version
+    uses: ./.github/workflows/core.yml
+
+  server:
+    needs: version
+    uses: ./.github/workflows/server.yml
+    with:
+      version: ${{ needs.version.outputs.tag }}
+
+  client-cli:
+    needs: version
+    uses: ./.github/workflows/client-cli.yml
+    with:
+      version: ${{ needs.version.outputs.tag }}
+
+  client-android:
+    needs: version
+    uses: ./.github/workflows/client-android.yml
+    with:
+      version: ${{ needs.version.outputs.tag }}
+      # A release is signed with the project's key or not made. A dry run
+      # uses that key if the repository has it, and says which it used.
+      signing: ${{ inputs.dry_run && 'project-or-test' || 'project' }}
+    secrets: inherit
+
+  publish:
+    needs: [version, core, server, client-cli, client-android]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       TAG: ${{ needs.version.outputs.tag }}
+      SIGNING: ${{ needs.client-android.outputs.signing }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.version.outputs.tag }}
           fetch-depth: 0
-      - uses: actions/setup-go@v7
+      - name: what the workflows built
+        uses: actions/download-artifact@v8
         with:
-          go-version-file: go.mod
-      - name: check
-        run: make fmt-check license-check vet race
-      - name: build
+          path: dist
+          merge-multiple: true
+      - name: all of it is there
         run: |
           set -euo pipefail
-          make cross VERSION="$TAG" DATE="$(git log -1 --format=%cI)"
-      - name: flutter
-        run: scripts/install-flutter.sh >> "$GITHUB_PATH"
-      - name: build the Android app
-        env:
-          # The app's signing key, if the repository has one (docs/android.md).
-          NOVRA_KEYSTORE_BASE64: ${{ secrets.NOVRA_KEYSTORE_BASE64 }}
-          NOVRA_KEYSTORE_PASSWORD: ${{ secrets.NOVRA_KEYSTORE_PASSWORD }}
-          NOVRA_KEY_ALIAS: ${{ secrets.NOVRA_KEY_ALIAS }}
-          NOVRA_KEY_PASSWORD: ${{ secrets.NOVRA_KEY_PASSWORD }}
-        run: scripts/android-release.sh "$TAG" "$RUNNER_TEMP/signing.txt"
+          cd dist
+          count() { find . -maxdepth 1 -type f -name "$1" | wc -l; }
+          servers=$(count 'novra-server-*')
+          services=$(count 'novrad-*')
+          clients=$(($(count 'novra-*') - servers))
+          apps=$(count 'Novra-*.apk')
+          all=$(count '*')
+          echo "novra: $clients, novrad: $services, novra-server: $servers, APKs: $apps, files: $all"
+          if [ "$clients" != 10 ] || [ "$services" != 10 ] || [ "$servers" != 10 ] || [ "$apps" != 3 ] || [ "$all" != 33 ]; then
+            ls -l
+            echo "a release has 10 of each program and 3 APKs" >&2
+            exit 1
+          fi
+          # The programs came through an artifact, which keeps no modes.
+          chmod +x novra-* novrad-*
+          ./novra-linux-amd64 version
+          ./novrad-linux-amd64 version
+          ./novra-server-linux-amd64 version
+          ./novra-linux-amd64 version | grep -q "^novra $TAG " || { echo "the programs do not say they are $TAG" >&2; exit 1; }
       - name: checksums
         run: |
           set -euo pipefail
           cd dist
           sha256sum * > sha256sums.txt
           cat sha256sums.txt
-      - name: publish
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: notes
         run: |
           set -euo pipefail
           {
-            echo "**Android app:** \`Novra-arm64-v8a.apk\` is the one for almost every phone; \`Novra-armeabi-v7a.apk\` is for old 32-bit phones and \`Novra-x86_64.apk\` for emulators. $(cat "$RUNNER_TEMP/signing.txt")"
+            echo "**Android app:** \`Novra-arm64-v8a.apk\` is the one for almost every phone; \`Novra-armeabi-v7a.apk\` is for old 32-bit phones and \`Novra-x86_64.apk\` for emulators. $SIGNING"
             echo
             echo "The files named \`novra-…\`, \`novrad-…\` and \`novra-server-…\` are the command line programs."
           } > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+      - name: publish
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          # The tag is made now, when everything it names exists.
+          if [ "$EVENT" != push ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" -m "$TAG"
+            git push origin "$TAG"
+          fi
           flags=(--verify-tag --generate-notes --notes-file "$RUNNER_TEMP/notes.md" --title "Novra $TAG")
           # Tags like v0.2.0-rc1 are pre-releases; plain versions become
           # "latest", so releases/latest/download/<file> links keep working.
           if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" dist/* "${flags[@]}"
+      - name: nothing was published
+        if: ${{ inputs.dry_run }}
+        run: echo "A dry run - $TAG was built and checked, and nothing was tagged or published."

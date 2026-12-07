@@ -73,8 +73,8 @@ make android-apk                    # the engine (gomobile) and the APKs
 `app/build/app/outputs/flutter-apk/`, one for each kind of processor.
 `scripts/android-release.sh v1.2.3` builds them as a release does, signs
 them, asks each who signed it, and puts them in `dist/` under a release's
-names. CI runs it on every change, and the release workflow runs the same
-script and attaches the APKs to the release.
+names. The `client-android` workflow runs it on every change, and a release
+runs that same workflow and attaches the APKs.
 
 The app's tests (`app/test`) run without a phone: the models, the state,
 and the screens against a stand-in engine. That stand-in starts from what
@@ -87,8 +87,9 @@ answers to `app/test/fixtures/api.json` and fails when they change, and
 what the phone's applications get (through the tunnel, refused by a rule,
 a name looked up through the tunnel), that the screen finds the engine,
 that disconnecting gives the phone its traffic back, and that the tile in
-the quick settings connects and disconnects. CI runs it on every change,
-on Android 14.
+the quick settings connects and disconnects. The `client-android` workflow
+runs it on every change, on Android 14; in a release it runs on the APK
+that is released.
 
 That emulator is where the app has run so far. The question Android asks
 before an app may be a VPN is answered ahead of time there, and the screens
