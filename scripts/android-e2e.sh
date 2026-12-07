@@ -18,7 +18,9 @@
 #     through the tunnel, the refused port is refused, and a name is
 #     looked up and reached through the tunnel;
 #   - opens the screen and checks that it found the engine;
-#   - disconnects, and checks that the phone's traffic is its own again.
+#   - disconnects, and checks that the phone's traffic is its own again;
+#   - connects and disconnects once more from the tile in the quick
+#     settings.
 set -euo pipefail
 
 APK=${1:?the APK to test}
@@ -156,6 +158,29 @@ for _ in $(seq 1 20); do
 	sleep 1
 done
 [ "$(ask "$HOST" 8083)" = "novra-e2e-page" ] || fail "after disconnecting the phone's traffic is not its own again"
+
+say "the tile in the quick settings"
+TILE="$PKG/$PKG.NovraTileService"
+adb shell cmd statusbar add-tile "$TILE"
+adb shell cmd statusbar expand-settings
+sleep 2
+adb shell cmd statusbar click-tile "$TILE"
+for _ in $(seq 1 30); do
+	[ -z "$(ask "$HOST" 8083)" ] && break
+	sleep 1
+done
+[ -z "$(ask "$HOST" 8083)" ] || fail "after the tile was touched the phone's traffic is still its own"
+got=$(ask "$HOST" 8082)
+[ "$got" = "novra-e2e-page" ] || fail "connected from the tile, the web server answered: '$got'"
+adb shell cmd statusbar click-tile "$TILE"
+for _ in $(seq 1 20); do
+	[ "$(ask "$HOST" 8083)" = "novra-e2e-page" ] && break
+	sleep 1
+done
+[ "$(ask "$HOST" 8083)" = "novra-e2e-page" ] || fail "after the tile was touched again the phone's traffic is not its own again"
+adb shell cmd statusbar collapse
+echo "the tile connects and disconnects"
+
 adb shell pidof "$PKG" > /dev/null || fail "the app is gone"
 if adb logcat -d -s AndroidRuntime:E | grep -q "$PKG"; then
 	fail "the app crashed: $(adb logcat -d -s AndroidRuntime:E | tail -n 20)"
