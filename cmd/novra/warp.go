@@ -5,12 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/x509"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -28,6 +23,7 @@ import (
 	"github.com/iprodev/novra/internal/config"
 	"github.com/iprodev/novra/internal/exit"
 	"github.com/iprodev/novra/internal/masque"
+	"github.com/iprodev/novra/internal/provision"
 	"github.com/iprodev/novra/internal/transport"
 	"github.com/iprodev/novra/internal/warp"
 )
@@ -110,115 +106,11 @@ func warpRegister(ctx context.Context, args []string, stdin io.Reader, stdout, s
 	}
 
 	fmt.Fprintln(stderr, "registering a new WARP device; this accepts Cloudflare's terms of service for WARP")
-	device, err := client.Register(ctx)
+	profile, err := provision.WARP(ctx, provision.WARPOptions{
+		Client: client, Below: below, ID: id, Name: name, MASQUEFirst: *masqueFirst, Endpoint: *endpoint,
+		Note: func(text string) { fmt.Fprintln(stderr, text) },
+	})
 	if err != nil {
-		return err
-	}
-	// The device's name at the API goes into both exits: Cloudflare
-	// knows a device by one key at a time, and it is what lets the exit
-	// that is used bring the device over to its tunnel.
-	named := map[string]any{"id": device.ID, "token": device.Token}
-	if *api != warp.DefaultAPI {
-		named["api"] = *api
-	}
-	inside := make([]string, len(device.Addresses))
-	for i, a := range device.Addresses {
-		inside[i] = a.String()
-	}
-	wireGuard := map[string]any{
-		"private_key":     base64.StdEncoding.EncodeToString(device.PrivateKey),
-		"peer_public_key": base64.StdEncoding.EncodeToString(device.PeerPublicKey),
-		"reserved":        []int{int(device.Reserved[0]), int(device.Reserved[1]), int(device.Reserved[2])},
-		"endpoint":        device.Endpoint.String(),
-		"addresses":       inside,
-		"device":          named,
-	}
-
-	// The second key, for MASQUE. Enrolling it now tells where the MASQUE
-	// endpoint is and which key it presents; the device is then brought
-	// back to WireGuard, unless MASQUE is what the link is to try first.
-	// Neither step is needed for the link to work: an exit that finds
-	// the device on the other tunnel asks the API itself.
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return err
-	}
-	private, err := x509.MarshalPKCS8PrivateKey(key)
-	if err != nil {
-		return err
-	}
-	viaMASQUE := map[string]any{
-		"private_key": base64.StdEncoding.EncodeToString(private),
-		"endpoint":    warp.DefaultMASQUEEndpoint.String(),
-		"addresses":   inside,
-		"device":      named,
-	}
-	onMASQUE := false
-	if m, err := client.EnrollMASQUE(ctx, device.ID, device.Token, key); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		fmt.Fprintf(stderr, "the MASQUE key could not be enrolled now (%v); the MASQUE exit asks again when it is used\n", err)
-	} else {
-		onMASQUE = true
-		viaMASQUE["endpoint"] = m.Endpoint.String()
-		addresses := make([]string, len(m.Addresses))
-		for i, a := range m.Addresses {
-			addresses[i] = a.String()
-		}
-		viaMASQUE["addresses"] = addresses
-		if m.EndpointPin != nil {
-			viaMASQUE["pins"] = []string{hex.EncodeToString(m.EndpointPin)}
-		}
-	}
-	if onMASQUE && !*masqueFirst {
-		public, err := device.PublicKey()
-		if err != nil {
-			return err
-		}
-		if err := client.EnrollWireGuard(ctx, device.ID, device.Token, public); err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			fmt.Fprintf(stderr, "the device could not be brought back to WireGuard now (%v); the WireGuard exit asks again when it is used\n", err)
-		}
-	}
-
-	// The same tunnel over HTTP/2, for where QUIC does not get through:
-	// the same key and device, the same address on the port HTTPS has.
-	viaH2 := map[string]any{}
-	for k, v := range viaMASQUE {
-		viaH2[k] = v
-	}
-	if at, err := netip.ParseAddrPort(viaMASQUE["endpoint"].(string)); err == nil {
-		viaH2["endpoint"] = netip.AddrPortFrom(at.Addr(), warp.MASQUEPort).String()
-	}
-
-	// One chain for each exit, in the order they are tried: WireGuard,
-	// then MASQUE, then MASQUE over HTTP/2, which is the slowest and
-	// gets through where the others do not; or MASQUE first.
-	type exitStage struct {
-		name    string
-		options map[string]any
-	}
-	order := []exitStage{{exit.WarpWGName, wireGuard}, {exit.WarpMASQUEName, viaMASQUE}, {exit.WarpMASQUEH2Name, viaH2}}
-	if *masqueFirst {
-		order = []exitStage{order[1], order[2], order[0]}
-	}
-	if *endpoint != "" {
-		order[0].options["endpoint"] = *endpoint
-	}
-	profile := config.Profile{Schema: config.SchemaVersion, ID: id, Name: name}
-	for _, e := range order {
-		raw, err := json.Marshal(e.options)
-		if err != nil {
-			return err
-		}
-		c := below
-		c.Exit = config.Stage{Type: e.name, Options: raw}
-		profile.Chains = append(profile.Chains, c)
-	}
-	if err := profile.Validate(); err != nil {
 		return err
 	}
 	link, err := config.EncodeLink(profile)
@@ -226,7 +118,7 @@ func warpRegister(ctx context.Context, args []string, stdin io.Reader, stdout, s
 		return err
 	}
 	fmt.Fprintf(stderr, "the link reaches WARP over %s; where that does not connect it tries %s, and then %s\n",
-		tunnelName(order[0].name), tunnelName(order[1].name), tunnelName(order[2].name))
+		tunnelName(profile.Chains[0].Exit.Type), tunnelName(profile.Chains[1].Exit.Type), tunnelName(profile.Chains[2].Exit.Type))
 	fmt.Fprintln(stderr, "it holds this device's keys: it is yours alone, do not share it")
 	_, err = fmt.Fprintln(stdout, link)
 	return err
