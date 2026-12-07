@@ -151,6 +151,11 @@ class NovraVpnService : VpnService() {
      * app's own traffic, which is what carries the tunnel.
      */
     fun openTun(mtu: Int, address4: String, address6: String, dns: String): Int {
+        // Asking whether the phone's owner has to be asked is also what
+        // tells the system that this app is about to be the VPN.
+        if (prepare(this) != null) {
+            throw Exception("the phone has not been told that Novra may be a VPN: open the app and connect from there")
+        }
         val builder = Builder().setSession("Novra").setMtu(mtu)
         val (v4, bits4) = prefix(address4)
         builder.addAddress(v4, bits4).addRoute("0.0.0.0", 0)
