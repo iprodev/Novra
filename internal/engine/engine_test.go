@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/netip"
 	"reflect"
 	"strings"
 	"sync"
@@ -989,4 +990,200 @@ func TestRoutingDatagrams(t *testing.T) {
 	if counted.direct.Load() != 1 || counted.blocked.Load() != 1 {
 		t.Errorf("counted: %d direct, %d blocked", counted.direct.Load(), counted.blocked.Load())
 	}
+}
+
+// named gives the stand-in device a name.
+type named struct {
+	*testpeer.AppsDevice
+	name string
+}
+
+func (n named) Name() string { return n.name }
+
+// With a tunnel device, what applications send as IP packets is carried
+// like what they ask of the proxy: names are looked up through the tunnel,
+// and the routing rules decide, by address and by the name an application
+// says it wants.
+func TestTunnelDevice(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	// A server on an address of this machine's that is not loopback:
+	// applications do not send what is for themselves into a device.
+	own := ""
+	if addrs, err := net.InterfaceAddrs(); err == nil {
+		for _, a := range addrs {
+			if ipnet, ok := a.(*net.IPNet); ok && ipnet.IP.To4() != nil && !ipnet.IP.IsLoopback() {
+				own = ipnet.IP.String()
+				break
+			}
+		}
+	}
+	var local net.Listener
+	if own != "" {
+		var err error
+		if local, err = net.Listen("tcp", net.JoinHostPort(own, "0")); err != nil {
+			t.Fatal(err)
+		}
+		defer local.Close()
+		go func() {
+			for {
+				conn, err := local.Accept()
+				if err != nil {
+					return
+				}
+				conn.Write([]byte("local"))
+				conn.Close()
+			}
+		}()
+	} else {
+		own = "192.0.2.200" // nothing is there; the rule is still a rule
+	}
+
+	// The applications ask a resolver of their network's; which one
+	// does not matter, the device answers for it.
+	apps, err := testpeer.NewApps(netip.MustParseAddr("192.168.1.1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer apps.Close()
+	var opened []TUNOptions
+	w := testpeer.NewExits()
+	e := running(t, w, func(cfg *Config) {
+		cfg.OpenTUN = func(o TUNOptions) (TUNDevice, error) {
+			opened = append(opened, o)
+			return named{apps.Device(), "test0"}, nil
+		}
+	})
+	e.healthInterval = time.Hour // the test is not about losing the tunnel
+
+	settings := settingsFor()
+	settings.SOCKS5.Listen = config.SOCKS5Off
+	settings.TUN = config.TUNSettings{Enabled: true, Name: "wanted0", MTU: 1400, DNS: []string{"tcp://198.51.100.99"}}
+	if err := json.Unmarshal([]byte(`{"rules": [
+		{"domain_suffix": ["blocked.test"], "action": "block"},
+		{"ip": ["`+own+`"], "action": "direct"}
+	]}`), &settings.Routing); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Connect(ctx, profileOf("a"), settings, ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	s := await(t, e, StateConnected)
+	if s.TUN != "test0" || s.SOCKS5 != "" {
+		t.Errorf("the status: %+v", s)
+	}
+	if len(opened) != 1 || opened[0].Name != "wanted0" || opened[0].MTU != 1400 {
+		t.Errorf("the device was asked for as %+v", opened)
+	}
+	w.Reached()
+
+	// By name: looked up through the tunnel, then carried through it.
+	conn, err := apps.DialContext(ctx, "tcp", "echo.test:80")
+	if err != nil {
+		t.Fatalf("a destination by name: %v", err)
+	}
+	conn.SetDeadline(time.Now().Add(10 * time.Second))
+	conn.Write([]byte("GET / HTTP/1.1\r\nHost: echo.test\r\n\r\n"))
+	got := make([]byte, 14)
+	if _, err := io.ReadFull(conn, got); err != nil || string(got) != "GET / HTTP/1.1" {
+		t.Fatalf("the echo through the device: %q, %v", got, err)
+	}
+	conn.Close()
+	reached := strings.Join(w.Reached(), " ")
+	if !strings.Contains(reached, "198.51.100.99:53") || !strings.Contains(reached, testpeer.ExitsAddress.String()+":80") {
+		t.Errorf("asked of the exit: %s", reached)
+	}
+
+	// A name the rules refuse does not exist.
+	if conn, err := apps.DialContext(ctx, "tcp", "www.blocked.test:80"); err == nil {
+		conn.Close()
+		t.Error("a name the rules refuse was reached")
+	}
+	// And an application that knows the address already is refused by
+	// the name it says it wants.
+	conn, err = apps.DialContext(ctx, "tcp", "203.0.113.5:80")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn.SetDeadline(time.Now().Add(10 * time.Second))
+	conn.Write([]byte("GET / HTTP/1.1\r\nHost: www.blocked.test\r\n\r\n"))
+	if n, err := conn.Read(make([]byte, 10)); err == nil {
+		t.Errorf("a refused name got %d bytes back", n)
+	}
+	conn.Close()
+	if reached := strings.Join(w.Reached(), " "); strings.Contains(reached, "203.0.113.5") {
+		t.Errorf("the exit was asked for a destination the rules refuse: %s", reached)
+	}
+
+	// An address the rules send directly is reached from this device.
+	direct := uint64(0)
+	if local != nil {
+		conn, err = apps.DialContext(ctx, "tcp", local.Addr().String())
+		if err != nil {
+			t.Fatalf("an address the rules send directly: %v", err)
+		}
+		conn.SetDeadline(time.Now().Add(10 * time.Second))
+		if got, _ := io.ReadAll(conn); string(got) != "local" {
+			t.Errorf("an address the rules send directly answered %q", got)
+		}
+		conn.Close()
+		direct = 1
+	}
+	if s := e.Status(); s.Direct != direct || s.Blocked != 1 || s.StreamsOpened < 2 {
+		t.Errorf("counted: %+v", s)
+	}
+
+	// The device goes with the connection.
+	if err := e.Disconnect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := apps.ReadPacket(make([]byte, 1500)); err == nil {
+		t.Error("the device outlived the connection")
+	}
+	if s := e.Status(); s.TUN != "" {
+		t.Errorf("the status after disconnecting: %+v", s)
+	}
+}
+
+// A device that cannot be opened is said when connecting, and nothing is
+// left behind: the proxy's address is free again.
+func TestTunnelDeviceThatCannotBeOpened(t *testing.T) {
+	ctx := context.Background()
+	w := testpeer.NewExits()
+	settings := settingsFor()
+	settings.TUN.Enabled = true
+	settings.TUN.DNS = []string{"tcp://198.51.100.99"}
+
+	e := running(t, w, nil)
+	if err := e.Connect(ctx, profileOf("a"), settings, ConnectOptions{}); !errors.Is(err, ErrNoTUN) {
+		t.Errorf("without a way to open one: %v", err)
+	}
+	if s := e.Status(); s.State != StateFailed || s.SOCKS5 != "" || s.TUN != "" {
+		t.Errorf("the status: %+v", s)
+	}
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings.SOCKS5.Listen = ln.Addr().String()
+	ln.Close()
+	refused := running(t, w, func(cfg *Config) {
+		cfg.OpenTUN = func(TUNOptions) (TUNDevice, error) { return nil, errors.New("needs root") }
+	})
+	if err := refused.Connect(ctx, profileOf("a"), settings, ConnectOptions{}); err == nil || !strings.Contains(err.Error(), "needs root") {
+		t.Errorf("a device that cannot be opened: %v", err)
+	}
+	if ln, err = net.Listen("tcp", settings.SOCKS5.Listen); err != nil {
+		t.Errorf("the proxy's address after a failed connect: %v", err)
+	} else {
+		ln.Close()
+	}
+	// Without the device the same settings connect.
+	settings.TUN.Enabled = false
+	if err := refused.Connect(ctx, profileOf("a"), settings, ConnectOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	await(t, refused, StateConnected)
+	refused.Disconnect(ctx)
 }

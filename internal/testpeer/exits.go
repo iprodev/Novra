@@ -9,12 +9,14 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"strings"
 	"sync"
 	"syscall"
 
 	"github.com/iprodev/novra/internal/config"
 	"github.com/iprodev/novra/internal/transport"
+	"golang.org/x/net/dns/dnsmessage"
 )
 
 // Exits are stand-in exits for tests of what sits above the chains: an
@@ -168,9 +170,57 @@ func (f *fakeExit) DialStream(ctx context.Context, dst transport.Address) (net.C
 	near, far := net.Pipe()
 	go func() {
 		defer far.Close()
+		if dst.Port() == 53 {
+			answerDNS(far)
+			return
+		}
 		io.Copy(far, far)
 	}()
 	return near, nil
+}
+
+// ExitsAddress is the address every name has, as far as the resolvers
+// reached through the stand-in exits know.
+var ExitsAddress = netip.MustParseAddr("192.0.2.80")
+
+// answerDNS is a resolver on a stream: queries with two bytes of length
+// before them, each answered with ExitsAddress if it asks for an IPv4
+// address and with no records otherwise.
+func answerDNS(conn net.Conn) {
+	for {
+		var size [2]byte
+		if _, err := io.ReadFull(conn, size[:]); err != nil {
+			return
+		}
+		query := make([]byte, int(size[0])<<8|int(size[1]))
+		if _, err := io.ReadFull(conn, query); err != nil {
+			return
+		}
+		var p dnsmessage.Parser
+		h, err := p.Start(query)
+		if err != nil {
+			return
+		}
+		q, err := p.Question()
+		if err != nil {
+			return
+		}
+		b := dnsmessage.NewBuilder(make([]byte, 2, 514), dnsmessage.Header{ID: h.ID, Response: true, RecursionAvailable: true})
+		b.StartQuestions()
+		b.Question(q)
+		b.StartAnswers()
+		if q.Type == dnsmessage.TypeA {
+			b.AResource(dnsmessage.ResourceHeader{Name: q.Name, Class: dnsmessage.ClassINET, TTL: 60}, dnsmessage.AResource{A: ExitsAddress.As4()})
+		}
+		msg, err := b.Finish()
+		if err != nil {
+			return
+		}
+		msg[0], msg[1] = byte((len(msg)-2)>>8), byte(len(msg)-2)
+		if _, err := conn.Write(msg); err != nil {
+			return
+		}
+	}
 }
 
 func (f *fakeExit) DialPacket(context.Context, transport.Address) (net.PacketConn, error) {

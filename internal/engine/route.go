@@ -51,7 +51,12 @@ func (r *routed) decide(network string, dst transport.Address) router.Action {
 
 // DialStream opens a stream to dst the way the rules say.
 func (r *routed) DialStream(ctx context.Context, dst transport.Address) (net.Conn, error) {
-	switch r.decide("tcp", dst) {
+	return r.dial(ctx, r.decide("tcp", dst), dst)
+}
+
+// dial opens a stream to dst the way action says.
+func (r *routed) dial(ctx context.Context, action router.Action, dst transport.Address) (net.Conn, error) {
+	switch action {
 	case router.Block:
 		r.c.blocked.Add(1)
 		return nil, errBlocked
@@ -64,6 +69,23 @@ func (r *routed) DialStream(ctx context.Context, dst transport.Address) (net.Con
 		return conn, nil
 	}
 	return r.tunnel.DialStream(ctx, dst)
+}
+
+// tunDialer is the routed dialer as a tunnel device's ingress asks for it:
+// with the name the application wants, where the rules ask for names.
+type tunDialer struct{ *routed }
+
+// Names reports whether any rule fits destinations by name.
+func (t tunDialer) Names() bool { return t.router.Names() }
+
+// DialStream opens a stream to dst, which the application called name if
+// it called it anything, the way the rules say.
+func (t tunDialer) DialStream(ctx context.Context, dst transport.Address, name string) (net.Conn, error) {
+	d := t.router.RouteNamed("tcp", dst, name)
+	if d.Action != router.Tunnel {
+		t.log.Debug("routed", "network", "tcp", "dst", dst.String(), "name", name, "action", string(d.Action), "by", d.Why)
+	}
+	return t.dial(ctx, d.Action, dst)
 }
 
 // DialPacket opens a datagram socket to dst the way the rules say.

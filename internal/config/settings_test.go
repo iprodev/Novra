@@ -40,6 +40,8 @@ func TestSettings(t *testing.T) {
 		"Iran reached directly":       `{"routing": {"direct": ["iran", "private"]}}`,
 		"rules":                       `{"routing": {"rules": [{"domain_suffix": ["example.com"], "port": ["80", "8000-8100"], "network": "tcp", "action": "block"}], "default": "direct"}}`,
 		"a list of the user's":        `{"routing": {"lists": {"work": "/somewhere/work.txt"}, "direct": ["work"]}}`,
+		"a tunnel device":             `{"tun": {"enabled": true, "name": "novra-1", "mtu": 1400, "dns": ["https://1.1.1.1/dns-query", "tls://9.9.9.9", "tcp://8.8.8.8"]}}`,
+		"a device with the defaults":  `{"tun": {"enabled": true}}`,
 	} {
 		if _, err := DecodeSettings([]byte(in)); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -62,6 +64,12 @@ func TestSettings(t *testing.T) {
 		"a rule without an action":       `{"routing": {"rules": [{"domain": ["example.com"]}]}}`,
 		"a rule field nobody knows":      `{"routing": {"rules": [{"host": ["example.com"], "action": "block"}]}}`,
 		"an action nobody knows":         `{"routing": {"default": "drop"}}`,
+		"a device name too long":         `{"tun": {"name": "a-name-that-is-too-long"}}`,
+		"a device name with a space":     `{"tun": {"name": "my tun"}}`,
+		"packets too small":              `{"tun": {"mtu": 100}}`,
+		"a device without a resolver":    `{"tun": {"enabled": true, "dns": []}}`,
+		"a resolver over datagrams":      `{"tun": {"dns": ["1.1.1.1"]}}`,
+		"what is no resolver":            `{"tun": {"dns": ["https://"]}}`,
 	} {
 		_, err := DecodeSettings([]byte(in))
 		if !errors.Is(err, ErrInvalid) {

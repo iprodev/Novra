@@ -55,6 +55,13 @@ type Config struct {
 	Memory Memory
 	// Network, if set, names the network the device is on, for Memory.
 	Network func() string
+	// OpenTUN opens the system's tunnel device for a session whose
+	// settings ask for one. Nil, such a session fails with ErrNoTUN.
+	OpenTUN func(TUNOptions) (TUNDevice, error)
+	// Mark is the mark the engine's own sockets carry while a tunnel
+	// device is up, so that the routing into the device can leave them
+	// alone; zero where the device needs none.
+	Mark uint32
 }
 
 // ConnectOptions say how a connection is made.
@@ -82,6 +89,8 @@ type Status struct {
 	Error string `json:"error,omitempty"`
 	// SOCKS5 is the address the proxy listens on.
 	SOCKS5 string `json:"socks5,omitempty"`
+	// TUN is the name of the tunnel device, if there is one.
+	TUN string `json:"tun,omitempty"`
 	// Network is the network the device was on when the chain was
 	// built, as far as that is known.
 	Network string `json:"network,omitempty"`
@@ -256,6 +265,8 @@ type session struct {
 	// router decides what goes through the tunnel; nil when everything
 	// does.
 	router *router.Router
+	// tun is the tunnel device, if the settings ask for one.
+	tun *tunnelDevice
 }
 
 // Run runs the engine until ctx is done, then takes down whatever is up
@@ -347,12 +358,14 @@ func (e *Engine) Run(ctx context.Context) {
 					c.reply <- err
 					continue
 				}
+				e.mu.Lock()
 				if s.listener != nil {
-					addr := s.listener.Addr().String()
-					e.mu.Lock()
-					e.status.SOCKS5 = addr
-					e.mu.Unlock()
+					e.status.SOCKS5 = s.listener.Addr().String()
 				}
+				if s.tun != nil {
+					e.status.TUN = s.tun.name
+				}
+				e.mu.Unlock()
 				e.connectorFor(s, s.options.KeepTrying, 0)
 				c.reply <- nil
 
@@ -399,7 +412,14 @@ func (e *Engine) Run(ctx context.Context) {
 				apply(EventValidated, func(st *Status) {
 					st.Chain, st.Error, st.Network = ev.chain.String(), "", ev.net
 				})
-				e.log.Info("connected", "profile", s.profile.Name, "chain", ev.chain.String(), "socks5", e.Status().SOCKS5)
+				attrs := []any{"profile", s.profile.Name, "chain", ev.chain.String()}
+				if now := e.Status(); now.SOCKS5 != "" {
+					attrs = append(attrs, "socks5", now.SOCKS5)
+				}
+				if s.tun != nil {
+					attrs = append(attrs, "tun", s.tun.name)
+				}
+				e.log.Info("connected", attrs...)
 				e.monitorFor(s)
 
 			case EventPathLost:
@@ -426,6 +446,9 @@ func (e *Engine) Run(ctx context.Context) {
 				if failed.listener != nil {
 					failed.listener.Close()
 				}
+				if failed.tun != nil {
+					failed.tun.close()
+				}
 				old := e.out.set(nil)
 				go func() {
 					failed.work.Wait()
@@ -434,7 +457,7 @@ func (e *Engine) Run(ctx context.Context) {
 					}
 				}()
 				e.log.Error("not connected", "err", ev.err)
-				apply(EventFailed, func(st *Status) { st.Chain, st.SOCKS5, st.Error = "", "", ev.err.Error() })
+				apply(EventFailed, func(st *Status) { st.Chain, st.SOCKS5, st.TUN, st.Error = "", "", "", ev.err.Error() })
 
 			case EventStopped:
 				if state != StateDisconnecting {
@@ -442,7 +465,7 @@ func (e *Engine) Run(ctx context.Context) {
 				}
 				s = nil
 				apply(EventStopped, func(st *Status) {
-					st.Profile, st.Name, st.Chain, st.Error, st.SOCKS5, st.Network = "", "", "", "", "", ""
+					st.Profile, st.Name, st.Chain, st.Error, st.SOCKS5, st.TUN, st.Network = "", "", "", "", "", "", ""
 				})
 				for _, w := range waiting {
 					w <- nil
@@ -456,6 +479,32 @@ func (e *Engine) Run(ctx context.Context) {
 // listen opens the session's ingress and starts serving it. Nothing can
 // be dialled through it until a chain is up.
 func (e *Engine) listen(s *session) error {
+	if err := e.serveSOCKS5(s); err != nil {
+		return err
+	}
+	if !s.settings.TUN.Enabled {
+		return nil
+	}
+	tun, err := e.openTUN(s)
+	if err != nil {
+		if s.listener != nil {
+			s.listener.Close()
+		}
+		return err
+	}
+	s.tun = tun
+	// The device goes when the session does.
+	s.work.Add(1)
+	go func() {
+		defer s.work.Done()
+		<-s.ctx.Done()
+		tun.close()
+	}()
+	return nil
+}
+
+// serveSOCKS5 opens the session's proxy, if the settings ask for one.
+func (e *Engine) serveSOCKS5(s *session) error {
 	settings := s.settings.SOCKS5
 	if settings.Listen == config.SOCKS5Off {
 		return nil
