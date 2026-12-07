@@ -213,6 +213,15 @@ func (s *Store) DeleteProfile(id string) error {
 	return nil
 }
 
+// HasSettings reports whether settings were ever stored. A program whose
+// defaults are not the usual ones stores its own where there are none.
+func (s *Store) HasSettings() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := os.Stat(filepath.Join(s.dir, settingsFile))
+	return err == nil
+}
+
 // Settings returns the settings, the defaults where there are none yet.
 func (s *Store) Settings() (config.Settings, error) {
 	s.mu.Lock()
