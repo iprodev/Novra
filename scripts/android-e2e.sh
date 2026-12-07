@@ -68,7 +68,7 @@ pids+=($!)
 link=$("$WORK/novra-server" link -zone t.example -key "$WORK/key" -resolver 10.0.2.2:5399 -name Emulator)
 
 say "the app's store, as the novra command writes it"
-store="$WORK/novra"
+store="$WORK/store"
 id=$("$WORK/novra" profile add -dir "$store" "$link")
 "$WORK/novra" settings set -dir "$store" tun.enabled true
 "$WORK/novra" settings set -dir "$store" socks5.listen off
