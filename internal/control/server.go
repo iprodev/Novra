@@ -18,7 +18,9 @@ import (
 
 	"github.com/iprodev/novra/internal/config"
 	"github.com/iprodev/novra/internal/engine"
+	"github.com/iprodev/novra/internal/provision"
 	"github.com/iprodev/novra/internal/store"
+	"github.com/iprodev/novra/internal/warp"
 )
 
 // maxMessage is the longest line a peer may send: profiles are small, and
@@ -34,6 +36,16 @@ type Server struct {
 	// Version is the program's, for engine.status.
 	Version string
 	Logger  *slog.Logger
+	// WARP is the API warp.register registers devices with; nil means
+	// Cloudflare's.
+	WARP *warp.Client
+}
+
+func (s *Server) logger() *slog.Logger {
+	if s.Logger == nil {
+		return slog.New(slog.DiscardHandler)
+	}
+	return s.Logger
 }
 
 // Listen opens the control socket at path. A socket file that nobody
@@ -233,7 +245,7 @@ func decode(raw json.RawMessage, v any) error {
 func (s *Server) call(ctx context.Context, method string, params json.RawMessage) (any, error) {
 	if s.Engine == nil {
 		switch method {
-		case MethodStatus, MethodConnect, MethodDisconnect, MethodSubscribe:
+		case MethodStatus, MethodConnect, MethodDisconnect, MethodSubscribe, MethodCheck:
 			return nil, errNoEngine
 		}
 	}
@@ -255,6 +267,10 @@ func (s *Server) call(ctx context.Context, method string, params json.RawMessage
 			return nil, err
 		}
 		return nil, s.Engine.Connect(ctx, profile, settings, engine.ConnectOptions{KeepTrying: p.KeepTrying})
+
+	case MethodCheck:
+		s.Engine.Check()
+		return nil, nil
 
 	case MethodDisconnect:
 		err := s.Engine.Disconnect(ctx)
@@ -317,6 +333,43 @@ func (s *Server) call(ctx context.Context, method string, params json.RawMessage
 			}
 		}
 		if err := s.Store.PutProfile(profile, p.Replace); err != nil {
+			return nil, err
+		}
+		return ImportResult{ID: profile.ID, Name: profile.Name}, nil
+
+	case MethodProfilesLink:
+		var p IDParams
+		if err := decode(params, &p); err != nil {
+			return nil, err
+		}
+		profile, err := s.Store.Profile(p.ID)
+		if err != nil {
+			return nil, err
+		}
+		link, err := config.EncodeLink(profile)
+		if err != nil {
+			return nil, err
+		}
+		return LinkResult{Link: link}, nil
+
+	case MethodWARPRegister:
+		// Registering accepts Cloudflare's terms of service for WARP:
+		// whoever calls this has said so to whoever asked.
+		var p WARPParams
+		if err := decode(params, &p); err != nil {
+			return nil, err
+		}
+		profile, err := provision.WARP(ctx, provision.WARPOptions{
+			Client: s.WARP, Name: p.Name, MASQUEFirst: p.MASQUEFirst,
+			Note: func(text string) { s.logger().Warn(text) },
+		})
+		if err != nil {
+			return nil, err
+		}
+		if profile.ID, err = s.Store.FreeID(profile.ID); err != nil {
+			return nil, err
+		}
+		if err := s.Store.PutProfile(profile, false); err != nil {
 			return nil, err
 		}
 		return ImportResult{ID: profile.ID, Name: profile.Name}, nil
