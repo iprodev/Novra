@@ -1,14 +1,15 @@
 name: release
 
 # A release is cut from the Actions tab or the REST API (workflow_dispatch).
-# Each part of Novra is checked and built by its own workflow, called from
-# here with the release's version: the core, the server, the command line
-# client and the Android client. Only when all of them have succeeded is the
-# tag made and the release published, so a run that fails leaves nothing
-# behind. Pushing a tag by hand also works.
+# The app is checked, built, signed and run on an emulator by its own
+# workflow, called from here with the release's version. Only when that has
+# succeeded is the tag made and the release published, so a run that fails
+# leaves nothing behind. Pushing a tag by hand also works.
 #
-# With dry_run everything is built and nothing is tagged or published: a
-# way to see that a release would work.
+# A release is built on released versions of the core and the server:
+# go.mod has to name ones, not commits between two.
+#
+# With dry_run everything is built and nothing is tagged or published.
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
@@ -43,6 +44,26 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: the core and the server this is built from and tested with
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          for module in github.com/iprodev/novracore github.com/iprodev/novraserver; do
+            at=$(go list -m -f '{{.Version}}' "$module")
+            echo "$module: $at"
+            if ! [[ "$at" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              if [ "$DRY_RUN" = true ]; then
+                echo "::warning::go.mod names $module at $at, which is not a release of it; a release would stop here"
+              else
+                echo "go.mod names $module at $at, which is not a release of it" >&2
+                exit 1
+              fi
+            fi
+          done
       - id: v
         env:
           EVENT: ${{ github.event_name }}
@@ -77,25 +98,9 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "the version: $tag"
 
-  core:
+  android:
     needs: version
-    uses: ./.github/workflows/core.yml
-
-  server:
-    needs: version
-    uses: ./.github/workflows/server.yml
-    with:
-      version: ${{ needs.version.outputs.tag }}
-
-  client-cli:
-    needs: version
-    uses: ./.github/workflows/client-cli.yml
-    with:
-      version: ${{ needs.version.outputs.tag }}
-
-  client-android:
-    needs: version
-    uses: ./.github/workflows/client-android.yml
+    uses: ./.github/workflows/android.yml
     with:
       version: ${{ needs.version.outputs.tag }}
       # A release is signed with the project's key or not made. A dry run
@@ -107,18 +112,21 @@ jobs:
       NOVRA_KEY_PASSWORD: ${{ secrets.NOVRA_KEY_PASSWORD }}
 
   publish:
-    needs: [version, core, server, client-cli, client-android]
+    needs: [version, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       TAG: ${{ needs.version.outputs.tag }}
-      SIGNING: ${{ needs.client-android.outputs.signing }}
+      SIGNING: ${{ needs.android.outputs.signing }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: what the workflows built
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: what the workflow built
         uses: actions/download-artifact@v8
         with:
           path: dist
@@ -126,25 +134,29 @@ jobs:
       - name: all of it is there
         run: |
           set -euo pipefail
+          echo "CORE=$(go list -m -f '{{.Version}}' github.com/iprodev/novracore)" >> "$GITHUB_ENV"
           cd dist
           count() { find . -maxdepth 1 -type f -name "$1" | wc -l; }
-          servers=$(count 'novra-server-*')
-          services=$(count 'novrad-*')
-          clients=$(($(count 'novra-*') - servers))
           apps=$(count 'Novra-*.apk')
           all=$(count '*')
-          echo "novra: $clients, novrad: $services, novra-server: $servers, APKs: $apps, files: $all"
-          if [ "$clients" != 10 ] || [ "$services" != 10 ] || [ "$servers" != 10 ] || [ "$apps" != 3 ] || [ "$all" != 33 ]; then
+          echo "APKs: $apps, files: $all"
+          if [ "$apps" != 3 ] || [ "$all" != 3 ]; then
             ls -l
-            echo "a release has 10 of each program and 3 APKs" >&2
+            echo "a release has 3 APKs" >&2
             exit 1
           fi
-          # The programs came through an artifact, which keeps no modes.
-          chmod +x novra-* novrad-*
-          ./novra-linux-amd64 version
-          ./novrad-linux-amd64 version
-          ./novra-server-linux-amd64 version
-          ./novra-linux-amd64 version | grep -q "^novra $TAG " || { echo "the programs do not say they are $TAG" >&2; exit 1; }
+          # Who signed each of them, once more, here where they are published.
+          project=$(tr -d '[:space:]' < ../app/android/release-cert.sha256)
+          for apk in Novra-*.apk; do
+            by=$(../scripts/apk-signer.py "$apk")
+            echo "$apk: signed by $by"
+            if [ "${DRY_RUN:-false}" != true ] && [ "$by" != "$project" ]; then
+              echo "$apk is not signed with the project's key ($project)" >&2
+              exit 1
+            fi
+          done
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
       - name: checksums
         run: |
           set -euo pipefail
@@ -155,9 +167,9 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "**Android app:** \`Novra-arm64-v8a.apk\` is the one for almost every phone; \`Novra-armeabi-v7a.apk\` is for old 32-bit phones and \`Novra-x86_64.apk\` for emulators. $SIGNING"
+            echo "\`Novra-arm64-v8a.apk\` is the one for almost every phone; \`Novra-armeabi-v7a.apk\` is for old 32-bit phones and \`Novra-x86_64.apk\` for emulators. $SIGNING"
             echo
-            echo "The files named \`novra-…\`, \`novrad-…\` and \`novra-server-…\` are the command line programs."
+            echo "The engine inside is [Novra Core](https://github.com/iprodev/NovraCore) $CORE. The command line client is released there, and the server in [NovraServer](https://github.com/iprodev/NovraServer)."
           } > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md"
       - name: publish

@@ -54,7 +54,7 @@ kotlin {
 }
 
 dependencies {
-    // The engine, built from ../../mobile by gomobile (make android-engine).
+    // The engine: package mobile of the core, bound by gomobile (make android-engine).
     implementation(files("libs/novra.aar"))
 }
 

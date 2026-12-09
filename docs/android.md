@@ -1,9 +1,10 @@
 # Novra for Android
 
 The app is the engine with a screen. The engine is the same Go code the
-command line programs are built from; the screen is Flutter; and between
-them, and between the engine and Android, is a little Kotlin that does
-what only an Android app can.
+command line programs are built from, [Novra's core](https://github.com/iprodev/NovraCore), taken as a Go
+module at the version `go.mod` names; the screen is Flutter; and between
+them, and between the engine and Android, is a little Kotlin that does what
+only an Android app can.
 
 ## How it fits together
 
@@ -19,13 +20,14 @@ what only an Android app can.
      │  NovraTileService  the quick-settings tile
      │  Engine            the one engine of the process
      │  gomobile          (package app.iprodev.novra.engine.mobile)
- Go (mobile/)             Start, Call, NetworkChanged; a Host to call back
-     └─ internal/…        engine, router, ingress, exits: all of Novra
+ Go (the core's mobile)   Start, Call, NetworkChanged; a Host to call back
+     └─ the core          engine, router, ingress, exits: all of Novra
 ```
 
-There is one API: the [control API](control-api.md). The screens call the
-same methods `novra` calls on `novrad`, in the same process instead of over
-a socket. Connecting is the one thing that does not go straight to the
+There is one API: the
+[control API](https://github.com/iprodev/NovraCore/blob/main/docs/control-api.md).
+The screens call the same methods `novra` calls on `novrad`, in the same
+process instead of over a socket. Connecting is the one thing that does not go straight to the
 engine: Android has to ask the phone's owner first, so the screen asks
 Kotlin, Kotlin asks Android, and the VPN service then calls
 `engine.connect`.
@@ -36,7 +38,7 @@ left out of it (`addDisallowedApplication`), so that what the engine sends
 to carry the tunnel does not go into the tunnel. The descriptor is handed
 to Go, which owns it from then on. Every DNS query the phone makes arrives
 in the device and is answered by the engine
-([architecture, §5.2](ARCHITECTURE.md#52-dns-inside-the-tunnel)).
+([architecture, §5.2](https://github.com/iprodev/NovraCore/blob/main/docs/ARCHITECTURE.md#52-dns-inside-the-tunnel)).
 
 The profile that is connected when nobody says which — by the tile, or by
 Android itself for an always-on VPN — is the one chosen in the app, kept in
@@ -69,27 +71,35 @@ make android-apk                    # the engine (gomobile) and the APKs
 ```
 
 `make android-apk` needs Go, the Android SDK and NDK (`ANDROID_HOME`,
-`ANDROID_NDK_HOME`) and a JDK of version 17 or later. The APKs are in
-`app/build/app/outputs/flutter-apk/`, one for each kind of processor.
-`scripts/android-release.sh v1.2.3` builds them as a release does, signs
-them, asks each who signed it, and puts them in `dist/` under a release's
-names. The `client-android` workflow runs it on every change, and a release
-runs that same workflow and attaches the APKs.
+`ANDROID_NDK_HOME`) and a JDK of version 17 or later. It binds package
+`mobile` of the core for Android, from the core's source at the version
+`go.mod` names, and builds the APKs into `app/build/app/outputs/flutter-apk/`,
+one for each kind of processor. `scripts/android-release.sh v1.2.3` builds
+them as a release does, signs them, asks each who signed it, and puts them in
+`dist/` under a release's names. The `android` workflow runs it on every
+change, and a release runs that same workflow and attaches the APKs.
+
+To build on another version of the core, name it in `go.mod`
+(`go get github.com/iprodev/novracore@v1.2.3`) and take what that core
+answers (`make android-answers`).
 
 The app's tests (`app/test`) run without a phone: the models, the state,
 and the screens against a stand-in engine. That stand-in starts from what
-the real engine answers: `mobile/contract_test.go` writes the engine's
-answers to `app/test/fixtures/api.json` and fails when they change, and
-`app/test/api_test.dart` has the app read them word for word.
+the real engine answers. The core writes its answers down in
+`mobile/testdata/api.json` and has a test that fails when they change;
+`app/test/fixtures/api.json` is that file, `make android-check` refuses to
+go on if it is not the one of the core in `go.mod`, and
+`app/test/api_test.dart` has the app read it word for word.
 
 `scripts/android-e2e.sh` runs the real APK on an emulator against a real
-`novra-server`: it connects as the system starts an always-on VPN, checks
+`novra-server` ([NovraServer](https://github.com/iprodev/NovraServer), at the version `go.mod` names): it
+connects as the system starts an always-on VPN, checks
 what the phone's applications get (through the tunnel, refused by a rule,
 a name looked up through the tunnel), that the screen finds the engine,
 that disconnecting gives the phone its traffic back, and that the tile in
-the quick settings connects and disconnects. The `client-android` workflow
-runs it on every change, on Android 14; in a release it runs on the APK
-that is released.
+the quick settings connects and disconnects. The `android` workflow runs it
+on every change, on Android 14; in a release it runs on the APK that is
+released.
 
 That emulator is where the app has run so far. The question Android asks
 before an app may be a VPN is answered ahead of time there, and the screens

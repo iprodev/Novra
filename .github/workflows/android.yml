@@ -1,8 +1,8 @@
-name: client-android
+name: android
 
-# The Android client: the app's own checks, the engine bound for Android,
-# the APKs as a release carries them, and the app run on an emulator
-# against a real server.
+# The Android app: its own checks, the core's engine bound for Android, the
+# APKs as a release carries them, and the app run on an emulator against a
+# real server.
 on:
   push:
     branches: [main]
@@ -105,7 +105,7 @@ jobs:
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/android-e2e.sh dist/Novra-x86_64.apk
       - uses: actions/upload-artifact@v7
         with:
-          name: client-android
+          name: android
           path: dist/Novra-*.apk
           if-no-files-found: error
           retention-days: 14

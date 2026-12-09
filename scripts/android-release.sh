@@ -88,7 +88,7 @@ else
 fi
 echo "signing with: $SIGNING ($signer)"
 
-make android-apk VERSION="$TAG" DATE="$(git log -1 --format=%cI)" APP_VERSION="$version" APP_BUILD="$number"
+make android-apk APP_VERSION="$version" APP_BUILD="$number"
 
 tools=$(ls -d "${ANDROID_HOME:?the Android SDK}"/build-tools/*/ | sort -V | tail -n 1)
 mkdir -p dist

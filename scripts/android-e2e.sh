@@ -61,7 +61,11 @@ ASK
 ask() { adb shell su shell sh /data/local/tmp/ask.sh "$1" "${2:-8082}" | tr -d '\r'; }
 
 say "the server's side, on this machine"
-(cd "$HERE" && go build -o "$WORK/" ./cmd/novra ./cmd/novra-server)
+# The server, and the command line client the app's store is written with:
+# both at the versions go.mod names, the client from the core the app's
+# own engine is.
+(cd "$HERE" && go build -o "$WORK/" github.com/iprodev/novracore/cmd/novra github.com/iprodev/novraserver/cmd/novra-server)
+"$WORK/novra-server" version
 # This machine's own address: the phone reaches it through the emulator's
 # network, and the server's relay reaches it as itself.
 HOST=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
