@@ -139,18 +139,18 @@ got=$(ask "$HOST" 8082)
 [ "$got" = "novra-e2e-page" ] || fail "through the tunnel the web server answered: '$got'"
 echo "through the tunnel: $got; the refused port: refused"
 # A name: looked up by the engine through the tunnel, over HTTPS at
-# 1.1.1.1, and reached through the tunnel.
-got=$(adb shell su shell sh -c "'printf \"HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n\" | nc -w 15 example.com 80 2>/dev/null | head -n 1'" | tr -d '\r')
+# 1.1.1.1, and reached through the tunnel. The request is left open for a
+# while: example.com's servers answer nothing to a request whose sender
+# ended its side at once (from this machine, without the tunnel, as well),
+# and since core v0.18.0 the end of a request goes through as it is.
+got=$(adb shell su shell sh -c "'(printf \"HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n\"; sleep 5) | nc -w 15 example.com 80 2>/dev/null | head -n 1'" | tr -d '\r')
 case "$got" in
 HTTP/1.*) echo "example.com answered: $got" ;;
 *)
-	# What went wrong: the name, or the end of the request. From this
-	# machine, without the tunnel, with the request ended at once (-N) and
-	# not; from the phone, with the request not ended for a while.
-	echo "this machine, request ended: $(printf 'HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n' | nc -N -w 15 example.com 80 2>&1 | head -n 1)"
-	echo "this machine, request left open: $( (printf 'HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n'; sleep 5) | nc -w 15 example.com 80 2>&1 | head -n 1)"
+	# What went wrong: the name, or the way there. From this machine,
+	# without the tunnel; and whether the phone finds the name at all.
+	echo "this machine: $( (printf 'HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n'; sleep 5) | nc -w 15 example.com 80 2>&1 | head -n 1)"
 	echo "the phone, the name: $(adb shell su shell ping -c 1 -W 3 example.com 2>&1 | head -n 1)"
-	echo "the phone, request left open: $(adb shell su shell sh -c "'(printf \"HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n\"; sleep 5) | nc -w 15 example.com 80 2>/dev/null | head -n 1'" | tr -d '\r')"
 	adb logcat -d -s GoLog:V | tail -n 20 || true
 	fail "a name was not reached through the tunnel: '$got'"
 	;;
