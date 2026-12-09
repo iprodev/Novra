@@ -31,6 +31,10 @@ abstract class Control {
 
   /// The link the app was opened with, if it was opened with one.
   Future<String?> initialLink();
+
+  /// The app's own version, which is not its engine's: the engine is the
+  /// core, and says its own version in its status.
+  Future<String> appVersion();
 }
 
 /// An error the control API answered with, or one of the phone's.
@@ -116,4 +120,7 @@ class PlatformControl implements Control {
 
   @override
   Future<String?> initialLink() => _invoke<String>('initialLink');
+
+  @override
+  Future<String> appVersion() async => await _invoke<String>('appVersion') ?? '';
 }

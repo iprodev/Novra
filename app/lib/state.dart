@@ -16,7 +16,11 @@ class AppState extends ChangeNotifier {
 
   EngineStatus status = const EngineStatus();
   List<ProfileSummary> profiles = const [];
+  /// The engine's version, as the engine says it.
   String version = '';
+
+  /// The app's own version.
+  String appVersion = '';
 
   /// The settings as the engine keeps them. They are changed in place and
   /// sent back whole, so that what this app does not show is not lost.
@@ -60,6 +64,7 @@ class AppState extends ChangeNotifier {
     language = await control.pref('language') ?? '';
     await refresh();
     pendingLink = await control.initialLink();
+    appVersion = await control.appVersion();
     loaded = true;
     notifyListeners();
   }

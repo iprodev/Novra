@@ -70,6 +70,7 @@ abstract class S {
   String get about;
   String get aboutBody;
   String get version;
+  String get engine;
 
   // Log
   String get emptyLog;
@@ -244,6 +245,8 @@ class SEn extends S {
       'Novra is free software under the GNU Affero General Public License, version 3 or later. It sends nothing about you anywhere.';
   @override
   String get version => 'Version';
+  @override
+  String get engine => 'Engine';
 
   @override
   String get emptyLog => 'Nothing yet. What the engine does while connecting shows up here.';
@@ -369,6 +372,8 @@ class SFa extends S {
       'Novra نرم‌افزار آزاد است، با مجوز GNU Affero General Public License نسخه‌ی ۳ یا بالاتر. چیزی درباره‌ی تو به جایی نمی‌فرستد.';
   @override
   String get version => 'نسخه';
+  @override
+  String get engine => 'موتور';
 
   @override
   String get emptyLog => 'هنوز چیزی نیست. کارهایی که موتور هنگام وصل شدن می‌کند این‌جا دیده می‌شود.';

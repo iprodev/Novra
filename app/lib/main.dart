@@ -21,7 +21,8 @@ Future<void> main() async {
   }
   // One line in the phone's log, for whoever looks there to see that the
   // screen and the engine found each other.
-  debugPrint('novra: ready, ${state.profiles.length} profiles, ${state.status.state.name}');
+  debugPrint('novra: ready, ${state.profiles.length} profiles, ${state.status.state.name}, '
+      'app ${state.appVersion}, engine ${state.version}');
   runApp(NovraApp(state: state));
 }
 

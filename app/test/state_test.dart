@@ -90,6 +90,7 @@ void main() {
       expect(state.profiles, isEmpty);
       expect(state.chosen, '');
       expect(state.version, 'novra test');
+      expect(state.appVersion, '1.2.3');
       expect(state.status.state, EngineState.idle);
     });
 

@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:novra/control.dart';
 
 /// What the engine itself answered, written by its own test
-/// (mobile/contract_test.go). The stand-in below starts from it, so that
+/// (mobile/contract_test.go in the core). The stand-in below starts from it, so that
 /// the app is tested with the shapes the engine sends.
 final Map<String, Object?> engineAnswers =
     (jsonDecode(File('test/fixtures/api.json').readAsStringSync()) as Map).cast<String, Object?>();
@@ -112,4 +112,7 @@ class FakeControl implements Control {
 
   @override
   Future<String?> initialLink() async => opened;
+
+  @override
+  Future<String> appVersion() async => '1.2.3';
 }

@@ -85,6 +85,7 @@ class MainActivity : FlutterActivity() {
                 result.success(opened)
                 opened = null
             }
+            "appVersion" -> result.success(appVersion())
             else -> result.notImplemented()
         }
     }
@@ -102,6 +103,15 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun prefs() = getSharedPreferences("novra", Context.MODE_PRIVATE)
+
+    /** The app's own version, as the release it came from was named. */
+    @Suppress("DEPRECATION")
+    private fun appVersion(): String =
+        try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+        } catch (e: Exception) {
+            ""
+        }
 
     /** Connects a profile, after the phone has asked its owner whether this app may be a VPN. */
     private fun connect(profile: String, result: MethodChannel.Result) {

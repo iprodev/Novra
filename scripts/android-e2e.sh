@@ -152,8 +152,14 @@ for _ in $(seq 1 30); do
 	adb logcat -d -s flutter:V 2>/dev/null | grep -q "novra: ready" && break
 	sleep 2
 done
-adb logcat -d -s flutter:V | grep "novra: ready" | tail -n 1 | grep -q "1 profiles, connected" || fail "the screen did not find the engine connected: $(adb logcat -d -s flutter:V | grep novra: | tail -n 2)"
-adb logcat -d -s flutter:V | grep "novra: ready" | tail -n 1
+ready=$(adb logcat -d -s flutter:V | grep "novra: ready" | tail -n 1 | tr -d '\r')
+echo "$ready"
+echo "$ready" | grep -q "1 profiles, connected" || fail "the screen did not find the engine connected: $(adb logcat -d -s flutter:V | grep novra: | tail -n 2)"
+# The engine in the app is the core go.mod names, and says so itself; the
+# app says its own version, which is the release's.
+core=$(cd "$HERE" && go list -m -f '{{.Version}}' github.com/iprodev/novracore)
+echo "$ready" | grep -q "engine novra $core\$" || fail "the engine in the app does not say it is the core $core"
+echo "$ready" | grep -Eq "app [0-9]+\.[0-9]+\.[0-9]+, " || fail "the app does not say its own version"
 
 say "disconnecting"
 adb shell am start-service -n "$PKG/.NovraVpnService" -a "$PKG.DISCONNECT" > /dev/null

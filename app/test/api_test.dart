@@ -11,7 +11,7 @@ import 'package:novra/state.dart';
 import 'fake_control.dart';
 
 /// An engine that gives the real engine's answers, word for word, as its
-/// own test wrote them down (mobile/contract_test.go).
+/// own test wrote them down (mobile/contract_test.go in the core).
 class _Recorded implements Control {
   _Recorded(this.names);
 
@@ -45,6 +45,8 @@ class _Recorded implements Control {
   Future<void> setPref(String key, String value) async {}
   @override
   Future<String?> initialLink() async => null;
+  @override
+  Future<String> appVersion() async => '1.2.3';
 }
 
 void main() {

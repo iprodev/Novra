@@ -63,7 +63,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
-            child: Text('${s.version}: ${state.version}', style: theme.textTheme.bodySmall),
+            child: Text('${s.version}: ${state.appVersion}\n${s.engine}: ${state.version}', style: theme.textTheme.bodySmall),
           ),
         ],
       ),
