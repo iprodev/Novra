@@ -91,6 +91,12 @@ void main() {
     expect(control.calls, contains('connect warp'));
     expect(find.text('وصل است'), findsOneWidget);
     expect(tester.widget<RouteView>(find.byType(RouteView)).mode, RouteMode.open);
+    // Nothing carried yet; then what the engine carries shows, though the
+    // engine says nothing of it by itself.
+    expect(find.text('ارسال ۰ بایت'), findsOneWidget);
+    control.carry(1536, 5 * 1024 * 1024);
+    await tester.pump(AppState.countsEvery);
+    await tester.pump();
     expect(find.text('ارسال ۱٫۵ کیلوبایت'), findsOneWidget);
     expect(find.text('دریافت ۵٫۰ مگابایت'), findsOneWidget);
 

@@ -47,20 +47,31 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int _place = 0;
 
   @override
   void initState() {
     super.initState();
     widget.state.addListener(_offerLink);
+    WidgetsBinding.instance.addObserver(this);
+    widget.state.shown(true);
     WidgetsBinding.instance.addPostFrameCallback((_) => _offerLink());
   }
 
   @override
   void dispose() {
+    widget.state.shown(false);
+    WidgetsBinding.instance.removeObserver(this);
     widget.state.removeListener(_offerLink);
     super.dispose();
+  }
+
+  /// The app is looked at, or it is not: the state asks the engine for
+  /// what changes by itself only while it is.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    widget.state.shown(state == AppLifecycleState.resumed);
   }
 
   /// A link the app was opened with is shown to be added, once.

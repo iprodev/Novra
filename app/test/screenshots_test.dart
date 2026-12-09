@@ -67,6 +67,9 @@ void main() {
     await shot(tester, 'fa_home_connecting');
     await state.connect();
     await tester.pump();
+    // Some time connected, with something carried.
+    control.carry(1536, 5 * 1024 * 1024);
+    await tester.pump(AppState.countsEvery);
     await tester.pump(const Duration(milliseconds: 100));
     await shot(tester, 'fa_home_connected');
     control.setState('failed', error: 'no chain connected: warp-wg: handshake did not complete after 15s');
@@ -91,9 +94,11 @@ void main() {
   });
 
   testWidgets('home, in English and by night', skip: !_shots, (tester) async {
-    final (_, state) = await start(tester, language: 'en', light: Brightness.dark);
+    final (control, state) = await start(tester, language: 'en', light: Brightness.dark);
     await state.connect();
     await tester.pump();
+    control.carry(1536, 5 * 1024 * 1024);
+    await tester.pump(AppState.countsEvery);
     await tester.pump(const Duration(milliseconds: 100));
     await shot(tester, 'en_home_connected_dark');
   });

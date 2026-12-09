@@ -38,6 +38,13 @@ class AppState extends ChangeNotifier {
   bool loaded = false;
   StreamSubscription<Map<String, Object?>>? _events;
 
+  /// How often the engine is asked what it has carried, while a connection
+  /// is on the screen. The engine tells of its state when the state
+  /// changes; the counts change without it, so they have to be asked for.
+  static const countsEvery = Duration(seconds: 2);
+  Timer? _counting;
+  bool _shown = false;
+
   /// The profile that is connected when the user, or the phone, asks.
   String get chosen {
     final id = '${settings['connect_on_start'] ?? ''}';
@@ -84,6 +91,44 @@ class AppState extends ChangeNotifier {
         ProfileSummary.fromJson((p as Map).cast<String, Object?>()),
     ];
     settings = (answers[2] as Map).cast<String, Object?>();
+    _count();
+    notifyListeners();
+  }
+
+  /// Says whether the screens are being looked at. What was carried is
+  /// only asked for while they are: a phone in a pocket is left alone.
+  void shown(bool yes) {
+    _shown = yes;
+    _count();
+    if (yes) _askCounts();
+  }
+
+  /// Starts or stops asking for the counts, as the state and the screen
+  /// say.
+  void _count() {
+    final wanted = _shown && status.state == EngineState.connected;
+    if (!wanted) {
+      _counting?.cancel();
+      _counting = null;
+    } else {
+      _counting ??= Timer.periodic(countsEvery, (_) => _askCounts());
+    }
+  }
+
+  Future<void> _askCounts() async {
+    if (!_shown || status.state != EngineState.connected) return;
+    final EngineStatus now;
+    try {
+      now = EngineStatus.fromJson(((await control.call('engine.status')) as Map).cast<String, Object?>());
+    } catch (_) {
+      return; // asked again in a moment
+    }
+    // Only the counts are taken, and only for the connection that was
+    // asked about: the state itself comes with the engine's events, and
+    // an answer can arrive after one of them.
+    if (status.state != EngineState.connected || now.state != EngineState.connected) return;
+    if (now.profile != status.profile || status.sameCountsAs(now)) return;
+    status = status.withCountsOf(now);
     notifyListeners();
   }
 
@@ -93,6 +138,7 @@ class AppState extends ChangeNotifier {
     final link = event['link'];
     if (statusJson is Map) {
       status = EngineStatus.fromJson(statusJson.cast<String, Object?>());
+      _count();
     } else if (logJson is Map) {
       log.add(LogLine.fromJson(logJson.cast<String, Object?>()));
       if (log.length > _logLimit) log.removeRange(0, log.length - _logLimit);
@@ -185,6 +231,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _counting?.cancel();
     _events?.cancel();
     super.dispose();
   }

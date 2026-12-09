@@ -94,8 +94,15 @@ class FakeControl implements Control {
     calls.add('connect $profile');
     if (denyVpn) throw ControlError(ControlError.denied, 'denied');
     final chain = '${(profiles.firstWhere((p) => p['id'] == profile)['chains'] as List).first}';
-    status = {...status, 'profile': profile, 'bytes_sent': 1536, 'bytes_received': 5 * 1024 * 1024};
+    // A connection begins with nothing carried.
+    status = {...status, 'profile': profile, 'bytes_sent': 0, 'bytes_received': 0};
     setState('connected', chain: chain);
+  }
+
+  /// What the engine has carried since. Its counts move and its state does
+  /// not, so it tells nobody: as the real engine, it has to be asked.
+  void carry(int sent, int received) {
+    status = {...status, 'bytes_sent': sent, 'bytes_received': received};
   }
 
   @override

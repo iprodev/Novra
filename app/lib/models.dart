@@ -56,6 +56,23 @@ class EngineStatus {
   final int direct;
   final int blocked;
 
+  /// This status with the counts of another: what was carried, and what
+  /// the rules sent past the tunnel or refused.
+  EngineStatus withCountsOf(EngineStatus other) => EngineStatus(
+        state: state,
+        profile: profile,
+        name: name,
+        chain: chain,
+        error: error,
+        sent: other.sent,
+        received: other.received,
+        direct: other.direct,
+        blocked: other.blocked,
+      );
+
+  bool sameCountsAs(EngineStatus other) =>
+      sent == other.sent && received == other.received && direct == other.direct && blocked == other.blocked;
+
   static int _int(Object? v) => v is num ? v.toInt() : 0;
 }
 

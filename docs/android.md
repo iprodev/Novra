@@ -27,10 +27,15 @@ only an Android app can.
 There is one API: the
 [control API](https://github.com/iprodev/NovraCore/blob/main/docs/control-api.md).
 The screens call the same methods `novra` calls on `novrad`, in the same
-process instead of over a socket. Connecting is the one thing that does not go straight to the
-engine: Android has to ask the phone's owner first, so the screen asks
-Kotlin, Kotlin asks Android, and the VPN service then calls
+process instead of over a socket. Connecting is the one thing that does not
+go straight to the engine: Android has to ask the phone's owner first, so
+the screen asks Kotlin, Kotlin asks Android, and the VPN service then calls
 `engine.connect`.
+
+The engine tells the screens of its state whenever the state changes. What
+it has carried changes without that, so while a connection is on the screen
+the app asks for the status again every two seconds, and not at all while
+nobody is looking.
 
 The engine opens its tunnel device by asking its host, and the host is the
 VPN service: it builds the device with `VpnService.Builder`, with this app
