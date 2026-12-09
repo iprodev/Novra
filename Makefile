@@ -5,7 +5,8 @@ GO        ?= go
 # toolchain writes it into what it builds.
 CORE          := github.com/iprodev/novracore
 CORE_VERSION   = $(shell $(GO) list -m -f '{{.Version}}' $(CORE))
-CORE_DIR       = $(shell $(GO) list -m -f '{{.Dir}}' $(CORE))
+# Where the core's files are, fetched first if they are not there yet.
+CORE_DIR       = $(shell $(GO) mod download $(CORE) && $(GO) list -m -f '{{.Dir}}' $(CORE))
 LDFLAGS       := -s -w -buildid=
 
 # Package mobile of the core is bound for Kotlin by gomobile, which needs
