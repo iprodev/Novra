@@ -45,7 +45,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
             librsvg2-bin xvfb dbus-x11 curl > /dev/null
-          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.46.0
       - name: flutter
         run: scripts/install-flutter.sh >> "$GITHUB_PATH"
       - name: the packages, as a release builds them

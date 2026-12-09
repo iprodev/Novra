@@ -102,7 +102,7 @@ stays.
 ```sh
 scripts/install-flutter.sh                     # prints the directory to add to PATH
 sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev librsvg2-bin
-go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
+go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.46.0
 make linux-packages APP_VERSION=1.2.3          # dist/novra-linux-<arch>.deb and .rpm
 ```
 
