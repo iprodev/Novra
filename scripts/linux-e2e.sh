@@ -53,6 +53,9 @@ finish() {
 		else
 			tail -n 80 "$WORK/novrad.log" || true
 		fi
+		echo "--- the engine says ---"
+		novra status 2>&1 || true
+		tail -n 40 "$WORK/engine.log" 2> /dev/null || true
 		echo "--- the network client ---"
 		sudo ip netns exec client sh -c 'ip -br addr; ip rule; ip route' 2> /dev/null || true
 		echo "--- novra-server ---"
@@ -146,6 +149,9 @@ if [ "${NOVRA_E2E_APP:-1}" != 0 ]; then
 	say "the app, driven as its user drives it"
 	mkdir -p "$HOME/.config/novra-app"
 	echo '{"language": "en"}' > "$HOME/.config/novra-app/prefs.json"
+	# What the engine does meanwhile, as the command line follows it.
+	novra log > "$WORK/engine.log" 2>&1 &
+	pids+=($!)
 	(
 		cd "$HERE/app"
 		flutter pub get > /dev/null

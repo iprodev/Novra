@@ -2,6 +2,7 @@
 
 import 'dart:io';
 
+import 'package:material_ui/material_ui.dart' show SelectableText, Text;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:novra/main.dart' as app;
@@ -22,7 +23,12 @@ Future<void> until(WidgetTester tester, Finder finder, {Duration within = const 
   final deadline = DateTime.now().add(within);
   while (finder.evaluate().isEmpty) {
     if (DateTime.now().isAfter(deadline)) {
-      fail('not on the screen in time: $finder');
+      // What is on the screen instead, a message of the app's included.
+      final shown = [
+        for (final text in tester.widgetList<Text>(find.byType(Text))) text.data ?? text.textSpan?.toPlainText() ?? '',
+        for (final text in tester.widgetList<SelectableText>(find.byType(SelectableText))) text.data ?? '',
+      ];
+      fail('not on the screen in time: $finder\non the screen: ${shown.join(' | ')}');
     }
     await Future<void>.delayed(const Duration(milliseconds: 200));
     await tester.pump();
