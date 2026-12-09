@@ -143,7 +143,17 @@ echo "through the tunnel: $got; the refused port: refused"
 got=$(adb shell su shell sh -c "'printf \"HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n\" | nc -w 15 example.com 80 2>/dev/null | head -n 1'" | tr -d '\r')
 case "$got" in
 HTTP/1.*) echo "example.com answered: $got" ;;
-*) fail "a name was not reached through the tunnel: '$got'" ;;
+*)
+	# What went wrong: the name, or the end of the request. From this
+	# machine, without the tunnel, with the request ended at once (-N) and
+	# not; from the phone, with the request not ended for a while.
+	echo "this machine, request ended: $(printf 'HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n' | nc -N -w 15 example.com 80 2>&1 | head -n 1)"
+	echo "this machine, request left open: $( (printf 'HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n'; sleep 5) | nc -w 15 example.com 80 2>&1 | head -n 1)"
+	echo "the phone, the name: $(adb shell su shell ping -c 1 -W 3 example.com 2>&1 | head -n 1)"
+	echo "the phone, request left open: $(adb shell su shell sh -c "'(printf \"HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n\"; sleep 5) | nc -w 15 example.com 80 2>/dev/null | head -n 1'" | tr -d '\r')"
+	adb logcat -d -s GoLog:V | tail -n 20 || true
+	fail "a name was not reached through the tunnel: '$got'"
+	;;
 esac
 
 say "the screen finds the engine"
