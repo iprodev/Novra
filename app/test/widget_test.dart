@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novra/app.dart';
+import 'package:novra/platform.dart';
 import 'package:novra/route_view.dart';
 import 'package:novra/state.dart';
 
@@ -40,6 +41,8 @@ Future<(FakeControl, AppState)> start(
 }
 
 void main() {
+  // The app as it is on a phone; test/desktop_test.dart has it on a computer.
+  setUpAll(() => onDesktop = false);
   testWidgets('a new app is in Persian, right to left, and says how to begin', (tester) async {
     await start(tester);
     expect(Directionality.of(tester.element(find.text('وصل نیست'))), TextDirection.rtl);

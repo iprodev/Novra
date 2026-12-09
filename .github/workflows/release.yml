@@ -2,7 +2,8 @@ name: release
 
 # A release is cut from the Actions tab or the REST API (workflow_dispatch).
 # The app is checked, built, signed and run on an emulator by its own
-# workflow, called from here with the release's version. Only when that has
+# workflow, and built, packed and driven on Linux by its own, both called
+# from here with the release's version. Only when that has
 # succeeded is the tag made and the release published, so a run that fails
 # leaves nothing behind. Pushing a tag by hand also works.
 #
@@ -111,8 +112,14 @@ jobs:
       NOVRA_KEYSTORE_PASSWORD: ${{ secrets.NOVRA_KEYSTORE_PASSWORD }}
       NOVRA_KEY_PASSWORD: ${{ secrets.NOVRA_KEY_PASSWORD }}
 
+  linux:
+    needs: version
+    uses: ./.github/workflows/linux.yml
+    with:
+      version: ${{ needs.version.outputs.tag }}
+
   publish:
-    needs: [version, android]
+    needs: [version, android, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -138,13 +145,17 @@ jobs:
           cd dist
           count() { find . -maxdepth 1 -type f -name "$1" | wc -l; }
           apps=$(count 'Novra-*.apk')
+          linux=$(count 'novra-linux-*')
           all=$(count '*')
-          echo "APKs: $apps, files: $all"
-          if [ "$apps" != 3 ] || [ "$all" != 3 ]; then
+          echo "APKs: $apps, Linux packages: $linux, files: $all"
+          if [ "$apps" != 3 ] || [ "$linux" != 4 ] || [ "$all" != 7 ]; then
             ls -l
-            echo "a release has 3 APKs" >&2
+            echo "a release has 3 APKs and 4 Linux packages" >&2
             exit 1
           fi
+          for package in novra-linux-amd64.deb novra-linux-arm64.deb novra-linux-amd64.rpm novra-linux-arm64.rpm; do
+            [ -f "$package" ] || { echo "no $package" >&2; exit 1; }
+          done
           # Who signed each of them, once more, here where they are published.
           project=$(tr -d '[:space:]' < ../app/android/release-cert.sha256)
           for apk in Novra-*.apk; do
@@ -168,6 +179,9 @@ jobs:
           set -euo pipefail
           {
             echo "\`Novra-arm64-v8a.apk\` is the one for almost every phone; \`Novra-armeabi-v7a.apk\` is for old 32-bit phones and \`Novra-x86_64.apk\` for emulators. $SIGNING"
+            echo
+            echo
+            echo "On Linux (Ubuntu 22.04, Debian 12, Fedora 36 or later), the app with the engine as the system's service and the command line \`novra\`: \`novra-linux-amd64.deb\` or \`.rpm\`, and \`arm64\` for 64-bit ARM computers. Install it with \`sudo apt install ./novra-linux-amd64.deb\` or \`sudo dnf install ./novra-linux-amd64.rpm\`; whoever installs it may use it, and others are let in with \`sudo usermod -aG novra NAME\`."
             echo
             echo "The engine inside is [Novra Core](https://github.com/iprodev/NovraCore) $CORE. The command line client is released there, and the server in [NovraServer](https://github.com/iprodev/NovraServer)."
           } > "$RUNNER_TEMP/notes.md"

@@ -1,0 +1,114 @@
+name: linux
+
+# Novra for Linux: the app built as a release builds it, for amd64 and
+# arm64, and packed as a .deb and an .rpm with the command line and the
+# engine as the system's service (scripts/linux-release.sh); the .deb
+# installed on the runner and the app driven as its user drives it,
+# through a real server (scripts/linux-e2e.sh); the package built on the
+# oldest Ubuntu installed on the newest; and the .rpm installed on Fedora.
+#
+# It is built on Ubuntu 22.04 so that it runs where that version's C
+# library or a newer one is: Ubuntu 22.04, Debian 12, Fedora 36 and later.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: The version the app says it is, as v1.2.3
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-22.04, arch: amd64}
+          - {runner: ubuntu-22.04-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: what Flutter needs to build for Linux, and what packs it
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
+            librsvg2-bin xvfb dbus-x11 curl > /dev/null
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
+      - name: flutter
+        run: scripts/install-flutter.sh >> "$GITHUB_PATH"
+      - name: the packages, as a release builds them
+        env:
+          VERSION: ${{ inputs.version }}
+        run: scripts/linux-release.sh "${VERSION:-v0.0.1}"
+      - name: installed, and driven as its user drives it
+        run: scripts/linux-e2e.sh "dist/novra-linux-${{ matrix.arch }}.deb"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: novra-linux-${{ matrix.arch }}
+          path: dist/novra-linux-*
+          if-no-files-found: error
+          retention-days: 14
+
+  newer:
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v8
+        with:
+          name: novra-linux-amd64
+          path: dist
+      - name: what the test needs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb dbus-x11 curl > /dev/null
+      - name: the package built on Ubuntu 22.04, on Ubuntu 24.04
+        env:
+          # The app was driven on 22.04; here the packaged app has to
+          # start and find the engine.
+          NOVRA_E2E_APP: "0"
+        run: scripts/linux-e2e.sh dist/novra-linux-amd64.deb
+
+  fedora:
+    needs: linux
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: novra-linux-amd64
+          path: dist
+      - name: the .rpm on Fedora
+        run: |
+          set -euo pipefail
+          # What every Fedora that is not a container has.
+          dnf install -y -q systemd > /dev/null
+          useradd -m someone
+          SUDO_USER=someone dnf install -y -q ./dist/novra-linux-amd64.rpm
+          rpm -q novra
+          novra version
+          novrad version
+          getent group novra | grep -q someone
+          test -f /var/lib/novra/settings.json
+          test -f /usr/lib/systemd/system/novrad.service
+          # Everything the app is linked with is there.
+          if ldd /usr/lib/novra/novra-app | grep "not found"; then exit 1; fi
+          dnf remove -y -q novra
+          test ! -e /usr/bin/novrad

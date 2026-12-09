@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:novra/control.dart';
+import 'package:novra/main.dart';
+import 'package:novra/platform.dart';
+import 'package:novra/state.dart';
+
+import 'fake_control.dart';
+
+/// An engine that is not there, or does not answer this user, until it
+/// is told to.
+class AwayControl extends FakeControl {
+  ControlError? away;
+
+  @override
+  Future<Object?> call(String method, [Map<String, Object?>? params]) {
+    final error = away;
+    if (error != null) return Future.error(error);
+    return super.call(method, params);
+  }
+}
+
+void main() {
+  setUpAll(() => onDesktop = true);
+
+  Future<AwayControl> start(WidgetTester tester, ControlError away) async {
+    final control = AwayControl()..away = away;
+    control.prefs['language'] = 'en';
+    await tester.pumpWidget(Starter(state: AppState(control), retryEvery: const Duration(seconds: 1)));
+    await tester.pump();
+    await tester.pump();
+    return control;
+  }
+
+  testWidgets('says the engine is not running, how to start it, and comes in once it runs', (tester) async {
+    final control = await start(tester, ControlError(ControlError.noEngine, 'The engine is not running: nothing answers at /run/novra/novrad.sock.'));
+    expect(find.text('Waiting for the engine'), findsOneWidget);
+    expect(find.text('sudo systemctl enable --now novrad'), findsOneWidget);
+    expect(find.textContaining('/run/novra/novrad.sock'), findsOneWidget);
+
+    control.away = null;
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Waiting for the engine'), findsNothing);
+    expect(find.text('Not connected'), findsOneWidget);
+  });
+
+  testWidgets('says the user is not let in, and the command the engine gave', (tester) async {
+    await start(tester, ControlError(ControlError.notAllowed,
+        'this engine serves root and the members of the group novra, and ali is not one; to let them in: sudo usermod -aG novra ali'));
+    expect(find.text('sudo usermod -aG novra ali'), findsOneWidget);
+    expect(find.textContaining('no need to log in again'), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+  });
+
+  testWidgets('on a computer the way ends at this computer', (tester) async {
+    final control = await start(tester, ControlError(ControlError.noEngine, 'not yet'));
+    control.away = null;
+    control.profiles.add({'id': 'warp', 'name': 'WARP', 'chains': ['warp-wg > direct']});
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('This computer'), findsOneWidget);
+  });
+}

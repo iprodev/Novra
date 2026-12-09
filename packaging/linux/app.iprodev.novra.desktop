@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Novra
+GenericName=VPN
+GenericName[fa]=وی‌پی‌ان
+Comment=A way through censorship, for this computer
+Comment[fa]=راهی از میان سانسور، برای این کامپیوتر
+Exec=/usr/lib/novra/novra-app %u
+Icon=app.iprodev.novra
+Terminal=false
+Categories=Network;
+Keywords=vpn;proxy;tunnel;censorship;warp;dns;
+MimeType=x-scheme-handler/novra;
+StartupWMClass=app.iprodev.novra
+SingleMainWindow=true

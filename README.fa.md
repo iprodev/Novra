@@ -15,7 +15,7 @@ Novra سه مخزن است:
 
 | مخزن | چیست |
 |------|------|
-| **Novra** (همین) | اپ اندروید |
+| **Novra** (همین) | اپ، برای اندروید و لینوکس |
 | [NovraCore](https://github.com/iprodev/NovraCore) | موتور، کلاینت خط فرمان `novra` و سرویس آن `novrad` |
 | [NovraServer](https://github.com/iprodev/NovraServer) | `novra-server`، برنامه‌ای که گرداننده‌ی سرور اجرا می‌کند |
 
@@ -56,6 +56,27 @@ your apps
 
 اپ: وصل، با راهی که می‌رود؛ پروفایل‌ها؛ تنظیمات.
 
+## Novra برای لینوکس
+
+همین اپ روی کامپیوتر لینوکسی، با موتوری که سرویسِ خود سیستم است: کل کامپیوتر از
+تونل می‌رود. فایل
+[`novra-linux-amd64.deb`](https://github.com/iprodev/Novra/releases/latest/download/novra-linux-amd64.deb)
+یا [`.rpm`](https://github.com/iprodev/Novra/releases/latest/download/novra-linux-amd64.rpm)
+را (برای کامپیوترهای ARM شصت‌وچهار بیتی `arm64`) از آخرین نسخه بگیر؛ برای اوبونتو
+۲۲.۰۴، دبیان ۱۲، فدورا ۳۶ یا بعدتر:
+
+</div>
+
+```sh
+sudo apt install ./novra-linux-amd64.deb       # or: sudo dnf install ./novra-linux-amd64.rpm
+```
+
+<div dir="rtl">
+
+و Novra را از فهرست برنامه‌ها باز کن. هر کس نصبش کند می‌تواند از آن استفاده کند؛
+[Novra برای لینوکس](docs/linux.md) می‌گوید کاربرهای دیگر را چطور راه بدهی و اپ
+چطور کنار هم گذاشته شده.
+
 ## خط فرمان، و سرور خودتان
 
 همین موتور یک خط فرمان هم دارد که در Termux و روی روترها هم اجرا می‌شود:
@@ -71,6 +92,7 @@ your apps
 ## مستندات
 
 - [Novra برای اندروید](docs/android.md): اپ چطور ساخته، build، تست و امضا می‌شود.
+- [Novra برای لینوکس](docs/linux.md): اپ روی کامپیوتر، با موتوری که سرویس سیستم است.
 - [معماری](https://github.com/iprodev/NovraCore/blob/main/docs/ARCHITECTURE.md): Novra چطور ساخته می‌شود و چرا، و [نقشه‌ی راه](https://github.com/iprodev/NovraCore/blob/main/docs/ARCHITECTURE.md#19-roadmap).
 - [دانسته‌ها درباره‌ی WARP](https://github.com/iprodev/NovraCore/blob/main/docs/protocols/warp.md).
 
@@ -90,13 +112,15 @@ make android-apk                    # the engine (gomobile) and the APKs
 
 <div dir="rtl">
 
-[Novra برای اندروید](docs/android.md) بیشتر می‌گوید.
+[Novra برای اندروید](docs/android.md) بیشتر می‌گوید. برای لینوکس، `make linux-packages`
+فایل‌های `.deb` و `.rpm` را می‌سازد ([Novra برای لینوکس](docs/linux.md#building)).
 
 ## پلتفرم‌ها
 
 اندروید، ویندوز، macOS، لینوکس و OpenWrt (از جمله روترهای MIPS). موتور و سرور با
 Go نوشته می‌شوند، رابط کاربری با Flutter، و اندروید فقط یک لایه‌ی نازک Kotlin برای
-`VpnService` دارد. اپ فعلاً برای اندروید است؛ پلتفرم‌های دیگر خط فرمان را دارند.
+`VpnService` دارد. اپ فعلاً برای اندروید و لینوکس است؛ پلتفرم‌های دیگر خط فرمان را
+دارند.
 
 ## مجوز
 

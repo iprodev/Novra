@@ -16,7 +16,10 @@ import (
 
 	// The two programs the emulator test runs beside the app
 	// (scripts/android-e2e.sh): a real server, and the command line
-	// client, with which the app's store is written.
+	// client, with which the app's store is written. The command line
+	// also goes into the packages for Linux, with the engine as the
+	// system's service (scripts/linux-release.sh).
 	_ "github.com/iprodev/novracore/cmd/novra"
+	_ "github.com/iprodev/novracore/cmd/novrad"
 	_ "github.com/iprodev/novraserver/cmd/novra-server"
 )

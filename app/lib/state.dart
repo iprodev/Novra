@@ -35,6 +35,10 @@ class AppState extends ChangeNotifier {
   /// A link the app was opened with, waiting to be shown.
   String? pendingLink;
 
+  /// Why the engine does not answer, while it does not: on a computer
+  /// the engine is a service that can stop and start again.
+  String? unreachable;
+
   bool loaded = false;
   StreamSubscription<Map<String, Object?>>? _events;
 
@@ -106,7 +110,7 @@ class AppState extends ChangeNotifier {
   /// Starts or stops asking for the counts, as the state and the screen
   /// say.
   void _count() {
-    final wanted = _shown && status.state == EngineState.connected;
+    final wanted = _shown && status.state == EngineState.connected && unreachable == null;
     if (!wanted) {
       _counting?.cancel();
       _counting = null;
@@ -136,7 +140,17 @@ class AppState extends ChangeNotifier {
     final statusJson = event['status'];
     final logJson = event['log'];
     final link = event['link'];
-    if (statusJson is Map) {
+    final engine = event['engine'];
+    if (engine == 'gone') {
+      // With its engine gone, nothing is connected.
+      unreachable = '${event['error'] ?? ''}';
+      status = const EngineStatus();
+      _count();
+    } else if (engine == 'back') {
+      unreachable = null;
+      // What changed while it was away is read again.
+      refresh().catchError((Object _) {});
+    } else if (statusJson is Map) {
       status = EngineStatus.fromJson(statusJson.cast<String, Object?>());
       _count();
     } else if (logJson is Map) {

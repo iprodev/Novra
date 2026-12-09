@@ -14,7 +14,7 @@ Novra is three repositories:
 
 | Repository | What it is |
 |------------|------------|
-| **Novra** (this one) | the Android app |
+| **Novra** (this one) | the app, for Android and Linux |
 | [NovraCore](https://github.com/iprodev/NovraCore) | the engine, the command line client `novra` and its service `novrad` |
 | [NovraServer](https://github.com/iprodev/NovraServer) | `novra-server`, the program a server's operator runs |
 
@@ -52,6 +52,23 @@ release is signed with the project's key;
 
 The app: connected, with the way it takes; the profiles; the settings.
 
+## Novra for Linux
+
+The same app on a Linux computer, with the engine as the system's service:
+the whole computer goes through the tunnel. Take
+[`novra-linux-amd64.deb`](https://github.com/iprodev/Novra/releases/latest/download/novra-linux-amd64.deb)
+or [`.rpm`](https://github.com/iprodev/Novra/releases/latest/download/novra-linux-amd64.rpm)
+(`arm64` for 64-bit ARM computers) from the latest release, for Ubuntu
+22.04, Debian 12, Fedora 36 or later:
+
+```sh
+sudo apt install ./novra-linux-amd64.deb       # or: sudo dnf install ./novra-linux-amd64.rpm
+```
+
+and open Novra from the applications menu. Whoever installs it may use it;
+[Novra for Linux](docs/linux.md) says how to let others in, and how it is
+put together.
+
 ## The command line, and a server of your own
 
 The same engine has a command line, which also runs in Termux and on
@@ -67,6 +84,7 @@ makes one itself.
 ## Documentation
 
 - [Novra for Android](docs/android.md) — how the app is put together, built, tested and signed.
+- [Novra for Linux](docs/linux.md) — the app on a computer, with the engine as the system's service.
 - [Architecture](https://github.com/iprodev/NovraCore/blob/main/docs/ARCHITECTURE.md) — how Novra is built and why, and the [roadmap](https://github.com/iprodev/NovraCore/blob/main/docs/ARCHITECTURE.md#19-roadmap).
 - [What is known about WARP](https://github.com/iprodev/NovraCore/blob/main/docs/protocols/warp.md).
 
@@ -82,14 +100,15 @@ make android-check                  # flutter analyze and the app's tests
 make android-apk                    # the engine (gomobile) and the APKs
 ```
 
-[Novra for Android](docs/android.md) says more.
+[Novra for Android](docs/android.md) says more. For Linux, `make linux-packages`
+makes the `.deb` and `.rpm` ([Novra for Linux](docs/linux.md#building)).
 
 ## Platforms
 
 Android, Windows, macOS, Linux and OpenWrt (including MIPS routers). The
 engine and server are Go; the app UI is Flutter; Android adds a thin Kotlin
-`VpnService` shell. The app is for Android so far; the other platforms have
-the command line.
+`VpnService` shell. The app is for Android and Linux so far; the other
+platforms have the command line.
 
 ## Licence
 

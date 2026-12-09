@@ -5,11 +5,13 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
-/// What the app asks of the engine and of the phone.
+/// What the app asks of the engine and of the device it runs on.
 ///
 /// The engine is reached through its control API (docs/control-api.md):
-/// [call] runs one method. Connecting and disconnecting go through the
-/// phone instead, because the phone has to be asked for the VPN first.
+/// [call] runs one method. On a phone, connecting and disconnecting go
+/// through the phone instead, because it has to be asked for the VPN
+/// first ([PlatformControl]); on a computer the engine is the system's
+/// service and is asked directly (SocketControl).
 abstract class Control {
   /// Runs one method of the control API and returns its result.
   Future<Object?> call(String method, [Map<String, Object?>? params]);
@@ -49,6 +51,12 @@ class ControlError implements Exception {
   static const denied = -1;
   static const notFound = 1;
   static const invalid = 4;
+
+  /// No engine answers: on a computer, the service is not running.
+  static const noEngine = 5;
+
+  /// The engine does not answer this user, or not for this.
+  static const notAllowed = 6;
 
   @override
   String toString() => message;

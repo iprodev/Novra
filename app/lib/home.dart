@@ -9,7 +9,7 @@ import 'state.dart';
 import 'strings.dart';
 import 'theme.dart';
 
-/// Whether the phone is connected, the way it takes, and the one button.
+/// Whether the device is connected, the way it takes, and the one button.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.state, required this.onProfiles, required this.onLog});
 
@@ -69,6 +69,11 @@ class HomeScreen extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+              if (state.unreachable != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(s.engineGone, style: theme.textTheme.bodyMedium?.copyWith(color: signal.failure)),
+                ),
               if (status.state == EngineState.connected) _Counters(status: status),
               const SizedBox(height: 20),
               Expanded(

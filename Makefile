@@ -24,7 +24,7 @@ APP_BUILD      ?= 1
 ANSWERS      = $(CORE_DIR)/mobile/testdata/api.json
 ANSWERS_HERE = app/test/fixtures/api.json
 
-.PHONY: all android-engine android-answers android-check android-apk clean
+.PHONY: all android-engine android-answers android-check android-apk linux-packages clean
 
 all: android-check
 
@@ -52,6 +52,12 @@ android-check:
 android-apk: android-engine
 	cd app && flutter pub get && flutter build apk --release --split-per-abi \
 	  --target-platform $(ANDROID_APKS) --build-name=$(APP_VERSION) --build-number=$(APP_BUILD)
+
+# Novra for Linux, for this machine's processor: a .deb and an .rpm in dist/
+# with the app, the command line and the engine as the system's service
+# (docs/linux.md).
+linux-packages:
+	scripts/linux-release.sh v$(APP_VERSION)
 
 clean:
 	rm -rf app/build app/android/app/libs

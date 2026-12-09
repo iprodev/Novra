@@ -1,5 +1,5 @@
 name: novra
-description: "Novra for Android"
+description: "Novra for Android and Linux"
 publish_to: 'none'
 
 # The release workflow sets both from the version being released.
@@ -15,6 +15,10 @@ dependencies:
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  # The app driven as its user drives it, on a computer
+  # (integration_test/, scripts/linux-e2e.sh).
+  integration_test:
     sdk: flutter
   flutter_lints: ^6.0.0
 

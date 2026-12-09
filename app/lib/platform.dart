@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+/// Whether the app runs on a computer, where its engine is the system's
+/// service, rather than on a phone, where the engine is in the app. Tests
+/// set it to see the app as either.
+bool onDesktop = !kIsWeb && (Platform.isLinux || Platform.isMacOS || Platform.isWindows);

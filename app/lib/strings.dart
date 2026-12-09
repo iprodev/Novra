@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'models.dart';
+import 'platform.dart';
 
 /// The app's words, in Persian and in English.
 abstract class S {
@@ -33,6 +34,14 @@ abstract class S {
   String direct(String n);
   String blocked(String n);
   String get vpnDenied;
+
+  // A computer, whose engine is the system's service
+  String get waitingTitle;
+  String get noEngine;
+  String get notAllowed;
+  String get engineError;
+  String get tryAgain;
+  String get engineGone;
 
   /// What a stage of a chain is, in a user's words.
   String stage(String type);
@@ -164,7 +173,7 @@ class SEn extends S {
   @override
   String get chooseProfile => 'Add a profile';
   @override
-  String get thisPhone => 'This phone';
+  String get thisPhone => onDesktop ? 'This computer' : 'This phone';
   @override
   String get internet => 'Internet';
   @override
@@ -177,6 +186,20 @@ class SEn extends S {
   String blocked(String n) => '$n refused';
   @override
   String get vpnDenied => 'Novra needs permission to set up a VPN on this phone.';
+  @override
+  String get waitingTitle => 'Waiting for the engine';
+  @override
+  String get noEngine =>
+      'Novra\'s engine runs as a service of this computer, and it is not running. It starts with the computer once it is installed; to start it now:';
+  @override
+  String get notAllowed =>
+      'The engine serves the users of the group novra, and this user is not one of them yet. To be let in (no need to log in again):';
+  @override
+  String get engineError => 'The engine did not answer as it should:';
+  @override
+  String get tryAgain => 'Try again';
+  @override
+  String get engineGone => 'The engine is not answering; it is tried again in a few seconds.';
   @override
   String stage(String type) => _stagesEn[type] ?? type;
 
@@ -199,7 +222,7 @@ class SEn extends S {
   String get warpTitle => 'Make a WARP profile';
   @override
   String get warpBody =>
-      'A new device is registered with Cloudflare WARP, and the profile that uses it is kept on this phone. By going on you accept Cloudflare\'s terms of service for WARP.';
+      'A new device is registered with Cloudflare WARP, and the profile that uses it is kept on this ${onDesktop ? 'computer' : 'phone'}. By going on you accept Cloudflare\'s terms of service for WARP.';
   @override
   String get make => 'Make';
   @override
@@ -237,7 +260,7 @@ class SEn extends S {
   @override
   String get language => 'Language';
   @override
-  String get systemLanguage => 'Phone\'s';
+  String get systemLanguage => onDesktop ? 'The system\'s' : 'Phone\'s';
   @override
   String get about => 'About';
   @override
@@ -291,7 +314,7 @@ class SFa extends S {
   @override
   String get chooseProfile => 'افزودن پروفایل';
   @override
-  String get thisPhone => 'این گوشی';
+  String get thisPhone => onDesktop ? 'این کامپیوتر' : 'این گوشی';
   @override
   String get internet => 'اینترنت';
   @override
@@ -304,6 +327,20 @@ class SFa extends S {
   String blocked(String n) => '$n مقصد ردشده';
   @override
   String get vpnDenied => 'Novra برای کار کردن باید اجازه‌ی ساختن VPN روی این گوشی را داشته باشد.';
+  @override
+  String get waitingTitle => 'در انتظار موتور';
+  @override
+  String get noEngine =>
+      'موتور Novra به شکل سرویسِ این کامپیوتر اجرا می‌شود و الان اجرا نیست. بعد از نصب، با روشن شدن کامپیوتر خودش شروع می‌شود؛ برای شروعش همین حالا:';
+  @override
+  String get notAllowed =>
+      'موتور به کاربرهای گروه novra جواب می‌دهد و این کاربر هنوز عضو آن نیست. برای عضو شدن (لازم نیست دوباره وارد شوی):';
+  @override
+  String get engineError => 'موتور آن‌طور که باید جواب نداد:';
+  @override
+  String get tryAgain => 'دوباره امتحان کن';
+  @override
+  String get engineGone => 'موتور جواب نمی‌دهد؛ چند ثانیه‌ی دیگر دوباره امتحان می‌شود.';
   @override
   String stage(String type) => _stagesFa[type] ?? type;
 
@@ -326,7 +363,7 @@ class SFa extends S {
   String get warpTitle => 'ساختن پروفایل WARP';
   @override
   String get warpBody =>
-      'یک دستگاه تازه نزد Cloudflare WARP ثبت می‌شود و پروفایلش روی همین گوشی می‌ماند. با ادامه دادن، شرایط استفاده‌ی Cloudflare برای WARP را می‌پذیری.';
+      'یک دستگاه تازه نزد Cloudflare WARP ثبت می‌شود و پروفایلش روی همین ${onDesktop ? 'کامپیوتر' : 'گوشی'} می‌ماند. با ادامه دادن، شرایط استفاده‌ی Cloudflare برای WARP را می‌پذیری.';
   @override
   String get make => 'بساز';
   @override
@@ -364,7 +401,7 @@ class SFa extends S {
   @override
   String get language => 'زبان';
   @override
-  String get systemLanguage => 'زبان گوشی';
+  String get systemLanguage => onDesktop ? 'زبان سیستم' : 'زبان گوشی';
   @override
   String get about => 'درباره';
   @override
