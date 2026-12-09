@@ -7,8 +7,10 @@ directly if you choose — for the whole computer's traffic.
 
 ## Installing
 
-Each release has a package for x86-64 computers (`amd64`) and one for
-64-bit ARM computers (`arm64`), as a `.deb` and an `.rpm`. They run on
+Up to v0.21.0, each release has a package for x86-64 computers (`amd64`)
+and one for 64-bit ARM computers (`arm64`), as a `.deb` and an `.rpm`;
+since then only the Android app is released, for now, and the packages are
+built and tested by hand (workflow `linux`). They run on
 Ubuntu 22.04, Debian 12, Fedora 36 and later, and on what is built on them,
 with systemd.
 

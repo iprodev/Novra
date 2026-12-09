@@ -112,14 +112,12 @@ jobs:
       NOVRA_KEYSTORE_PASSWORD: ${{ secrets.NOVRA_KEYSTORE_PASSWORD }}
       NOVRA_KEY_PASSWORD: ${{ secrets.NOVRA_KEY_PASSWORD }}
 
-  linux:
-    needs: version
-    uses: ./.github/workflows/linux.yml
-    with:
-      version: ${{ needs.version.outputs.tag }}
+  # Since 2026-12-10 a release carries the APKs alone, and the Linux
+  # packages (linux.yml) are built and tested by hand: the owner's choice,
+  # so that the app moves faster. The last release with them is v0.21.0.
 
   publish:
-    needs: [version, android, linux]
+    needs: [version, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -145,17 +143,13 @@ jobs:
           cd dist
           count() { find . -maxdepth 1 -type f -name "$1" | wc -l; }
           apps=$(count 'Novra-*.apk')
-          linux=$(count 'novra-linux-*')
           all=$(count '*')
-          echo "APKs: $apps, Linux packages: $linux, files: $all"
-          if [ "$apps" != 3 ] || [ "$linux" != 4 ] || [ "$all" != 7 ]; then
+          echo "APKs: $apps, files: $all"
+          if [ "$apps" != 3 ] || [ "$all" != 3 ]; then
             ls -l
-            echo "a release has 3 APKs and 4 Linux packages" >&2
+            echo "a release has 3 APKs" >&2
             exit 1
           fi
-          for package in novra-linux-amd64.deb novra-linux-arm64.deb novra-linux-amd64.rpm novra-linux-arm64.rpm; do
-            [ -f "$package" ] || { echo "no $package" >&2; exit 1; }
-          done
           # Who signed each of them, once more, here where they are published.
           project=$(tr -d '[:space:]' < ../app/android/release-cert.sha256)
           for apk in Novra-*.apk; do
@@ -181,7 +175,7 @@ jobs:
             echo "\`Novra-arm64-v8a.apk\` is the one for almost every phone; \`Novra-armeabi-v7a.apk\` is for old 32-bit phones and \`Novra-x86_64.apk\` for emulators. $SIGNING"
             echo
             echo
-            echo "On Linux (Ubuntu 22.04, Debian 12, Fedora 36 or later), the app with the engine as the system's service and the command line \`novra\`: \`novra-linux-amd64.deb\` or \`.rpm\`, and \`arm64\` for 64-bit ARM computers. Install it with \`sudo apt install ./novra-linux-amd64.deb\` or \`sudo dnf install ./novra-linux-amd64.rpm\`; whoever installs it may use it, and others are let in with \`sudo usermod -aG novra NAME\`."
+            echo "For now a release carries the Android app alone. The Linux packages are in [v0.21.0](https://github.com/iprodev/Novra/releases/tag/v0.21.0)."
             echo
             echo "The engine inside is [Novra Core](https://github.com/iprodev/NovraCore) $CORE. The command line client is released there, and the server in [NovraServer](https://github.com/iprodev/NovraServer)."
           } > "$RUNNER_TEMP/notes.md"

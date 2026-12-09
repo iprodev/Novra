@@ -57,10 +57,11 @@ The app: connected, with the way it takes; the profiles; the settings.
 
 The same app on a Linux computer, with the engine as the system's service:
 the whole computer goes through the tunnel. Take
-[`novra-linux-amd64.deb`](https://github.com/iprodev/Novra/releases/latest/download/novra-linux-amd64.deb)
-or [`.rpm`](https://github.com/iprodev/Novra/releases/latest/download/novra-linux-amd64.rpm)
-(`arm64` for 64-bit ARM computers) from the latest release, for Ubuntu
-22.04, Debian 12, Fedora 36 or later:
+[`novra-linux-amd64.deb`](https://github.com/iprodev/Novra/releases/download/v0.21.0/novra-linux-amd64.deb)
+or [`.rpm`](https://github.com/iprodev/Novra/releases/download/v0.21.0/novra-linux-amd64.rpm)
+(`arm64` for 64-bit ARM computers) from v0.21.0, for Ubuntu 22.04, Debian
+12, Fedora 36 or later. (For now only the Android app is released; the
+Linux packages will come back with later releases.)
 
 ```sh
 sudo apt install ./novra-linux-amd64.deb       # or: sudo dnf install ./novra-linux-amd64.rpm

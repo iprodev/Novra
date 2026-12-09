@@ -9,10 +9,10 @@ name: linux
 #
 # It is built on Ubuntu 22.04 so that it runs where that version's C
 # library or a newer one is: Ubuntu 22.04, Debian 12, Fedora 36 and later.
+#
+# Run by hand: since 2026-12-10 only the Android app is tested on every
+# change and released (the owner's choice); Linux waits.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
   workflow_call:
     inputs:
