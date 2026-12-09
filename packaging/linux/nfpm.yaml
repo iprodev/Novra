@@ -19,18 +19,26 @@ vendor: The Novra Authors
 homepage: https://github.com/iprodev/Novra
 license: AGPL-3.0-or-later
 
-# GTK for the app; the tools that make the group and let the installing
-# user into it (systemd-sysusers where systemd is, else groupadd; usermod).
+# GTK for the app, and EGL and OpenGL ES, which Flutter loads when it
+# starts and which GTK does not need; the tools that make the group and
+# let the installing user into it (systemd-sysusers where systemd is,
+# else groupadd; usermod).
 overrides:
   deb:
     depends:
       - libgtk-3-0t64 | libgtk-3-0
+      - libegl1
+      - libegl-mesa0 | libegl-vendor
+      - libgles2
       - passwd
     recommends:
       - systemd
   rpm:
     depends:
       - gtk3
+      - libglvnd-egl
+      - libglvnd-gles
+      - mesa-libEGL
       - shadow-utils
 
 contents:

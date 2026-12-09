@@ -110,5 +110,14 @@ jobs:
           test -f /usr/lib/systemd/system/novrad.service
           # Everything the app is linked with is there.
           if ldd /usr/lib/novra/novra-app | grep "not found"; then exit 1; fi
+          # And what it loads as it starts: it starts, and finds the
+          # engine, run here by hand (a container has no systemd).
+          dnf install -y -q /usr/bin/xvfb-run /usr/bin/dbus-run-session > /dev/null
+          mkdir -p /run/novra
+          novrad -dir /var/lib/novra -socket /run/novra/novrad.sock -socket-group novra &
+          sleep 1
+          xvfb-run -a dbus-run-session -- timeout 30 /usr/lib/novra/novra-app > app.log 2>&1 || true
+          grep "novra: ready" app.log || { cat app.log; exit 1; }
+          kill %1
           dnf remove -y -q novra
           test ! -e /usr/bin/novrad
