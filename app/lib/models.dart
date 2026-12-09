@@ -25,6 +25,7 @@ class EngineStatus {
     this.profile = '',
     this.name = '',
     this.chain = '',
+    this.trying = const [],
     this.error = '',
     this.sent = 0,
     this.received = 0,
@@ -37,6 +38,9 @@ class EngineStatus {
         profile: '${json['profile'] ?? ''}',
         name: '${json['name'] ?? ''}',
         chain: '${json['chain'] ?? ''}',
+        trying: [
+          for (final c in (json['trying'] is List ? json['trying'] as List : const [])) '$c',
+        ],
         error: '${json['error'] ?? ''}',
         sent: _int(json['bytes_sent']),
         received: _int(json['bytes_received']),
@@ -50,6 +54,11 @@ class EngineStatus {
 
   /// The chain in use, top down: "warp-wg > direct".
   final String chain;
+
+  /// The chains being tried while the engine connects, in the profile's
+  /// order and in the form of [chain]: the ways that do not get in each
+  /// other's way are tried side by side.
+  final List<String> trying;
   final String error;
   final int sent;
   final int received;
@@ -63,6 +72,7 @@ class EngineStatus {
         profile: profile,
         name: name,
         chain: chain,
+        trying: trying,
         error: error,
         sent: other.sent,
         received: other.received,

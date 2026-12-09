@@ -46,6 +46,9 @@ abstract class S {
   /// What a stage of a chain is, in a user's words.
   String stage(String type);
 
+  /// That n more ways are being tried beside the one drawn.
+  String alsoTrying(int n);
+
   // Profiles
   String get noProfilesTitle;
   String get noProfilesBody;
@@ -202,6 +205,8 @@ class SEn extends S {
   String get engineGone => 'The engine is not answering; it is tried again in a few seconds.';
   @override
   String stage(String type) => _stagesEn[type] ?? type;
+  @override
+  String alsoTrying(int n) => n == 1 ? 'One more way is being tried beside it.' : '$n more ways are being tried beside it.';
 
   @override
   String get noProfilesTitle => 'No way out yet';
@@ -343,6 +348,8 @@ class SFa extends S {
   String get engineGone => 'موتور جواب نمی‌دهد؛ چند ثانیه‌ی دیگر دوباره امتحان می‌شود.';
   @override
   String stage(String type) => _stagesFa[type] ?? type;
+  @override
+  String alsoTrying(int n) => '${number('$n')} راه دیگر هم کنارش امتحان می‌شود.';
 
   @override
   String get noProfilesTitle => 'هنوز راهی نداری';

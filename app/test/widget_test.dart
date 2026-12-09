@@ -110,6 +110,16 @@ void main() {
     expect(find.text('the connection did not answer'), findsOneWidget);
     expect(tester.widget<RouteView>(find.byType(RouteView)).mode, RouteMode.progress);
     expect(find.widgetWithText(OutlinedButton, 'انصراف'), findsOneWidget);
+    // What is drawn is the way being tried, not the profile's first.
+    control.setState('reconnecting', error: 'the connection did not answer', trying: ['warp-masque > direct']);
+    await tester.pump();
+    expect(tester.widget<RouteView>(find.byType(RouteView)).stops[1], 'WARP با MASQUE');
+    expect(find.textContaining('کنارش امتحان می‌شود'), findsNothing);
+    control.setState('reconnecting',
+        error: 'the connection did not answer', trying: ['warp-masque-h2 > direct', 'relay > noise-kcp > dns > dns']);
+    await tester.pump();
+    expect(tester.widget<RouteView>(find.byType(RouteView)).stops[1], 'WARP با MASQUE (HTTP/2)');
+    expect(find.text('۱ راه دیگر هم کنارش امتحان می‌شود.'), findsOneWidget);
     control.setState('connected', chain: 'warp-masque > direct');
     await tester.pump();
     expect(tester.widget<RouteView>(find.byType(RouteView)).stops[1], 'WARP با MASQUE');

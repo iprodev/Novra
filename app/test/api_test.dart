@@ -110,6 +110,17 @@ void main() {
     expect(status.chain, 'fake-a > direct');
   });
 
+  test('the ways being tried while connecting are read', () {
+    final event = (engineAnswers['event, trying'] as Map).cast<String, Object?>();
+    final status = EngineStatus.fromJson((event['status'] as Map).cast<String, Object?>());
+    expect(status.state, EngineState.connecting);
+    expect(status.chain, '');
+    expect(status.trying, ['fake > direct']);
+    // A status that tries nothing has none.
+    final idle = EngineStatus.fromJson((engineAnswers['engine.status, new'] as Map).cast<String, Object?>());
+    expect(idle.trying, isEmpty);
+  });
+
   test('what goes wrong is read with the engine\'s own code', () {
     final failure = (engineAnswers['error, no such profile'] as Map).cast<String, Object?>();
     final error = PlatformControl.errorOf('api', jsonEncode(failure));

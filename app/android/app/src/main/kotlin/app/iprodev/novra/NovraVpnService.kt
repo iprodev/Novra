@@ -129,8 +129,8 @@ class NovraVpnService : VpnService() {
             return
         }
         when (val state = status.optString("state")) {
-            "connected" -> notify(getString(R.string.state_connected))
-            "connecting", "reconnecting" -> notify(getString(R.string.state_connecting))
+            "connected" -> show(getString(R.string.state_connected))
+            "connecting", "reconnecting" -> show(getString(R.string.state_connecting))
             "idle", "failed" -> finish()
             else -> Log.d(TAG, "state $state")
         }
@@ -207,6 +207,7 @@ class NovraVpnService : VpnService() {
     }
 
     private fun foreground(text: String) {
+        shown = text
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(NOTIFICATION, notification(text), ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
@@ -218,6 +219,16 @@ class NovraVpnService : VpnService() {
             // notification is missing.
             Log.w(TAG, "no foreground notification", e)
         }
+    }
+
+    /** The text the notification has, so that a status that changes nothing of it does not update it. */
+    @Volatile private var shown = ""
+
+    /** The notification with text, unless it has that already: a status also comes while connecting, whenever the ways being tried change. */
+    private fun show(text: String) {
+        if (text == shown) return
+        shown = text
+        notify(text)
     }
 
     private fun notify(text: String) {

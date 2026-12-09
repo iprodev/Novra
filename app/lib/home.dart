@@ -25,11 +25,16 @@ class HomeScreen extends StatelessWidget {
     final status = state.status;
     final profile = state.chosenProfile;
 
-    // The way: the chain in use when there is one, otherwise the first
-    // way the chosen profile would try.
+    // The way: the chain in use when there is one; while connecting, the
+    // one being tried; otherwise the first way the chosen profile would
+    // try.
+    final connecting = status.state == EngineState.connecting || status.state == EngineState.reconnecting;
+    final trying = connecting ? status.trying : const <String>[];
     final stages = status.chain.isNotEmpty
         ? stagesOf(status.chain)
-        : (profile != null && profile.chains.isNotEmpty ? profile.chains.first : const <String>[]);
+        : trying.isNotEmpty
+            ? stagesOf(trying.first)
+            : (profile != null && profile.chains.isNotEmpty ? profile.chains.first : const <String>[]);
     final mode = switch (status.state) {
       EngineState.connected => RouteMode.open,
       EngineState.connecting || EngineState.reconnecting || EngineState.disconnecting => RouteMode.progress,
@@ -75,6 +80,11 @@ class HomeScreen extends StatelessWidget {
                   child: Text(s.engineGone, style: theme.textTheme.bodyMedium?.copyWith(color: signal.failure)),
                 ),
               if (status.state == EngineState.connected) _Counters(status: status),
+              if (trying.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(s.alsoTrying(trying.length - 1), style: theme.textTheme.bodyMedium),
+                ),
               const SizedBox(height: 20),
               Expanded(
                 child: stages.isEmpty

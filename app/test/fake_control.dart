@@ -32,8 +32,8 @@ class FakeControl implements Control {
 
   void emit(Map<String, Object?> event) => _events.add(event);
 
-  void setState(String state, {String chain = '', String error = ''}) {
-    status = {...status, 'state': state, 'chain': chain, 'error': error};
+  void setState(String state, {String chain = '', String error = '', List<String> trying = const []}) {
+    status = {...status, 'state': state, 'chain': chain, 'error': error, 'trying': trying};
     emit({'status': status});
   }
 
