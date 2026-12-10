@@ -14,9 +14,12 @@ only an Android app can.
      │  EventChannel  "novra/events"    the engine's events
  Kotlin (app/android)
      │  MainActivity      the channels; the question Android asks before an
-     │                    app may be a VPN; the app's own small preferences
+     │                    app may be a VPN; the app's own small preferences;
+     │                    QR codes, with the camera or in a picture
      │  NovraVpnService   asks the engine to connect and disconnect; gets the
      │                    tunnel device from the system when the engine asks
+     │  Apps              the phone's apps, to choose which use the tunnel
+     │  Qr                reads the QR code in a picture (ZXing)
      │  NovraTileService  the quick-settings tile
      │  Engine            the one engine of the process
      │  gomobile          (package app.iprodev.novra.engine.mobile)
@@ -40,7 +43,14 @@ nobody is looking.
 The engine opens its tunnel device by asking its host, and the host is the
 VPN service: it builds the device with `VpnService.Builder`, with this app
 left out of it (`addDisallowedApplication`), so that what the engine sends
-to carry the tunnel does not go into the tunnel. The descriptor is handed
+to carry the tunnel does not go into the tunnel. The apps that use the
+tunnel are all of them by default; in the settings they can be only those
+chosen (`addAllowedApplication`, which leaves this app out by not letting
+it in) or all but those chosen. The choice is kept in the app's
+preferences (`apps.mode`, `apps.list`), where the service reads it each
+time it builds the device: it counts from the next connection. An app
+chosen that is gone is passed over; with only some apps let in and none of
+them there, all apps go through. The descriptor is handed
 to Go, which owns it from then on. Every DNS query the phone makes arrives
 in the device and is answered by the engine
 ([architecture, §5.2](https://github.com/iprodev/NovraCore/blob/main/docs/ARCHITECTURE.md#52-dns-inside-the-tunnel)).
@@ -48,6 +58,25 @@ in the device and is answered by the engine
 The profile that is connected when nobody says which — by the tile, or by
 Android itself for an always-on VPN — is the one chosen in the app, kept in
 the settings as `connect_on_start`.
+
+## QR codes, and resolvers
+
+A profile can be shown as a QR code, made in the app from its link
+(package `qr`), for another phone to read. The code holds the link, keys
+and all, so the app says so under it. A code is read with the camera, in
+ZXing's own screen (`zxing-android-embedded`, Apache-2.0), or in a picture
+the user picks, a screenshot sent in a messenger for instance, with ZXing's
+reader on the phone; either way the link is then offered to be added, as
+one pasted. The camera is asked for the first time a code is scanned, and
+only for that; the picture is read where it is and goes nowhere.
+
+For a profile with a DNS tunnel, "Find resolvers" asks the engine for a
+search (`scan.start` with `keep`, in the
+[control API](https://github.com/iprodev/NovraCore/blob/main/docs/control-api.md)):
+from the network the phone is on, the profile's own resolvers and those of
+public lists are tried, and those that carry the tunnel are put first in
+the profile and remembered for that network. The dialog shows how far it
+got and what it found, and can stop it.
 
 ## What the app keeps, and where
 
@@ -169,6 +198,4 @@ have. If it leaks, someone else can sign an app that installs over it.
 
 ## What is not there yet
 
-- Choosing which apps go through the tunnel.
-- Scanning a QR code; a profile comes in as a link, pasted or opened.
 - Start at boot of its own: Android's "Always-on VPN" setting does it.

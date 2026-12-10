@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:novra/control.dart';
+import 'package:novra/models.dart';
 
 /// What the engine itself answered, written by its own test
 /// (mobile/contract_test.go in the core). The stand-in below starts from it, so that
@@ -29,6 +30,20 @@ class FakeControl implements Control {
 
   /// What the last warp.register was asked with.
   Map<String, Object?>? warpAsked;
+
+  /// What the last scan.start was asked with.
+  Map<String, Object?>? scanAsked;
+
+  /// The phone's apps, and what its camera and pictures read: a QR
+  /// code's text, null for a user who went back, or an error.
+  List<PhoneApp> phoneApps = const [
+    PhoneApp(package: 'org.telegram.messenger', name: 'Telegram'),
+    PhoneApp(package: 'com.instagram.android', name: 'Instagram'),
+    PhoneApp(package: 'ir.bank.app', name: 'Bank'),
+  ];
+  Object? camera;
+  Object? picture;
+  String? cameraPrompt;
   // Events are delivered as they are sent, so that a test sees what an
   // event did without waiting for it.
   final _events = StreamController<Map<String, Object?>>.broadcast(sync: true);
@@ -74,6 +89,20 @@ class FakeControl implements Control {
         return null;
       case 'profiles.link':
         return {'link': 'novra://${params!['id']}'};
+      case 'scan.start':
+        final id = '${params!['profile']}';
+        final profile = profiles.where((p) => p['id'] == id).firstOrNull;
+        if (profile == null) throw ControlError(ControlError.notFound, 'engine: no such profile');
+        if (!(profile['chains'] as List).any((c) => '$c'.contains('dns'))) {
+          throw ControlError(ControlError.invalid, 'engine: no chain of the profile runs over DNS');
+        }
+        scanAsked = params;
+        emit({
+          'scan': {'profile': id, 'chain': 0, 'state': 'searching', 'done': 0, 'total': 0, 'found': <Object?>[]},
+        });
+        return <String, Object?>{};
+      case 'scan.cancel':
+        return <String, Object?>{};
     }
     throw ControlError(-32601, 'there is no method "$method"');
   }
@@ -127,4 +156,32 @@ class FakeControl implements Control {
 
   @override
   Future<String> appVersion() async => '1.2.3';
+
+  @override
+  Future<List<PhoneApp>> apps() async {
+    calls.add('apps');
+    return phoneApps;
+  }
+
+  @override
+  Future<String?> scanQr(String prompt) async {
+    cameraPrompt = prompt;
+    final read = camera;
+    if (read is ControlError) throw read;
+    return read as String?;
+  }
+
+  @override
+  Future<String?> qrInPicture() async {
+    final read = picture;
+    if (read is ControlError) throw read;
+    return read as String?;
+  }
+
+  /// Tells how a search goes, as the engine would.
+  void searchGoes(String profile, String state, {int done = 0, int total = 0, List<Map<String, Object?>> found = const [], String error = ''}) {
+    emit({
+      'scan': {'profile': profile, 'chain': 0, 'state': state, 'done': done, 'total': total, 'found': found, 'error': error},
+    });
+  }
 }

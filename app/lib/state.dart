@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
@@ -34,6 +35,18 @@ class AppState extends ChangeNotifier {
 
   /// A link the app was opened with, waiting to be shown.
   String? pendingLink;
+
+  /// The search for resolvers under way, or the last one, as the engine
+  /// tells of it.
+  ResolverSearch? search;
+
+  /// Which apps go through the tunnel, and the apps chosen. They are kept
+  /// where the VPN reads them when it starts, so they count from the next
+  /// connection.
+  AppsMode appsMode = AppsMode.all;
+  Set<String> appsChosen = {};
+  static const _appsMode = 'apps.mode';
+  static const _appsList = 'apps.list';
 
   /// Why the engine does not answer, while it does not: on a computer
   /// the engine is a service that can stop and start again.
@@ -73,6 +86,8 @@ class AppState extends ChangeNotifier {
   Future<void> load() async {
     _events ??= control.events.listen(_onEvent, onError: (Object _) {});
     language = await control.pref('language') ?? '';
+    appsMode = AppsMode.parse(await control.pref(_appsMode));
+    appsChosen = _chosenOf(await control.pref(_appsList));
     await refresh();
     pendingLink = await control.initialLink();
     appVersion = await control.appVersion();
@@ -141,6 +156,7 @@ class AppState extends ChangeNotifier {
     final logJson = event['log'];
     final link = event['link'];
     final engine = event['engine'];
+    final scanJson = event['scan'];
     if (engine == 'gone') {
       // With its engine gone, nothing is connected.
       unreachable = '${event['error'] ?? ''}';
@@ -158,6 +174,11 @@ class AppState extends ChangeNotifier {
       if (log.length > _logLimit) log.removeRange(0, log.length - _logLimit);
     } else if (link is String) {
       pendingLink = link;
+    } else if (scanJson is Map) {
+      search = ResolverSearch.fromJson(scanJson.cast<String, Object?>());
+      // What was found is now in the profile, first: its link is read
+      // again with it.
+      if (search!.state == 'done') refresh().catchError((Object _) {});
     } else {
       return;
     }
@@ -237,6 +258,56 @@ class AppState extends ChangeNotifier {
   Future<String> linkOf(String id) async {
     final result = (await control.call('profiles.link', {'id': id}) as Map).cast<String, Object?>();
     return '${result['link']}';
+  }
+
+  /// Starts a search for resolvers that carry the DNS tunnel of a
+  /// profile, from the network the phone is on. What it finds is put in
+  /// the profile, before the resolvers it had; how it goes is [search].
+  Future<void> findResolvers(String profile) async {
+    search = ResolverSearch(profile: profile);
+    notifyListeners();
+    try {
+      await control.call('scan.start', {'profile': profile, 'keep': true});
+    } catch (_) {
+      search = null;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// Calls the search under way off; the engine says when it has ended.
+  Future<void> stopSearch() async {
+    await control.call('scan.cancel');
+  }
+
+  /// Whether a profile has a DNS tunnel, for which resolvers can be
+  /// looked for.
+  static bool hasDnsTunnel(ProfileSummary profile) => profile.chains.any((chain) => chain.contains('dns'));
+
+  Future<void> setAppsMode(AppsMode mode) async {
+    appsMode = mode;
+    notifyListeners();
+    await control.setPref(_appsMode, mode.name);
+  }
+
+  /// Chooses an app, or no longer.
+  Future<void> chooseApp(String package, bool chosen) async {
+    if (chosen) {
+      appsChosen.add(package);
+    } else {
+      appsChosen.remove(package);
+    }
+    notifyListeners();
+    await control.setPref(_appsList, jsonEncode(appsChosen.toList()..sort()));
+  }
+
+  static Set<String> _chosenOf(String? list) {
+    if (list == null || list.isEmpty) return {};
+    try {
+      return {for (final name in jsonDecode(list) as List) '$name'};
+    } catch (_) {
+      return {};
+    }
   }
 
   Future<void> setLanguage(String code) async {

@@ -70,6 +70,39 @@ abstract class S {
   String added(String name);
   String get tries;
 
+  // QR codes
+  String get showQr;
+  String get qrBody;
+  String get qrTooLong;
+  String get close;
+  String get scanQr;
+  String get qrFromPicture;
+  String get scanPrompt;
+  String get noCamera;
+  String get noQrInPicture;
+  String get noPictures;
+  String get notANovraQr;
+
+  // Finding resolvers
+  String get findResolvers;
+  String get findResolversBody;
+  String searchProgress(int done, int total, int found);
+  String searchFound(int n);
+  String get searchFailed;
+  String get searchStopped;
+  String get searchBusy;
+  String get stop;
+  String millis(int n);
+
+  // The apps that go through the tunnel
+  String get apps;
+  String get appsTitle;
+  String appsMode(AppsMode mode);
+  String appsSummary(AppsMode mode, int chosen);
+  String get appsNoneChosen;
+  String get searchApps;
+  String get noApps;
+
   // Settings
   String get routing;
   String get iranDirect;
@@ -250,6 +283,76 @@ class SEn extends S {
   String get tries => 'Tries, in order';
 
   @override
+  String get showQr => 'Show QR code';
+  @override
+  String get qrBody => 'Scan it with Novra on another phone. It holds this profile\'s keys: show it only to someone who should use it.';
+  @override
+  String get qrTooLong => 'This profile\'s link is too long for one QR code. Copy the link instead.';
+  @override
+  String get close => 'Close';
+  @override
+  String get scanQr => 'Scan a QR code';
+  @override
+  String get qrFromPicture => 'From a picture';
+  @override
+  String get scanPrompt => 'Hold the QR code of a Novra profile in the frame';
+  @override
+  String get noCamera => 'Novra may not use the camera. Allow it in the phone\'s settings, or read the QR code from a picture.';
+  @override
+  String get noQrInPicture => 'No QR code could be read in this picture.';
+  @override
+  String get noPictures => 'There is nothing on this phone to pick a picture with.';
+  @override
+  String get notANovraQr => 'This QR code does not hold a novra:// link.';
+
+  @override
+  String get findResolvers => 'Find resolvers';
+  @override
+  String get findResolversBody =>
+      'From this network, Novra tries this profile\'s resolvers and those of public lists, and keeps the ones that carry its tunnel. Those it finds go first in the profile.';
+  @override
+  String searchProgress(int done, int total, int found) => total == 0 ? 'Starting…' : 'Tried $done of $total, found $found.';
+  @override
+  String searchFound(int n) => n == 1
+      ? 'One resolver was found. It goes first in the profile from now on.'
+      : '$n resolvers were found. They go first in the profile from now on.';
+  @override
+  String get searchFailed =>
+      'No resolver was found that carries the tunnel from this network. Its server may be down, or its domain blocked.';
+  @override
+  String get searchStopped => 'The search was stopped.';
+  @override
+  String get searchBusy => 'A search is already running.';
+  @override
+  String get stop => 'Stop';
+  @override
+  String millis(int n) => '$n ms';
+
+  @override
+  String get apps => 'Apps';
+  @override
+  String get appsTitle => 'Apps that use Novra';
+  @override
+  String appsMode(AppsMode mode) => switch (mode) {
+        AppsMode.all => 'All apps',
+        AppsMode.only => 'Only the apps chosen',
+        AppsMode.except => 'All but the apps chosen',
+      };
+  @override
+  String appsSummary(AppsMode mode, int chosen) => switch (mode) {
+        AppsMode.all => 'All apps go through Novra.',
+        AppsMode.only when chosen == 0 => 'No app is chosen yet, so all apps go through Novra.',
+        AppsMode.only => chosen == 1 ? 'Only one app goes through Novra.' : 'Only $chosen apps go through Novra.',
+        AppsMode.except => chosen == 1 ? 'All apps but one go through Novra.' : 'All apps but $chosen go through Novra.',
+      };
+  @override
+  String get appsNoneChosen => 'With no app chosen, all apps go through Novra.';
+  @override
+  String get searchApps => 'Search apps';
+  @override
+  String get noApps => 'No app was found.';
+
+  @override
   String get routing => 'What goes through the tunnel';
   @override
   String get iranDirect => 'Reach sites inside Iran directly';
@@ -391,6 +494,75 @@ class SFa extends S {
   String added(String name) => '«$name» افزوده شد';
   @override
   String get tries => 'به ترتیب امتحان می‌کند';
+
+  @override
+  String get showQr => 'نمایش کد QR';
+  @override
+  String get qrBody => 'با Novra روی گوشی دیگری اسکنش کن. کلیدهای این پروفایل داخل آن است؛ فقط به کسی نشانش بده که باید از آن استفاده کند.';
+  @override
+  String get qrTooLong => 'لینک این پروفایل برای یک کد QR بیش از حد بلند است. به جایش لینک را کپی کن.';
+  @override
+  String get close => 'بستن';
+  @override
+  String get scanQr => 'اسکن کد QR';
+  @override
+  String get qrFromPicture => 'از روی عکس';
+  @override
+  String get scanPrompt => 'کد QR پروفایل Novra را داخل کادر بگیر';
+  @override
+  String get noCamera => 'Novra اجازه‌ی استفاده از دوربین را ندارد. در تنظیمات گوشی اجازه بده، یا کد QR را از روی عکس بخوان.';
+  @override
+  String get noQrInPicture => 'در این عکس کد QR خوانده نشد.';
+  @override
+  String get noPictures => 'روی این گوشی برنامه‌ای برای انتخاب عکس نیست.';
+  @override
+  String get notANovraQr => 'این کد QR لینک novra:// ندارد.';
+
+  @override
+  String get findResolvers => 'یافتن ریزالور';
+  @override
+  String get findResolversBody =>
+      'Novra از همین شبکه ریزالورهای این پروفایل و فهرست‌های عمومی را امتحان می‌کند و آن‌هایی را که تونلش را می‌رسانند نگه می‌دارد. آن‌هایی که پیدا شوند در پروفایل اول قرار می‌گیرند.';
+  @override
+  String searchProgress(int done, int total, int found) => total == 0
+      ? 'در حال شروع…'
+      : '${number('$done')} از ${number('$total')} امتحان شد، ${number('$found')} پیدا شد.';
+  @override
+  String searchFound(int n) => '${number('$n')} ریزالور پیدا شد و از این به بعد اول در پروفایل است.';
+  @override
+  String get searchFailed => 'از این شبکه ریزالوری پیدا نشد که تونل را برساند. شاید سرورش خاموش باشد یا دامنه‌اش مسدود شده باشد.';
+  @override
+  String get searchStopped => 'جستجو متوقف شد.';
+  @override
+  String get searchBusy => 'یک جستجوی دیگر در جریان است.';
+  @override
+  String get stop => 'توقف';
+  @override
+  String millis(int n) => '${number('$n')} میلی‌ثانیه';
+
+  @override
+  String get apps => 'برنامه‌ها';
+  @override
+  String get appsTitle => 'برنامه‌هایی که از Novra استفاده می‌کنند';
+  @override
+  String appsMode(AppsMode mode) => switch (mode) {
+        AppsMode.all => 'همه‌ی برنامه‌ها',
+        AppsMode.only => 'فقط برنامه‌های انتخاب‌شده',
+        AppsMode.except => 'همه به‌جز برنامه‌های انتخاب‌شده',
+      };
+  @override
+  String appsSummary(AppsMode mode, int chosen) => switch (mode) {
+        AppsMode.all => 'همه‌ی برنامه‌ها از Novra رد می‌شوند.',
+        AppsMode.only when chosen == 0 => 'هنوز برنامه‌ای انتخاب نشده، پس همه‌ی برنامه‌ها از Novra رد می‌شوند.',
+        AppsMode.only => 'فقط ${number('$chosen')} برنامه از Novra رد می‌شود.',
+        AppsMode.except => 'همه‌ی برنامه‌ها به‌جز ${number('$chosen')} برنامه از Novra رد می‌شوند.',
+      };
+  @override
+  String get appsNoneChosen => 'اگر برنامه‌ای انتخاب نشود، همه‌ی برنامه‌ها از Novra رد می‌شوند.';
+  @override
+  String get searchApps => 'جستجوی برنامه';
+  @override
+  String get noApps => 'برنامه‌ای پیدا نشد.';
 
   @override
   String get routing => 'چه چیزی از تونل برود';

@@ -8,6 +8,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.LinkProperties
@@ -122,6 +123,42 @@ class NovraVpnService : VpnService() {
 
     private fun busy(state: String) = state != "idle" && state != "failed"
 
+    /**
+     * Which apps go through the tunnel, as the settings say: all of them
+     * (the default), only those chosen, or all but those chosen. This app
+     * never does, so that what carries the tunnel does not go into it:
+     * left out, or not let in. An app chosen that is no longer installed
+     * is passed over.
+     */
+    private fun chooseApps(builder: Builder) {
+        val prefs = getSharedPreferences("novra", Context.MODE_PRIVATE)
+        val mode = prefs.getString(Apps.PREF_MODE, Apps.MODE_ALL) ?: Apps.MODE_ALL
+        val chosen = Apps.chosen(prefs.getString(Apps.PREF_LIST, null)).filter { it != packageName }
+        var allowed = 0
+        when (mode) {
+            Apps.MODE_ONLY -> for (app in chosen) {
+                try {
+                    builder.addAllowedApplication(app)
+                    allowed++
+                } catch (e: PackageManager.NameNotFoundException) {
+                    Log.d(TAG, "$app is not installed")
+                }
+            }
+            Apps.MODE_EXCEPT -> for (app in chosen) {
+                try {
+                    builder.addDisallowedApplication(app)
+                } catch (e: PackageManager.NameNotFoundException) {
+                    Log.d(TAG, "$app is not installed")
+                }
+            }
+        }
+        // With none let in, everything would go in: only this app is kept
+        // out then, as when all go through.
+        if (mode != Apps.MODE_ONLY || allowed == 0) {
+            builder.addDisallowedApplication(packageName)
+        }
+    }
+
     private fun handle(event: String) {
         val status = try {
             JSONObject(event).optJSONObject("status") ?: return
@@ -162,7 +199,7 @@ class NovraVpnService : VpnService() {
         val (v6, bits6) = prefix(address6)
         builder.addAddress(v6, bits6).addRoute("::", 0)
         builder.addDnsServer(dns)
-        builder.addDisallowedApplication(packageName)
+        chooseApps(builder)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
         builder.setConfigureIntent(openApp())
         val device = builder.establish()

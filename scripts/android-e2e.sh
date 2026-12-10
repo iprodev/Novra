@@ -20,7 +20,10 @@
 #   - opens the screen and checks that it found the engine;
 #   - disconnects, and checks that the phone's traffic is its own again;
 #   - connects and disconnects once more from the tile in the quick
-#     settings.
+#     settings;
+#   - lets only the shell's apps through the tunnel, then all but them,
+#     as the screen of the apps chooses, and checks that the shell's
+#     traffic goes in, then around.
 set -euo pipefail
 
 APK=${1:?the APK to test}
@@ -200,6 +203,60 @@ done
 [ "$(ask "$HOST" 8083)" = "novra-e2e-page" ] || fail "after the tile was touched again the phone's traffic is not its own again"
 adb shell cmd statusbar collapse
 echo "the tile connects and disconnects"
+
+say "the apps that go through the tunnel"
+# What the screen of the apps keeps, where the VPN reads it when it
+# starts: the app is stopped first, since it reads its preferences once.
+choose_apps() {
+	adb shell am force-stop "$PKG"
+	cat > "$WORK/novra.xml" <<XML
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="apps.mode">$1</string>
+    <string name="apps.list">[&quot;com.android.shell&quot;]</string>
+</map>
+XML
+	adb push "$WORK/novra.xml" /data/local/tmp/novra.xml > /dev/null
+	adb shell "mkdir -p /data/data/$PKG/shared_prefs && cp /data/local/tmp/novra.xml /data/data/$PKG/shared_prefs/novra.xml && chown -R \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/shared_prefs && restorecon -R /data/data/$PKG/shared_prefs"
+	adb logcat -c || true
+	adb shell am start-foreground-service -n "$PKG/.NovraVpnService" > /dev/null
+	for _ in $(seq 1 60); do
+		adb logcat -d -s GoLog:V 2>/dev/null | grep -q "msg=connected" && break
+		sleep 2
+	done
+	adb logcat -d -s GoLog:V | grep -q "msg=connected" || fail "with the apps chosen ($1), the engine did not say it is connected"
+}
+disconnect() {
+	adb shell am start-service -n "$PKG/.NovraVpnService" -a "$PKG.DISCONNECT" > /dev/null
+	for _ in $(seq 1 20); do
+		[ "$(ask "$HOST" 8083)" = "novra-e2e-page" ] && break
+		sleep 1
+	done
+	[ "$(ask "$HOST" 8083)" = "novra-e2e-page" ] || fail "after disconnecting the phone's traffic is not its own again"
+}
+# Only the shell: its traffic goes in, where the rules refuse the port.
+choose_apps only
+for _ in $(seq 1 20); do
+	[ -z "$(ask "$HOST" 8083)" ] && break
+	sleep 1
+done
+got=$(ask "$HOST" 8083)
+[ -z "$got" ] || fail "with only the shell let in, the port the rules refuse answered it: '$got'"
+got=$(ask "$HOST" 8082)
+[ "$got" = "novra-e2e-page" ] || fail "with only the shell let in, through the tunnel the web server answered: '$got'"
+echo "only the shell let in: its traffic goes through the tunnel"
+disconnect
+# All but the shell: connected, and its traffic is its own all the while.
+choose_apps except
+sleep 5
+for _ in $(seq 1 8); do
+	got=$(ask "$HOST" 8083)
+	[ "$got" = "novra-e2e-page" ] || fail "with the shell left out, its traffic went into the tunnel: '$got'"
+	sleep 1
+done
+echo "the shell left out: its traffic is its own while the tunnel is up"
+disconnect
+adb shell "rm -f /data/data/$PKG/shared_prefs/novra.xml"
 
 adb shell pidof "$PKG" > /dev/null || fail "the app is gone"
 if adb logcat -d -s AndroidRuntime:E | grep -q "$PKG"; then

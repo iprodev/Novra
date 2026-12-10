@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'control.dart';
+import 'models.dart';
 
 /// The control on a computer. There the engine is the system's service,
 /// novrad, and this app is its user's: it reaches the engine over the
@@ -202,6 +203,17 @@ class SocketControl implements Control {
 
   @override
   Future<String> appVersion() async => _version;
+
+  // What only a phone has: the screens that would ask for it are not
+  // shown on a computer.
+  @override
+  Future<List<PhoneApp>> apps() async => const [];
+
+  @override
+  Future<String?> scanQr(String prompt) async => throw ControlError(ControlError.noCamera, 'not on a computer');
+
+  @override
+  Future<String?> qrInPicture() async => throw ControlError(ControlError.noPictures, 'not on a computer');
 
   /// Lets go of the engine, which goes on as it was.
   Future<void> close() async {

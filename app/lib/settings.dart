@@ -2,6 +2,8 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import 'apps.dart';
+import 'platform.dart';
 import 'state.dart';
 import 'strings.dart';
 
@@ -42,6 +44,18 @@ class SettingsScreen extends StatelessWidget {
             padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 0),
             child: Text(s.nextConnection, style: theme.textTheme.bodySmall),
           ),
+          // On a phone the tunnel is the app's, and it can leave apps out
+          // of it; on a computer it is the system's.
+          if (!onDesktop) ...[
+            heading(s.apps),
+            ListTile(
+              contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 4, 16, 4),
+              title: Text(s.appsTitle),
+              subtitle: Text(s.appsSummary(state.appsMode, state.appsChosen.length), style: theme.textTheme.bodySmall),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AppsScreen(state: state))),
+            ),
+          ],
           heading(s.language),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),

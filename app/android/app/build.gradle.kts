@@ -56,6 +56,9 @@ kotlin {
 dependencies {
     // The engine: package mobile of the core, bound by gomobile (make android-engine).
     implementation(files("libs/novra.aar"))
+    // QR codes read with the camera, and in pictures: ZXing's screen and
+    // reader (Apache-2.0), which bring ZXing's core along.
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 }
 
 flutter {

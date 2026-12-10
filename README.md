@@ -32,16 +32,17 @@ your apps
 The app is the engine with a screen, in
 Persian and English: one button to connect, the way the connection takes
 drawn stage by stage (while it connects, the way being tried), profiles
-from a link or made with WARP in the app,
+from a link or a QR code (with the camera or from a picture) or made with
+WARP in the app, resolvers found from your own network for a DNS tunnel,
 sites inside Iran reached directly if you choose, and a tile in the quick
-settings. It is a VPN app: the whole phone goes through the tunnel, with no
-root and no Termux.
+settings. It is a VPN app: the whole phone goes through the tunnel, or only
+the apps you choose, or all but them, with no root and no Termux.
 
 Take
 [`Novra-arm64-v8a.apk`](https://github.com/iprodev/Novra/releases/latest/download/Novra-arm64-v8a.apk)
 from the latest release and open it; Android asks once whether your browser
-may install apps. In the app, paste a `novra://` link or make a WARP
-profile, and connect. Old 32-bit phones take `Novra-armeabi-v7a.apk`. Every
+may install apps. In the app, paste a `novra://` link, scan its QR code, or
+make a WARP profile, and connect. Old 32-bit phones take `Novra-armeabi-v7a.apk`. Every
 release is signed with the project's key;
 [Novra for Android](docs/android.md#signing) says how to check an APK.
 

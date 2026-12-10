@@ -5,6 +5,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import 'models.dart';
+
 /// What the app asks of the engine and of the device it runs on.
 ///
 /// The engine is reached through its control API (docs/control-api.md):
@@ -37,6 +39,18 @@ abstract class Control {
   /// The app's own version, which is not its engine's: the engine is the
   /// core, and says its own version in its status.
   Future<String> appVersion();
+
+  /// The phone's apps, which may be chosen to go through the tunnel or
+  /// not. A computer has none to choose: there the tunnel is the system's.
+  Future<List<PhoneApp>> apps();
+
+  /// Reads a QR code with the camera, saying [prompt] while it looks; the
+  /// code's text, or null when the user went back.
+  Future<String?> scanQr(String prompt);
+
+  /// Reads the QR code in a picture the user picks; null when none was
+  /// picked, [ControlError.noQr] when none could be read in it.
+  Future<String?> qrInPicture();
 }
 
 /// An error the control API answered with, or one of the phone's.
@@ -49,7 +63,19 @@ class ControlError implements Exception {
   final String message;
 
   static const denied = -1;
+
+  /// The camera may not be used, or there is none.
+  static const noCamera = -2;
+
+  /// No QR code could be read in the picture.
+  static const noQr = -3;
+
+  /// The phone has nothing to pick a picture with.
+  static const noPictures = -4;
   static const notFound = 1;
+
+  /// The engine is in no state for this: a search for resolvers runs.
+  static const busy = 3;
   static const invalid = 4;
 
   /// No engine answers: on a computer, the service is not running.
@@ -90,8 +116,15 @@ class PlatformControl implements Control {
         // Not the API's: said as it is.
       }
     }
-    if (code == 'vpn_denied') {
-      return ControlError(ControlError.denied, message ?? '');
+    switch (code) {
+      case 'vpn_denied':
+        return ControlError(ControlError.denied, message ?? '');
+      case 'no_camera':
+        return ControlError(ControlError.noCamera, message ?? '');
+      case 'no_qr':
+        return ControlError(ControlError.noQr, message ?? '');
+      case 'no_pictures':
+        return ControlError(ControlError.noPictures, message ?? '');
     }
     return ControlError(-32603, message ?? code);
   }
@@ -131,4 +164,19 @@ class PlatformControl implements Control {
 
   @override
   Future<String> appVersion() async => await _invoke<String>('appVersion') ?? '';
+
+  @override
+  Future<List<PhoneApp>> apps() async {
+    final list = jsonDecode(await _invoke<String>('apps.list') ?? '[]') as List;
+    return [
+      for (final app in list)
+        if (app is Map) PhoneApp.fromJson(app.cast<String, Object?>()),
+    ];
+  }
+
+  @override
+  Future<String?> scanQr(String prompt) => _invoke<String>('qr.scan', {'prompt': prompt});
+
+  @override
+  Future<String?> qrInPicture() => _invoke<String>('qr.picture');
 }

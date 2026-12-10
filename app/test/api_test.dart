@@ -47,6 +47,12 @@ class _Recorded implements Control {
   Future<String?> initialLink() async => null;
   @override
   Future<String> appVersion() async => '1.2.3';
+  @override
+  Future<List<PhoneApp>> apps() async => const [];
+  @override
+  Future<String?> scanQr(String prompt) async => null;
+  @override
+  Future<String?> qrInPicture() async => null;
 }
 
 void main() {
@@ -126,5 +132,34 @@ void main() {
     final error = PlatformControl.errorOf('api', jsonEncode(failure));
     expect(error.code, ControlError.notFound);
     expect(error.message, contains('no such profile'));
+    final noDns = (engineAnswers['error, scan of a profile with no DNS tunnel'] as Map).cast<String, Object?>();
+    expect(PlatformControl.errorOf('api', jsonEncode(noDns)).code, ControlError.invalid);
+    // And the phone's own, for the camera and pictures.
+    expect(PlatformControl.errorOf('no_camera', 'the camera was not allowed').code, ControlError.noCamera);
+    expect(PlatformControl.errorOf('no_qr', null).code, ControlError.noQr);
+  });
+
+  test('a search for resolvers is started, and read as the engine tells of it', () async {
+    final control = _Recorded({'engine.status': 'engine.status, new'});
+    final state = AppState(control);
+    await state.load();
+    await state.findResolvers('tunnel');
+    expect(control.sent['scan.start'], {'profile': 'tunnel', 'keep': true});
+    expect(state.search!.searching, isTrue);
+
+    control.emit('event, scan begins');
+    expect(state.search!.profile, 'tunnel');
+    expect(state.search!.total, 3);
+    expect(state.search!.found, isEmpty);
+
+    control.emit('event, scan done');
+    expect(state.search!.searching, isFalse);
+    expect(state.search!.state, 'done');
+    expect(state.search!.done, 3);
+    expect(state.search!.found.single.resolver, '192.0.2.53:53');
+    expect(state.search!.found.single.rttMs, 12);
+
+    await state.stopSearch();
+    expect(control.sent.containsKey('scan.cancel'), isTrue);
   });
 }

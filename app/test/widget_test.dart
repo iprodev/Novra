@@ -4,8 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novra/app.dart';
+import 'package:novra/control.dart';
+import 'package:novra/models.dart';
 import 'package:novra/platform.dart';
 import 'package:novra/route_view.dart';
+import 'package:novra/settings.dart';
 import 'package:novra/state.dart';
 
 import 'fake_control.dart';
@@ -201,6 +204,192 @@ void main() {
     expect(state.profiles.map((p) => p.id), ['home']);
   });
 
+  testWidgets('a profile is shown as a QR code, and one is read with the camera or in a picture', (tester) async {
+    final (control, state) = await start(tester, before: (c) => c.call('warp.register'));
+    await tester.tap(find.text('پروفایل‌ها'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('نمایش کد QR'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('qr')), findsOneWidget);
+    expect(find.textContaining('کلیدهای این پروفایل داخل آن است'), findsOneWidget);
+    await tester.tap(find.text('بستن'));
+    await tester.pumpAndSettle();
+
+    // Read with the camera, a link is offered to be added, as one pasted.
+    control.camera = 'novra://scanned\n';
+    await tester.tap(find.text('اسکن کد QR'));
+    await tester.pumpAndSettle();
+    expect(control.cameraPrompt, 'کد QR پروفایل Novra را داخل کادر بگیر');
+    expect(find.text('novra://scanned'), findsOneWidget);
+    await tester.tap(find.text('افزودن'));
+    await tester.pumpAndSettle();
+    expect(state.profiles.map((p) => p.id), ['warp', 'scanned']);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    // A user who went back is left alone.
+    control.camera = null;
+    await tester.tap(find.text('اسکن کد QR'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+
+    // What goes wrong is said.
+    control.camera = ControlError(ControlError.noCamera, 'the camera was not allowed');
+    await tester.tap(find.text('اسکن کد QR'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('اجازه‌ی استفاده از دوربین را ندارد'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    control.picture = 'https://example.com';
+    await tester.tap(find.text('از روی عکس'));
+    await tester.pumpAndSettle();
+    expect(find.text('این کد QR لینک novra:// ندارد.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    control.picture = ControlError(ControlError.noQr, 'no QR code could be read in the picture');
+    await tester.tap(find.text('از روی عکس'));
+    await tester.pumpAndSettle();
+    expect(find.text('در این عکس کد QR خوانده نشد.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    control.picture = 'novra://pictured';
+    await tester.tap(find.text('از روی عکس'));
+    await tester.pumpAndSettle();
+    expect(find.text('novra://pictured'), findsOneWidget);
+  });
+
+  testWidgets('resolvers are looked for, for a profile with a DNS tunnel only, and the search can be stopped', (tester) async {
+    final (control, state) = await start(tester, before: (c) {
+      c.call('warp.register');
+      c.call('profiles.import', {'link': 'novra://tunnel'});
+    });
+    await tester.tap(find.text('پروفایل‌ها'));
+    await tester.pumpAndSettle();
+    // WARP has no DNS tunnel: nothing to look for.
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.pumpAndSettle();
+    expect(find.text('یافتن ریزالور'), findsNothing);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(PopupMenuButton<String>).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('یافتن ریزالور'));
+    await _pumpFrames(tester);
+    expect(control.scanAsked, {'profile': 'tunnel', 'keep': true});
+    expect(find.text('در حال شروع…'), findsOneWidget);
+
+    control.searchGoes('tunnel', 'searching', done: 40, total: 96, found: [
+      {'resolver': 'tls://9.9.9.9:853', 'rtt_ms': 84},
+    ]);
+    await tester.pump();
+    expect(find.text('۴۰ از ۹۶ امتحان شد، ۱ پیدا شد.'), findsOneWidget);
+    expect(find.text('tls://9.9.9.9:853'), findsOneWidget);
+    expect(find.text('۸۴ میلی‌ثانیه'), findsOneWidget);
+    // A search for another profile is not this one's.
+    control.searchGoes('other', 'failed', error: 'nothing');
+    await tester.pump();
+    expect(find.text('۴۰ از ۹۶ امتحان شد، ۱ پیدا شد.'), findsNothing);
+    control.searchGoes('tunnel', 'searching', done: 41, total: 96, found: [
+      {'resolver': 'tls://9.9.9.9:853', 'rtt_ms': 84},
+    ]);
+    await tester.pump();
+
+    await tester.tap(find.text('توقف'));
+    await _pumpFrames(tester);
+    expect(control.calls, contains('scan.cancel'));
+    control.searchGoes('tunnel', 'cancelled', done: 41, total: 96, found: [
+      {'resolver': 'tls://9.9.9.9:853', 'rtt_ms': 84},
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('جستجو متوقف شد.'), findsOneWidget);
+    await tester.tap(find.text('بستن'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+
+    // Once more, to the end: what was found is said, and the profile read
+    // again, since it now begins with what was found.
+    await tester.tap(find.byType(PopupMenuButton<String>).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('یافتن ریزالور'));
+    await _pumpFrames(tester);
+    final reads = control.calls.where((c) => c == 'profiles.list').length;
+    control.searchGoes('tunnel', 'done', done: 96, total: 96, found: [
+      {'resolver': 'tls://9.9.9.9:853', 'rtt_ms': 84},
+      {'resolver': '1.1.1.1:53', 'rtt_ms': 120},
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('۲ ریزالور پیدا شد و از این به بعد اول در پروفایل است.'), findsOneWidget);
+    expect(control.calls.where((c) => c == 'profiles.list').length, reads + 1);
+    expect(state.search!.found.length, 2);
+    await tester.tap(find.text('بستن'));
+    await tester.pumpAndSettle();
+
+    // And when nothing was found.
+    await tester.tap(find.byType(PopupMenuButton<String>).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('یافتن ریزالور'));
+    await _pumpFrames(tester);
+    control.searchGoes('tunnel', 'failed', done: 96, total: 96, error: 'no resolver was found');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('از این شبکه ریزالوری پیدا نشد'), findsOneWidget);
+  });
+
+  testWidgets('the apps that use Novra are chosen, and kept where the VPN reads them', (tester) async {
+    final (control, state) = await start(tester);
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    expect(find.text('همه‌ی برنامه‌ها از Novra رد می‌شوند.'), findsOneWidget);
+    await tester.tap(find.text('برنامه‌هایی که از Novra استفاده می‌کنند'));
+    await tester.pumpAndSettle();
+    // All apps: there is nothing to choose.
+    expect(find.text('Telegram'), findsNothing);
+    expect(control.calls, isNot(contains('apps')));
+
+    await tester.tap(find.text('فقط برنامه‌های انتخاب‌شده'));
+    await tester.pumpAndSettle();
+    expect(control.prefs['apps.mode'], 'only');
+    expect(find.textContaining('اگر برنامه‌ای انتخاب نشود'), findsOneWidget);
+    expect(find.text('Telegram'), findsOneWidget);
+    expect(find.text('Instagram'), findsOneWidget);
+
+    await tester.tap(find.text('Telegram'));
+    await tester.pumpAndSettle();
+    expect(control.prefs['apps.list'], '["org.telegram.messenger"]');
+    expect(find.textContaining('اگر برنامه‌ای انتخاب نشود'), findsNothing);
+    await tester.tap(find.text('Instagram'));
+    await tester.pumpAndSettle();
+    expect(control.prefs['apps.list'], '["com.instagram.android","org.telegram.messenger"]');
+    await tester.tap(find.text('Instagram'));
+    await tester.pumpAndSettle();
+    expect(control.prefs['apps.list'], '["org.telegram.messenger"]');
+
+    await tester.enterText(find.byType(TextField), 'bank');
+    await tester.pumpAndSettle();
+    expect(find.text('Telegram'), findsNothing);
+    expect(find.text('Bank'), findsOneWidget);
+
+    await tester.tap(find.text('همه به‌جز برنامه‌های انتخاب‌شده'));
+    await tester.pumpAndSettle();
+    expect(control.prefs['apps.mode'], 'except');
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('همه‌ی برنامه‌ها به‌جز ۱ برنامه از Novra رد می‌شوند.'), findsOneWidget);
+
+    // What was chosen is read again when the app starts.
+    final again = AppState(control);
+    await again.load();
+    expect(again.appsMode, AppsMode.except);
+    expect(again.appsChosen, {'org.telegram.messenger'});
+    expect(state.appsChosen, {'org.telegram.messenger'});
+  });
+
   testWidgets('the settings send Iran directly and change the language', (tester) async {
     final (control, state) = await start(tester);
     await tester.tap(find.text('تنظیمات'));
@@ -210,9 +399,12 @@ void main() {
     expect((control.settings['routing'] as Map)['direct'], ['iran']);
     expect(find.text('از اتصال بعدی اثر می‌کند.'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('English'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
     expect(state.language, 'en');
+    await tester.scrollUntilVisible(find.text('Reach sites inside Iran directly'), -200);
     expect(find.text('Reach sites inside Iran directly'), findsOneWidget);
     expect(Directionality.of(tester.element(find.text('Settings').first)), TextDirection.ltr);
     await tester.scrollUntilVisible(find.textContaining('novra test'), 200);
@@ -273,5 +465,36 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(tester.takeException(), isNull);
+
+    // The QR code, and the apps to choose from.
+    await tester.tap(find.text('پروفایل‌ها').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('نمایش کد QR'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('qr')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('بستن'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تنظیمات').last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('برنامه‌هایی که از Novra استفاده می‌کنند'), 100,
+        scrollable: find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('برنامه‌هایی که از Novra استفاده می‌کنند'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('همه به‌جز برنامه‌های انتخاب‌شده'));
+    await tester.pumpAndSettle();
+    expect(find.text('Telegram'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
+}
+
+/// Lets a few frames go by, for a screen with something that moves for
+/// as long as it waits.
+Future<void> _pumpFrames(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }

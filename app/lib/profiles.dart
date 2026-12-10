@@ -2,9 +2,11 @@
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:qr/qr.dart';
 
 import 'control.dart';
 import 'models.dart';
+import 'platform.dart';
 import 'state.dart';
 import 'strings.dart';
 
@@ -54,6 +56,32 @@ class ProfilesScreen extends StatelessWidget {
                     onPressed: () => showImportDialog(context, state),
                     child: Text(s.pasteLink),
                   ),
+                  // A QR code is read with the camera, or in a picture:
+                  // what a phone has.
+                  if (!onDesktop) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: _narrow,
+                            icon: const Icon(Icons.qr_code_scanner),
+                            onPressed: () => readQr(context, state, camera: true),
+                            label: Text(s.scanQr),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: _narrow,
+                            icon: const Icon(Icons.image_outlined),
+                            onPressed: () => readQr(context, state, camera: false),
+                            label: Text(s.qrFromPicture),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   OutlinedButton(onPressed: () => showWarpDialog(context, state), child: Text(s.makeWarp)),
                 ],
@@ -65,6 +93,9 @@ class ProfilesScreen extends StatelessWidget {
     );
   }
 }
+
+/// Two buttons side by side, on a narrow phone too.
+final _narrow = OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12));
 
 class _ProfileTile extends StatelessWidget {
   const _ProfileTile({required this.state, required this.profile});
@@ -103,6 +134,10 @@ class _ProfileTile extends StatelessWidget {
             final link = await state.linkOf(profile.id);
             await Clipboard.setData(ClipboardData(text: link));
             messenger.showSnackBar(SnackBar(content: Text('${s.linkCopied}. ${s.linkIsSecret}')));
+          } else if (action == 'qr' && context.mounted) {
+            await showQrDialog(context, state, profile);
+          } else if (action == 'search' && context.mounted) {
+            await showSearchDialog(context, state, profile);
           } else if (action == 'delete' && context.mounted) {
             final sure = await showDialog<bool>(
               context: context,
@@ -119,6 +154,8 @@ class _ProfileTile extends StatelessWidget {
         },
         itemBuilder: (context) => [
           PopupMenuItem(value: 'copy', child: Text(s.copyLink)),
+          PopupMenuItem(value: 'qr', child: Text(s.showQr)),
+          if (AppState.hasDnsTunnel(profile)) PopupMenuItem(value: 'search', child: Text(s.findResolvers)),
           PopupMenuItem(value: 'delete', enabled: !inUse, child: Text(s.delete)),
         ],
       ),
@@ -266,6 +303,217 @@ class _WarpDialogState extends State<_WarpDialog> {
         TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(s.cancel)),
         TextButton(onPressed: _busy ? null : _make, child: Text(s.make)),
       ],
+    );
+  }
+}
+
+/// Reads a QR code, with the camera or in a picture, and offers to add the
+/// profile of the link it holds.
+Future<void> readQr(BuildContext context, AppState state, {required bool camera}) async {
+  final s = S.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  String? text;
+  try {
+    text = camera ? await state.control.scanQr(s.scanPrompt) : await state.control.qrInPicture();
+  } on ControlError catch (e) {
+    messenger.showSnackBar(SnackBar(
+      content: Text(switch (e.code) {
+        ControlError.noCamera => s.noCamera,
+        ControlError.noQr => s.noQrInPicture,
+        ControlError.noPictures => s.noPictures,
+        _ => e.message,
+      }),
+    ));
+    return;
+  }
+  // Nothing was read: the user went back.
+  if (text == null) return;
+  text = text.trim();
+  if (!text.startsWith('novra://')) {
+    messenger.showSnackBar(SnackBar(content: Text(s.notANovraQr)));
+    return;
+  }
+  if (!context.mounted) return;
+  await showImportDialog(context, state, link: text);
+}
+
+/// The QR code of a profile's link, for another phone to read: or, for a
+/// link too long for one, says so.
+QrImage? qrOf(String link) {
+  try {
+    // The least redundancy holds the most: read off a screen, a code
+    // needs little of it.
+    return QrImage(QrCode(payload: QrPayload.fromString(link), errorCorrectLevel: QrErrorCorrectLevel.low));
+  } on InputTooLongException {
+    return null;
+  }
+}
+
+/// Shows the QR code of a profile's link.
+Future<void> showQrDialog(BuildContext context, AppState state, ProfileSummary profile) async {
+  final link = await state.linkOf(profile.id);
+  if (!context.mounted) return;
+  final image = qrOf(link);
+  await showDialog<void>(
+    context: context,
+    builder: (context) {
+      final s = S.of(context);
+      final theme = Theme.of(context);
+      return AlertDialog(
+        scrollable: true,
+        title: Text(profile.name.isEmpty ? profile.id : profile.name),
+        content: SizedBox(
+          width: 360,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (image != null)
+                AspectRatio(
+                  aspectRatio: 1,
+                  child: CustomPaint(key: const ValueKey('qr'), painter: QrPainter(image)),
+                )
+              else
+                Text(s.qrTooLong, style: theme.textTheme.bodyMedium),
+              const SizedBox(height: 16),
+              Text(s.qrBody, style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(s.close))],
+      );
+    },
+  );
+}
+
+/// Draws a QR code dark on light, with the margin of four modules around it
+/// that readers look for, whatever the app's colours.
+class QrPainter extends CustomPainter {
+  QrPainter(this.image);
+
+  final QrImage image;
+  static const _margin = 4;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final count = image.moduleCount + 2 * _margin;
+    final module = size.shortestSide / count;
+    canvas.drawRect(Offset.zero & Size.square(size.shortestSide), Paint()..color = const Color(0xFFFFFFFF));
+    final dark = Path();
+    for (var row = 0; row < image.moduleCount; row++) {
+      for (var col = 0; col < image.moduleCount; col++) {
+        if (image.isDark(row, col)) {
+          dark.addRect(Rect.fromLTWH((col + _margin) * module, (row + _margin) * module, module, module));
+        }
+      }
+    }
+    canvas.drawPath(dark, Paint()..color = const Color(0xFF000000));
+  }
+
+  @override
+  bool shouldRepaint(QrPainter old) => !identical(old.image, image);
+}
+
+/// Looks for resolvers that carry a profile's DNS tunnel from this network,
+/// and says how it goes.
+Future<void> showSearchDialog(BuildContext context, AppState state, ProfileSummary profile) => showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => _SearchDialog(state: state, profile: profile),
+    );
+
+class _SearchDialog extends StatefulWidget {
+  const _SearchDialog({required this.state, required this.profile});
+
+  final AppState state;
+  final ProfileSummary profile;
+
+  @override
+  State<_SearchDialog> createState() => _SearchDialogState();
+}
+
+class _SearchDialogState extends State<_SearchDialog> {
+  /// Why the search did not start, if it did not.
+  String? _refused;
+
+  @override
+  void initState() {
+    super.initState();
+    // Once the dialog is up: what the search says changes what is drawn.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  Future<void> _start() async {
+    try {
+      await widget.state.findResolvers(widget.profile.id);
+    } on ControlError catch (e) {
+      if (!mounted) return;
+      final s = S.of(context);
+      setState(() => _refused = e.code == ControlError.busy ? s.searchBusy : e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: widget.state,
+      builder: (context, _) {
+        final search = widget.state.search;
+        final mine = _refused == null && search != null && search.profile == widget.profile.id ? search : null;
+        final searching = mine?.searching ?? false;
+        final found = mine?.found ?? const <FoundResolver>[];
+        return AlertDialog(
+          scrollable: true,
+          title: Text(s.findResolvers),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(s.findResolversBody, style: theme.textTheme.bodyMedium),
+                const SizedBox(height: 16),
+                if (mine != null && searching) ...[
+                  LinearProgressIndicator(value: mine.total > 0 ? mine.done / mine.total : null),
+                  const SizedBox(height: 8),
+                  Text(s.searchProgress(mine.done, mine.total, found.length), style: theme.textTheme.bodySmall),
+                ],
+                if (mine != null && mine.state == 'done') Text(s.searchFound(found.length), style: theme.textTheme.titleSmall),
+                if (mine != null && mine.state == 'failed')
+                  Text(s.searchFailed, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)),
+                if (mine != null && mine.state == 'cancelled') Text(s.searchStopped, style: theme.textTheme.bodyMedium),
+                if (_refused != null)
+                  Text(_refused!, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)),
+                if (found.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  for (final f in found.take(5))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(f.resolver,
+                                textDirection: TextDirection.ltr,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall),
+                          ),
+                          if (f.rttMs > 0) Text(s.millis(f.rttMs), style: theme.textTheme.bodySmall),
+                        ],
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            if (searching)
+              TextButton(onPressed: () => widget.state.stopSearch().catchError((Object _) {}), child: Text(s.stop))
+            else
+              TextButton(onPressed: () => Navigator.pop(context), child: Text(s.close)),
+          ],
+        );
+      },
     );
   }
 }

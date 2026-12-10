@@ -65,4 +65,21 @@ void main() {
     await tester.pump();
     expect(find.text('This computer'), findsOneWidget);
   });
+
+  testWidgets('on a computer there are no apps to choose and no camera to read QR codes with', (tester) async {
+    final control = await start(tester, ControlError(ControlError.noEngine, 'not yet'));
+    control.away = null;
+    control.profiles.add({'id': 'warp', 'name': 'WARP', 'chains': ['warp-wg > direct']});
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.text('Profiles'));
+    await tester.pumpAndSettle();
+    expect(find.text('Paste a link'), findsOneWidget);
+    expect(find.text('Scan a QR code'), findsNothing);
+    expect(find.text('From a picture'), findsNothing);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Apps that use Novra'), findsNothing);
+  });
 }

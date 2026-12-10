@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:convert';
+import 'dart:typed_data';
+
 /// The states of the engine, as the control API names them.
 enum EngineState {
   idle,
@@ -136,4 +139,98 @@ class LogLine {
 
   @override
   String toString() => '$time $level $text';
+}
+
+/// A search for resolvers that carry a profile's DNS tunnel, as the
+/// engine tells of it (the `scan` events of docs/control-api.md).
+class ResolverSearch {
+  const ResolverSearch({
+    required this.profile,
+    this.chain = 0,
+    this.state = 'searching',
+    this.done = 0,
+    this.total = 0,
+    this.found = const [],
+    this.error = '',
+  });
+
+  factory ResolverSearch.fromJson(Map<String, Object?> json) => ResolverSearch(
+        profile: '${json['profile'] ?? ''}',
+        chain: json['chain'] is num ? (json['chain'] as num).toInt() : 0,
+        state: '${json['state'] ?? ''}',
+        done: json['done'] is num ? (json['done'] as num).toInt() : 0,
+        total: json['total'] is num ? (json['total'] as num).toInt() : 0,
+        found: [
+          for (final f in (json['found'] is List ? json['found'] as List : const []))
+            if (f is Map) FoundResolver.fromJson(f.cast<String, Object?>()),
+        ],
+        error: '${json['error'] ?? ''}',
+      );
+
+  final String profile;
+  final int chain;
+
+  /// "searching", then "done", "cancelled" or "failed".
+  final String state;
+
+  /// How many of the [total] candidates have been tried.
+  final int done;
+  final int total;
+
+  /// What was found so far; fastest first once the search is over.
+  final List<FoundResolver> found;
+  final String error;
+
+  bool get searching => state == 'searching';
+}
+
+/// A resolver a search found, as a chain writes it, with how long its
+/// first answer took.
+class FoundResolver {
+  const FoundResolver({required this.resolver, this.rttMs = 0});
+
+  factory FoundResolver.fromJson(Map<String, Object?> json) => FoundResolver(
+        resolver: '${json['resolver'] ?? ''}',
+        rttMs: json['rtt_ms'] is num ? (json['rtt_ms'] as num).toInt() : 0,
+      );
+
+  final String resolver;
+  final int rttMs;
+}
+
+/// An app of the phone, which may be chosen to go through the tunnel or
+/// not.
+class PhoneApp {
+  const PhoneApp({required this.package, required this.name, this.icon});
+
+  factory PhoneApp.fromJson(Map<String, Object?> json) {
+    final icon = '${json['icon'] ?? ''}';
+    Uint8List? bytes;
+    if (icon.isNotEmpty) {
+      try {
+        bytes = base64Decode(icon);
+      } on FormatException {
+        bytes = null;
+      }
+    }
+    return PhoneApp(package: '${json['package'] ?? ''}', name: '${json['name'] ?? ''}', icon: bytes);
+  }
+
+  /// The app's package name, which is how Android knows it.
+  final String package;
+  final String name;
+
+  /// Its icon, as a PNG.
+  final Uint8List? icon;
+}
+
+/// Which apps go through the tunnel: all of them, only those chosen, or
+/// all but those chosen. Kept in the app's preferences, where the VPN
+/// reads it when it starts (NovraVpnService.kt).
+enum AppsMode {
+  all,
+  only,
+  except;
+
+  static AppsMode parse(String? name) => AppsMode.values.firstWhere((m) => m.name == name, orElse: () => AppsMode.all);
 }

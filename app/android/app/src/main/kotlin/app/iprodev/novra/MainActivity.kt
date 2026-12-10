@@ -11,6 +11,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import com.google.zxing.integration.android.IntentIntegrator
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -22,12 +23,14 @@ import org.json.JSONObject
 /**
  * The screen is Flutter's. This is what stands between it and the rest:
  * the engine's control API, the question the phone asks before an app may
- * be a VPN, and the little the app remembers about itself.
+ * be a VPN, the little the app remembers about itself, the phone's apps,
+ * and its camera and pictures for QR codes.
  */
 class MainActivity : FlutterActivity() {
     private companion object {
         const val REQUEST_VPN = 1
         const val REQUEST_NOTIFICATIONS = 2
+        const val REQUEST_PICTURE = 3
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -36,6 +39,10 @@ class MainActivity : FlutterActivity() {
     private val onEvent: (String) -> Unit = { event -> main.post { events?.success(event) } }
     private var asking: MethodChannel.Result? = null
     private var askingFor: String? = null
+
+    /** What waits for the camera's QR code, and for a picture with one. */
+    private var scanning: MethodChannel.Result? = null
+    private var picking: MethodChannel.Result? = null
 
     /** The link the app was opened with, until the screen has taken it. */
     private var opened: String? = null
@@ -86,6 +93,9 @@ class MainActivity : FlutterActivity() {
                 opened = null
             }
             "appVersion" -> result.success(appVersion())
+            "apps.list" -> inBackground(result) { Apps.list(applicationContext) }
+            "qr.scan" -> scanQr(call.argument<String>("prompt") ?: "", result)
+            "qr.picture" -> pickPicture(result)
             else -> result.notImplemented()
         }
     }
@@ -132,7 +142,14 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_VPN) return
+        when (requestCode) {
+            REQUEST_VPN -> vpnAnswered(resultCode)
+            IntentIntegrator.REQUEST_CODE -> scanned(resultCode, data)
+            REQUEST_PICTURE -> picked(resultCode, data)
+        }
+    }
+
+    private fun vpnAnswered(resultCode: Int) {
         val result = asking ?: return
         val profile = askingFor ?: ""
         asking = null
@@ -142,6 +159,80 @@ class MainActivity : FlutterActivity() {
             result.success(null)
         } else {
             result.error("vpn_denied", "the VPN was not allowed", null)
+        }
+    }
+
+    /**
+     * Reads a QR code with the camera, in ZXing's own screen, which asks
+     * for the camera when it may not use it yet. The answer is the code's
+     * text, or nothing when the user went back.
+     */
+    private fun scanQr(prompt: String, result: MethodChannel.Result) {
+        scanning?.success(null)
+        scanning = result
+        try {
+            IntentIntegrator(this)
+                .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                .setPrompt(prompt)
+                .setBeepEnabled(false)
+                .setOrientationLocked(false)
+                // The screen that would say the camera was not allowed is
+                // in English only; the app says it in the user's language.
+                .addExtra("SHOW_MISSING_CAMERA_PERMISSION_DIALOG", false)
+                .initiateScan()
+        } catch (e: Exception) {
+            scanning = null
+            result.error("no_camera", e.message, null)
+        }
+    }
+
+    private fun scanned(resultCode: Int, data: Intent?) {
+        val result = scanning ?: return
+        scanning = null
+        if (data?.getBooleanExtra("MISSING_CAMERA_PERMISSION", false) == true) {
+            result.error("no_camera", "the camera was not allowed", null)
+            return
+        }
+        result.success(IntentIntegrator.parseActivityResult(resultCode, data)?.contents)
+    }
+
+    /** Lets the user pick a picture, and reads the QR code in it. Nothing is answered when none was picked. */
+    private fun pickPicture(result: MethodChannel.Result) {
+        picking?.success(null)
+        picking = result
+        val intent = Intent(Intent.ACTION_GET_CONTENT)
+            .setType("image/*")
+            .addCategory(Intent.CATEGORY_OPENABLE)
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_PICTURE)
+        } catch (e: Exception) {
+            picking = null
+            result.error("no_pictures", e.message, null)
+        }
+    }
+
+    private fun picked(resultCode: Int, data: Intent?) {
+        val result = picking ?: return
+        picking = null
+        val picture = data?.data
+        if (resultCode != Activity.RESULT_OK || picture == null) {
+            result.success(null)
+            return
+        }
+        background.execute {
+            val text = try {
+                Qr.read(contentResolver, picture)
+            } catch (e: Exception) {
+                null
+            }
+            main.post {
+                if (text == null) {
+                    result.error("no_qr", "no QR code could be read in the picture", null)
+                } else {
+                    result.success(text)
+                }
+            }
         }
     }
 
