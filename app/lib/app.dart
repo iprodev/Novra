@@ -74,11 +74,23 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     widget.state.shown(state == AppLifecycleState.resumed);
   }
 
-  /// A link the app was opened with is shown to be added, once.
+  /// A link the app was opened with, or that was shared with it, is shown
+  /// to be added, once; and why something shared gave none is said.
   void _offerLink() {
+    if (!mounted) return;
+    final notice = widget.state.sharedNotice;
+    if (notice != null) {
+      widget.state.takeSharedNotice();
+      final s = S.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(notice == 'no_qr' ? s.noQrInPicture : s.notANovraQr)),
+      );
+    }
     final link = widget.state.pendingLink;
-    if (link == null || !mounted) return;
+    if (link == null) return;
     widget.state.takePendingLink();
+    // Its length only: a link holds keys.
+    debugPrint('novra: a link to add, ${link.length} characters');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       setState(() => _place = 1);

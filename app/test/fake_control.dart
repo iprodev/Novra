@@ -34,12 +34,16 @@ class FakeControl implements Control {
   /// What the last scan.start was asked with.
   Map<String, Object?>? scanAsked;
 
+  /// What the last profiles.put was asked with.
+  Map<String, Object?>? putAsked;
+
   /// The phone's apps, and what its camera and pictures read: a QR
   /// code's text, null for a user who went back, or an error.
   List<PhoneApp> phoneApps = const [
     PhoneApp(package: 'org.telegram.messenger', name: 'Telegram'),
     PhoneApp(package: 'com.instagram.android', name: 'Instagram'),
     PhoneApp(package: 'ir.bank.app', name: 'Bank'),
+    PhoneApp(package: 'com.google.android.gms', name: 'Google Play services', system: true),
   ];
   Object? camera;
   Object? picture;
@@ -89,6 +93,24 @@ class FakeControl implements Control {
         return null;
       case 'profiles.link':
         return {'link': 'novra://${params!['id']}'};
+      case 'profiles.get':
+        final p = profiles.where((p) => p['id'] == params!['id']).firstOrNull;
+        if (p == null) throw ControlError(ControlError.notFound, 'store: no profile ${params!['id']}');
+        // The profile whole: here each chain holds only its route.
+        return {
+          'schema': 1,
+          'id': p['id'],
+          'name': p['name'],
+          'chains': [
+            for (final c in p['chains'] as List) {'route': '$c'},
+          ],
+        };
+      case 'profiles.put':
+        putAsked = params;
+        final raw = (params!['profile'] as Map).cast<String, Object?>();
+        final p = profiles.firstWhere((p) => p['id'] == raw['id']);
+        p['chains'] = [for (final c in raw['chains'] as List) (c as Map)['route']];
+        return {'id': raw['id'], 'name': raw['name']};
       case 'scan.start':
         final id = '${params!['profile']}';
         final profile = profiles.where((p) => p['id'] == id).firstOrNull;

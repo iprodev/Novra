@@ -21,6 +21,8 @@
 #   - disconnects, and checks that the phone's traffic is its own again;
 #   - connects and disconnects once more from the tile in the quick
 #     settings;
+#   - shares a picture of the profile's QR code with the app, which reads
+#     it and offers the link;
 #   - lets only the shell's apps through the tunnel, then all but them,
 #     as the screen of the apps chooses, and checks that the shell's
 #     traffic goes in, then around.
@@ -173,6 +175,26 @@ echo "$ready" | grep -q "1 profiles, connected" || fail "the screen did not find
 core=$(cd "$HERE" && go list -m -f '{{.Version}}' github.com/iprodev/novracore)
 echo "$ready" | grep -q "engine novra $core\$" || fail "the engine in the app does not say it is the core $core"
 echo "$ready" | grep -Eq "app [0-9]+\.[0-9]+\.[0-9]+, " || fail "the app does not say its own version"
+
+say "a picture of a QR code shared with the app"
+# As a messenger hands one over: the picture is read on the phone, and the
+# profile of the link in it is offered to be added (the app logs the
+# link's length, never the link).
+command -v qrencode > /dev/null || sudo apt-get install -y -qq qrencode > /dev/null
+qrencode -l L -s 6 -m 4 -o "$WORK/qr.png" "$link"
+adb shell "mkdir -p /data/data/$PKG/cache"
+adb push "$WORK/qr.png" "/data/data/$PKG/cache/qr.png" > /dev/null
+adb shell "chown \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/cache/qr.png && restorecon /data/data/$PKG/cache/qr.png"
+adb logcat -c || true
+adb shell am start -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM "file:///data/data/$PKG/cache/qr.png" -n "$PKG/.MainActivity" > /dev/null
+for _ in $(seq 1 20); do
+	adb logcat -d -s flutter:V 2>/dev/null | grep -q "novra: a link to add" && break
+	sleep 1
+done
+got=$(adb logcat -d -s flutter:V | grep "novra: a link to add" | tail -n 1 | tr -d '\r')
+echo "$got"
+echo "$got" | grep -q "novra: a link to add, ${#link} characters" || fail "the picture of the QR code did not offer its link (${#link} characters): '$got'"
+adb shell input keyevent KEYCODE_BACK
 
 say "disconnecting"
 adb shell am start-service -n "$PKG/.NovraVpnService" -a "$PKG.DISCONNECT" > /dev/null

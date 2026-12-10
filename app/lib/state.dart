@@ -36,6 +36,10 @@ class AppState extends ChangeNotifier {
   /// A link the app was opened with, waiting to be shown.
   String? pendingLink;
 
+  /// Why something shared with the app gave no link, waiting to be said:
+  /// "no_qr" or "not_novra".
+  String? sharedNotice;
+
   /// The search for resolvers under way, or the last one, as the engine
   /// tells of it.
   ResolverSearch? search;
@@ -157,6 +161,7 @@ class AppState extends ChangeNotifier {
     final link = event['link'];
     final engine = event['engine'];
     final scanJson = event['scan'];
+    final shared = event['shared'];
     if (engine == 'gone') {
       // With its engine gone, nothing is connected.
       unreachable = '${event['error'] ?? ''}';
@@ -174,6 +179,8 @@ class AppState extends ChangeNotifier {
       if (log.length > _logLimit) log.removeRange(0, log.length - _logLimit);
     } else if (link is String) {
       pendingLink = link;
+    } else if (shared is String) {
+      sharedNotice = shared;
     } else if (scanJson is Map) {
       search = ResolverSearch.fromJson(scanJson.cast<String, Object?>());
       // What was found is now in the profile, first: its link is read
@@ -317,6 +324,23 @@ class AppState extends ChangeNotifier {
   }
 
   void takePendingLink() => pendingLink = null;
+
+  void takeSharedNotice() => sharedNotice = null;
+
+  /// Puts a profile's ways in another order: order lists the chains as
+  /// they are now, by index, in the order they are to be in.
+  Future<void> reorder(String id, List<int> order) async {
+    final raw = await control.call('profiles.get', {'id': id});
+    if (raw is! Map) throw ControlError(ControlError.notFound, 'no profile $id');
+    final profile = raw.cast<String, Object?>();
+    final chains = profile['chains'];
+    if (chains is! List || chains.length != order.length) {
+      throw ControlError(ControlError.invalid, 'the profile changed');
+    }
+    profile['chains'] = [for (final i in order) chains[i]];
+    await control.call('profiles.put', {'profile': profile, 'replace': true});
+    await refresh();
+  }
 
   @override
   void dispose() {

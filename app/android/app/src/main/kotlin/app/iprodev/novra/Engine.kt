@@ -4,6 +4,9 @@ package app.iprodev.novra
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
 import app.iprodev.novra.engine.mobile.Host
 import app.iprodev.novra.engine.mobile.Mobile
 import app.iprodev.novra.engine.mobile.Service
@@ -84,6 +87,29 @@ object Engine : Host {
         val manager = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val servers = manager.getLinkProperties(manager.activeNetwork)?.dnsServers ?: emptyList()
         servers.mapNotNull { it.hostAddress }.joinToString(",")
+    } catch (e: Exception) {
+        ""
+    }
+
+    /**
+     * The network the phone is on, where the phone knows it better than its
+     * address does: a mobile network by the operator it is registered with
+     * (its country and network codes, read with no permission), whose
+     * addresses change from one connection to the next. Empty otherwise,
+     * for the engine to name it by the address.
+     */
+    override fun network(): String = try {
+        val manager = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork)
+        if (capabilities == null || !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+            ""
+        } else {
+            var phone = app.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+            val data = SubscriptionManager.getDefaultDataSubscriptionId()
+            if (data != SubscriptionManager.INVALID_SUBSCRIPTION_ID) phone = phone.createForSubscriptionId(data)
+            val operator = phone.networkOperator ?: ""
+            if (operator.length >= 5) "mobile ${operator.substring(0, 3)}-${operator.substring(3)}" else ""
+        }
     } catch (e: Exception) {
         ""
     }

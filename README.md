@@ -32,8 +32,9 @@ your apps
 The app is the engine with a screen, in
 Persian and English: one button to connect, the way the connection takes
 drawn stage by stage (while it connects, the way being tried), profiles
-from a link or a QR code (with the camera or from a picture) or made with
-WARP in the app, resolvers found from your own network for a DNS tunnel,
+from a link or a QR code (with the camera, from a picture, or a picture
+shared from another app) or made with WARP in the app, ways put in the
+order you choose, resolvers found from your own network for a DNS tunnel,
 sites inside Iran reached directly if you choose, and a tile in the quick
 settings. It is a VPN app: the whole phone goes through the tunnel, or only
 the apps you choose, or all but them, with no root and no Termux.

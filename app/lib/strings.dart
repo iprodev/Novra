@@ -102,6 +102,18 @@ abstract class S {
   String get appsNoneChosen;
   String get searchApps;
   String get noApps;
+  String? appHint(String package);
+
+  // The order of a profile's ways
+  String get orderOfWays;
+  String get orderBody;
+  String get moveUp;
+  String get moveDown;
+  String get save;
+
+  // Notes
+  String get warpQrNote;
+  String get searchZoneNote;
 
   // Settings
   String get routing;
@@ -351,6 +363,31 @@ class SEn extends S {
   String get searchApps => 'Search apps';
   @override
   String get noApps => 'No app was found.';
+  @override
+  String? appHint(String package) => switch (package) {
+        'com.google.android.gms' => 'Brings the notifications of many apps',
+        'com.android.vending' => 'Downloads and updates apps',
+        'com.android.providers.downloads' => 'Downloads what apps hand to Android',
+        _ => null,
+      };
+
+  @override
+  String get orderOfWays => 'Order of ways';
+  @override
+  String get orderBody =>
+      'Novra tries the ways in this order. On a network where one connected before, that one goes first.';
+  @override
+  String get moveUp => 'Move up';
+  @override
+  String get moveDown => 'Move down';
+  @override
+  String get save => 'Save';
+
+  @override
+  String get warpQrNote =>
+      'This is one WARP device: two phones cannot use it at the same time. For another phone, make a new WARP profile and share that one.';
+  @override
+  String get searchZoneNote => 'Each resolver tried sees the tunnel\'s domain.';
 
   @override
   String get routing => 'What goes through the tunnel';
@@ -563,6 +600,31 @@ class SFa extends S {
   String get searchApps => 'جستجوی برنامه';
   @override
   String get noApps => 'برنامه‌ای پیدا نشد.';
+  @override
+  String? appHint(String package) => switch (package) {
+        'com.google.android.gms' => 'اعلان‌های بسیاری از برنامه‌ها را می‌رساند',
+        'com.android.vending' => 'برنامه‌ها را دانلود و به‌روز می‌کند',
+        'com.android.providers.downloads' => 'آنچه برنامه‌ها برای دانلود به اندروید می‌سپارند',
+        _ => null,
+      };
+
+  @override
+  String get orderOfWays => 'ترتیب راه‌ها';
+  @override
+  String get orderBody =>
+      'Novra راه‌ها را به همین ترتیب امتحان می‌کند. در شبکه‌ای که قبلاً یکی از آن‌ها وصل شده، اول همان امتحان می‌شود.';
+  @override
+  String get moveUp => 'بالاتر';
+  @override
+  String get moveDown => 'پایین‌تر';
+  @override
+  String get save => 'ذخیره';
+
+  @override
+  String get warpQrNote =>
+      'این یک دستگاه WARP است و دو گوشی نمی‌توانند هم‌زمان از آن استفاده کنند. برای گوشی دیگر یک پروفایل WARP تازه بساز و همان را بفرست.';
+  @override
+  String get searchZoneNote => 'هر ریزالوری که امتحان می‌شود دامنه‌ی تونل را می‌بیند.';
 
   @override
   String get routing => 'چه چیزی از تونل برود';

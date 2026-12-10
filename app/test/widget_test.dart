@@ -340,6 +340,104 @@ void main() {
     expect(find.textContaining('از این شبکه ریزالوری پیدا نشد'), findsOneWidget);
   });
 
+  testWidgets('a profile\'s ways are put in another order', (tester) async {
+    final (control, state) = await start(tester, before: (c) {
+      c.call('warp.register', {'masque_first': true});
+      c.call('profiles.import', {'link': 'novra://tunnel'});
+    });
+    await tester.tap(find.text('پروفایل‌ها'));
+    await tester.pumpAndSettle();
+    // A profile of one way has no order to change.
+    await tester.tap(find.byType(PopupMenuButton<String>).last);
+    await tester.pumpAndSettle();
+    expect(find.text('ترتیب راه‌ها'), findsNothing);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ترتیب راه‌ها'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('۱. '), findsOneWidget);
+    expect(find.textContaining('۳. '), findsOneWidget);
+    // Nothing changed, nothing to save.
+    expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'ذخیره')).onPressed, isNull);
+    // WireGuard, last, goes first: down twice for the first, then the
+    // last up once more.
+    await tester.tap(find.byTooltip('پایین‌تر').first);
+    await tester.pump();
+    await tester.tap(find.byTooltip('بالاتر').last);
+    await tester.pump();
+    await tester.tap(find.byTooltip('بالاتر').at(1));
+    await tester.pump();
+    await tester.tap(find.text('ذخیره'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(control.putAsked!['replace'], isTrue);
+    expect(state.profiles.first.chains.map((c) => c.join(' > ')), [
+      'warp-wg > direct',
+      'warp-masque-h2 > direct',
+      'warp-masque > direct',
+    ]);
+  });
+
+  testWidgets('a WARP profile\'s QR code says it is one device; another\'s does not', (tester) async {
+    await start(tester, before: (c) {
+      c.call('warp.register');
+      c.call('profiles.import', {'link': 'novra://tunnel'});
+    });
+    await tester.tap(find.text('پروفایل‌ها'));
+    await tester.pumpAndSettle();
+    for (final (which, said) in [(0, findsOneWidget), (1, findsNothing)]) {
+      await tester.tap(find.byType(PopupMenuButton<String>).at(which));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('نمایش کد QR'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('دو گوشی نمی‌توانند هم‌زمان'), said);
+      await tester.tap(find.text('بستن'));
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('back while resolvers are looked for stops the search, and the dialog says so', (tester) async {
+    final (control, state) = await start(tester, before: (c) => c.call('profiles.import', {'link': 'novra://tunnel'}));
+    await tester.tap(find.text('پروفایل‌ها'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(PopupMenuButton<String>).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('یافتن ریزالور'));
+    await _pumpFrames(tester);
+    expect(find.textContaining('دامنه‌ی تونل را می‌بیند'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await _pumpFrames(tester);
+    expect(control.calls, contains('scan.cancel'));
+    expect(find.byType(AlertDialog), findsOneWidget);
+    control.searchGoes('tunnel', 'cancelled', done: 3, total: 96);
+    await tester.pumpAndSettle();
+    expect(find.text('جستجو متوقف شد.'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(state.search!.searching, isFalse);
+  });
+
+  testWidgets('what another app shares: a link is offered, and why a picture gave none is said', (tester) async {
+    final (control, _) = await start(tester);
+    control.emit({'shared': 'no_qr'});
+    await tester.pumpAndSettle();
+    expect(find.text('در این عکس کد QR خوانده نشد.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    control.emit({'shared': 'not_novra'});
+    await tester.pumpAndSettle();
+    expect(find.text('این کد QR لینک novra:// ندارد.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    control.emit({'link': 'novra://shared'});
+    await tester.pumpAndSettle();
+    expect(find.text('novra://shared'), findsOneWidget);
+  });
+
   testWidgets('the apps that use Novra are chosen, and kept where the VPN reads them', (tester) async {
     final (control, state) = await start(tester);
     await tester.tap(find.text('تنظیمات'));
@@ -368,6 +466,11 @@ void main() {
     await tester.tap(find.text('Instagram'));
     await tester.pumpAndSettle();
     expect(control.prefs['apps.list'], '["org.telegram.messenger"]');
+
+    // The system's that carry other apps' traffic say what they carry.
+    await tester.scrollUntilVisible(find.text('Google Play services'), 100,
+        scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).last);
+    expect(find.text('اعلان‌های بسیاری از برنامه‌ها را می‌رساند'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'bank');
     await tester.pumpAndSettle();

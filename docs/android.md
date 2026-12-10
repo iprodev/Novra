@@ -50,7 +50,12 @@ it in) or all but those chosen. The choice is kept in the app's
 preferences (`apps.mode`, `apps.list`), where the service reads it each
 time it builds the device: it counts from the next connection. An app
 chosen that is gone is passed over; with only some apps let in and none of
-them there, all apps go through. The descriptor is handed
+them there, all apps go through. Besides the phone's apps, the list has
+the system's that carry other apps' traffic where they are on the phone:
+Google Play services (the notifications of many apps), the Play Store and
+the download manager; with only some apps let in, an app's notifications
+come through Google Play services, around the tunnel unless it is chosen
+too. The descriptor is handed
 to Go, which owns it from then on. Every DNS query the phone makes arrives
 in the device and is answered by the engine
 ([architecture, §5.2](https://github.com/iprodev/NovraCore/blob/main/docs/ARCHITECTURE.md#52-dns-inside-the-tunnel)).
@@ -67,7 +72,10 @@ and all, so the app says so under it. A code is read with the camera, in
 ZXing's own screen (`zxing-android-embedded`, Apache-2.0), or in a picture
 the user picks, a screenshot sent in a messenger for instance, with ZXing's
 reader on the phone; either way the link is then offered to be added, as
-one pasted. The camera is asked for the first time a code is scanned, and
+one pasted. A picture can also be shared with Novra from another app (and
+so can a text with a `novra://` link in it): it is read the same way. For
+a WARP profile the code says that it is one device, which two phones
+cannot use at once: another phone is to have a WARP profile of its own. The camera is asked for the first time a code is scanned, and
 only for that; the picture is read where it is and goes nowhere.
 
 For a profile with a DNS tunnel, "Find resolvers" asks the engine for a
@@ -76,7 +84,22 @@ search (`scan.start` with `keep`, in the
 from the network the phone is on, the profile's own resolvers and those of
 public lists are tried, and those that carry the tunnel are put first in
 the profile and remembered for that network. The dialog shows how far it
-got and what it found, and can stop it.
+got and what it found, and can stop it (going back stops it too). Each
+resolver tried sees the tunnel's domain, which the dialog says.
+
+A profile with more than one way has "Order of ways": the ways are put in
+another order and the profile written back whole (`profiles.get`, then
+`profiles.put` with `replace`), so that an older WARP profile can try
+MASQUE first without being made again.
+
+## The network the phone is on
+
+The engine remembers what worked on each network (the way that connected,
+the resolvers and WARP's endpoints a search found). A network is named by
+the phone's address on it, except a mobile network, which the app names by
+the operator the phone is registered with (`mobile 432-11`: country and
+network codes, read with no permission), since a mobile network gives
+another address at each connection.
 
 ## What the app keeps, and where
 

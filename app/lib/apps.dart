@@ -126,13 +126,17 @@ class _AppsScreenState extends State<AppsScreen> {
                     : Image.memory(icon, gaplessPlayback: true, errorBuilder: (_, _, _) => const Icon(Icons.android)),
               ),
               title: Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text(
-                app.package,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textDirection: TextDirection.ltr,
-                style: theme.textTheme.bodySmall,
-              ),
+              // The system's apps say what they carry; the others are
+              // known by their package.
+              subtitle: s.appHint(app.package) != null
+                  ? Text(s.appHint(app.package)!, style: theme.textTheme.bodySmall)
+                  : Text(
+                      app.package,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: TextDirection.ltr,
+                      style: theme.textTheme.bodySmall,
+                    ),
               value: state.appsChosen.contains(app.package),
               onChanged: (on) => state.chooseApp(app.package, on ?? false),
             );

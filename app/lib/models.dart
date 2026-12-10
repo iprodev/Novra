@@ -201,7 +201,7 @@ class FoundResolver {
 /// An app of the phone, which may be chosen to go through the tunnel or
 /// not.
 class PhoneApp {
-  const PhoneApp({required this.package, required this.name, this.icon});
+  const PhoneApp({required this.package, required this.name, this.icon, this.system = false});
 
   factory PhoneApp.fromJson(Map<String, Object?> json) {
     final icon = '${json['icon'] ?? ''}';
@@ -213,7 +213,12 @@ class PhoneApp {
         bytes = null;
       }
     }
-    return PhoneApp(package: '${json['package'] ?? ''}', name: '${json['name'] ?? ''}', icon: bytes);
+    return PhoneApp(
+      package: '${json['package'] ?? ''}',
+      name: '${json['name'] ?? ''}',
+      icon: bytes,
+      system: json['system'] == true,
+    );
   }
 
   /// The app's package name, which is how Android knows it.
@@ -222,6 +227,10 @@ class PhoneApp {
 
   /// Its icon, as a PNG.
   final Uint8List? icon;
+
+  /// Whether it is one of the system's that carry other apps' traffic,
+  /// which are not among the phone's apps.
+  final bool system;
 }
 
 /// Which apps go through the tunnel: all of them, only those chosen, or

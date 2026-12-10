@@ -7,6 +7,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
@@ -47,16 +48,22 @@ class MainActivity : FlutterActivity() {
     /** The link the app was opened with, until the screen has taken it. */
     private var opened: String? = null
 
+    /** What the screen is to be told once it listens: why something shared gave no link. */
+    private var notice: String? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         Engine.start(applicationContext)
         opened = linkOf(intent)
+        readShared(intent)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         MethodChannel(messenger, "novra/control").setMethodCallHandler(::onCall)
         EventChannel(messenger, "novra/events").setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, sink: EventChannel.EventSink) {
                 events = sink
                 Engine.addListener(onEvent)
+                notice?.let { sink.success(JSONObject().put("shared", it).toString()) }
+                notice = null
             }
 
             override fun onCancel(arguments: Any?) {
@@ -252,7 +259,12 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val link = linkOf(intent) ?: return
+        linkOf(intent)?.let(::offer)
+        readShared(intent)
+    }
+
+    /** Offers a link's profile to be added: now if the screen listens, or when it asks. */
+    private fun offer(link: String) {
         val sink = events
         if (sink == null) {
             opened = link
@@ -261,8 +273,60 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /** Tells the screen why what was shared gave no link: "no_qr" or "not_novra". */
+    private fun tell(why: String) {
+        val sink = events
+        if (sink == null) {
+            notice = why
+        } else {
+            sink.success(JSONObject().put("shared", why).toString())
+        }
+    }
+
     private fun linkOf(intent: Intent?): String? {
         val data = intent?.data ?: return null
         return if (data.scheme == "novra") data.toString() else null
     }
+
+    /**
+     * What another app shared with this one: a text with a novra:// link,
+     * or a picture with a profile's QR code, read on the phone. The link
+     * is offered to be added, as one opened.
+     */
+    private fun readShared(intent: Intent?) {
+        if (intent == null || intent.action != Intent.ACTION_SEND) return
+        val link = intent.getStringExtra(Intent.EXTRA_TEXT)?.let { Regex("novra://\\S+").find(it)?.value }
+        if (link != null) {
+            offer(link)
+            return
+        }
+        // A picture may come with a caption: the picture is what counts.
+        val picture = sharedPicture(intent)
+        if (picture == null) {
+            tell("not_novra")
+            return
+        }
+        background.execute {
+            val text = try {
+                Qr.read(contentResolver, picture)?.trim()
+            } catch (e: Exception) {
+                null
+            }
+            main.post {
+                when {
+                    text == null -> tell("no_qr")
+                    text.startsWith("novra://") -> offer(text)
+                    else -> tell("not_novra")
+                }
+            }
+        }
+    }
+
+    private fun sharedPicture(intent: Intent): Uri? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        }
 }

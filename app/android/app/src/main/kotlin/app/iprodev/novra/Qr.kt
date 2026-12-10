@@ -55,8 +55,11 @@ object Qr {
     }
 
     private fun load(resolver: ContentResolver, picture: Uri): Bitmap? {
+        // Its size first: decoding only that gives no bitmap, by design,
+        // and fills in the options.
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(picture)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+        val stream = resolver.openInputStream(picture) ?: return null
+        stream.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > LONGEST) sample *= 2

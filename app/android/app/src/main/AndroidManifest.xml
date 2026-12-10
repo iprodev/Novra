@@ -44,6 +44,18 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="novra"/>
             </intent-filter>
+            <!-- So does a picture of a profile's QR code, or a text with a
+                 link, shared with the app from another. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
         </activity>
 
         <!-- What the system gives the phone's traffic to. Only the system may
@@ -94,6 +106,10 @@
             <action android:name="android.intent.action.MAIN"/>
             <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
+        <!-- And the system's that carry other apps' traffic (Apps.SYSTEM). -->
+        <package android:name="com.google.android.gms"/>
+        <package android:name="com.android.vending"/>
+        <package android:name="com.android.providers.downloads"/>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

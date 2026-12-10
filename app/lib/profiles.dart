@@ -138,6 +138,8 @@ class _ProfileTile extends StatelessWidget {
             await showQrDialog(context, state, profile);
           } else if (action == 'search' && context.mounted) {
             await showSearchDialog(context, state, profile);
+          } else if (action == 'order' && context.mounted) {
+            await showOrderDialog(context, state, profile);
           } else if (action == 'delete' && context.mounted) {
             final sure = await showDialog<bool>(
               context: context,
@@ -156,6 +158,7 @@ class _ProfileTile extends StatelessWidget {
           PopupMenuItem(value: 'copy', child: Text(s.copyLink)),
           PopupMenuItem(value: 'qr', child: Text(s.showQr)),
           if (AppState.hasDnsTunnel(profile)) PopupMenuItem(value: 'search', child: Text(s.findResolvers)),
+          if (profile.chains.length > 1) PopupMenuItem(value: 'order', child: Text(s.orderOfWays)),
           PopupMenuItem(value: 'delete', enabled: !inUse, child: Text(s.delete)),
         ],
       ),
@@ -376,6 +379,10 @@ Future<void> showQrDialog(BuildContext context, AppState state, ProfileSummary p
                 Text(s.qrTooLong, style: theme.textTheme.bodyMedium),
               const SizedBox(height: 16),
               Text(s.qrBody, style: theme.textTheme.bodySmall),
+              if (isWarp(profile)) ...[
+                const SizedBox(height: 8),
+                Text(s.warpQrNote, style: theme.textTheme.bodySmall),
+              ],
             ],
           ),
         ),
@@ -463,57 +470,167 @@ class _SearchDialogState extends State<_SearchDialog> {
         final mine = _refused == null && search != null && search.profile == widget.profile.id ? search : null;
         final searching = mine?.searching ?? false;
         final found = mine?.found ?? const <FoundResolver>[];
-        return AlertDialog(
-          scrollable: true,
-          title: Text(s.findResolvers),
-          content: SizedBox(
-            width: 360,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(s.findResolversBody, style: theme.textTheme.bodyMedium),
-                const SizedBox(height: 16),
-                if (mine != null && searching) ...[
-                  LinearProgressIndicator(value: mine.total > 0 ? mine.done / mine.total : null),
+        // Back while it searches stops the search, and the dialog stays
+        // to say so: a search left running would refuse the next one.
+        return PopScope(
+          canPop: !searching,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) widget.state.stopSearch().catchError((Object _) {});
+          },
+          child: AlertDialog(
+            scrollable: true,
+            title: Text(s.findResolvers),
+            content: SizedBox(
+              width: 360,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(s.findResolversBody, style: theme.textTheme.bodyMedium),
                   const SizedBox(height: 8),
-                  Text(s.searchProgress(mine.done, mine.total, found.length), style: theme.textTheme.bodySmall),
-                ],
-                if (mine != null && mine.state == 'done') Text(s.searchFound(found.length), style: theme.textTheme.titleSmall),
-                if (mine != null && mine.state == 'failed')
-                  Text(s.searchFailed, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)),
-                if (mine != null && mine.state == 'cancelled') Text(s.searchStopped, style: theme.textTheme.bodyMedium),
-                if (_refused != null)
-                  Text(_refused!, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)),
-                if (found.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  for (final f in found.take(5))
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(f.resolver,
-                                textDirection: TextDirection.ltr,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall),
-                          ),
-                          if (f.rttMs > 0) Text(s.millis(f.rttMs), style: theme.textTheme.bodySmall),
-                        ],
+                  Text(s.searchZoneNote, style: theme.textTheme.bodySmall),
+                  const SizedBox(height: 16),
+                  if (mine != null && searching) ...[
+                    LinearProgressIndicator(value: mine.total > 0 ? mine.done / mine.total : null),
+                    const SizedBox(height: 8),
+                    Text(s.searchProgress(mine.done, mine.total, found.length), style: theme.textTheme.bodySmall),
+                  ],
+                  if (mine != null && mine.state == 'done') Text(s.searchFound(found.length), style: theme.textTheme.titleSmall),
+                  if (mine != null && mine.state == 'failed')
+                    Text(s.searchFailed, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)),
+                  if (mine != null && mine.state == 'cancelled') Text(s.searchStopped, style: theme.textTheme.bodyMedium),
+                  if (_refused != null)
+                    Text(_refused!, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)),
+                  if (found.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    for (final f in found.take(5))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(f.resolver,
+                                  textDirection: TextDirection.ltr,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall),
+                            ),
+                            if (f.rttMs > 0) Text(s.millis(f.rttMs), style: theme.textTheme.bodySmall),
+                          ],
+                        ),
                       ),
-                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
+            actions: [
+              if (searching)
+                TextButton(onPressed: () => widget.state.stopSearch().catchError((Object _) {}), child: Text(s.stop))
+              else
+                TextButton(onPressed: () => Navigator.pop(context), child: Text(s.close)),
+            ],
           ),
-          actions: [
-            if (searching)
-              TextButton(onPressed: () => widget.state.stopSearch().catchError((Object _) {}), child: Text(s.stop))
-            else
-              TextButton(onPressed: () => Navigator.pop(context), child: Text(s.close)),
-          ],
         );
       },
+    );
+  }
+}
+
+/// Whether a profile is WARP's: one device, whatever its ways.
+bool isWarp(ProfileSummary profile) => profile.chains.any((chain) => chain.any((stage) => stage.startsWith('warp-')));
+
+/// Puts a profile's ways in another order.
+Future<void> showOrderDialog(BuildContext context, AppState state, ProfileSummary profile) => showDialog<void>(
+      context: context,
+      builder: (context) => _OrderDialog(state: state, profile: profile),
+    );
+
+class _OrderDialog extends StatefulWidget {
+  const _OrderDialog({required this.state, required this.profile});
+
+  final AppState state;
+  final ProfileSummary profile;
+
+  @override
+  State<_OrderDialog> createState() => _OrderDialogState();
+}
+
+class _OrderDialogState extends State<_OrderDialog> {
+  late final List<int> _order = [for (var i = 0; i < widget.profile.chains.length; i++) i];
+  bool _saving = false;
+  String? _error;
+
+  void _swap(int a, int b) => setState(() {
+        final t = _order[a];
+        _order[a] = _order[b];
+        _order[b] = t;
+      });
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.state.reorder(widget.profile.id, _order);
+      if (mounted) Navigator.pop(context);
+    } on ControlError catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    final chains = widget.profile.chains;
+    final changed = [for (var i = 0; i < _order.length; i++) _order[i] != i].contains(true);
+    return AlertDialog(
+      scrollable: true,
+      title: Text(s.orderOfWays),
+      content: SizedBox(
+        width: 360,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(s.orderBody, style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 12),
+            for (var k = 0; k < _order.length; k++)
+              Row(
+                key: ValueKey('way-${_order[k]}'),
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${s.number('${k + 1}')}. ${chains[_order[k]].isEmpty ? '' : s.stage(chains[_order[k]].first)}',
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: s.moveUp,
+                    icon: const Icon(Icons.arrow_upward),
+                    onPressed: k == 0 || _saving ? null : () => _swap(k, k - 1),
+                  ),
+                  IconButton(
+                    tooltip: s.moveDown,
+                    icon: const Icon(Icons.arrow_downward),
+                    onPressed: k == _order.length - 1 || _saving ? null : () => _swap(k, k + 1),
+                  ),
+                ],
+              ),
+            if (_error != null)
+              Text(_error!, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: Text(s.cancel)),
+        TextButton(onPressed: !changed || _saving ? null : _save, child: Text(s.save)),
+      ],
     );
   }
 }
