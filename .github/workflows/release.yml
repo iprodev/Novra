@@ -48,23 +48,26 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: the core and the server this is built from and tested with
+      - name: the core this is built from, and the server it is tested with
         env:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
-          for module in github.com/iprodev/novracore github.com/iprodev/novraserver; do
-            at=$(go list -m -f '{{.Version}}' "$module")
-            echo "$module: $at"
-            if ! [[ "$at" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              if [ "$DRY_RUN" = true ]; then
-                echo "::warning::go.mod names $module at $at, which is not a release of it; a release would stop here"
-              else
-                echo "go.mod names $module at $at, which is not a release of it" >&2
-                exit 1
-              fi
+          # The engine in the APK is the core's: it has to be a release of
+          # it. The server only stands at the other end of the emulator
+          # test, and since 2026-12-10 it is not released (the owner's
+          # choice): a commit of it will do.
+          at=$(go list -m -f '{{.Version}}' github.com/iprodev/novracore)
+          echo "github.com/iprodev/novracore: $at"
+          if ! [[ "$at" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            if [ "$DRY_RUN" = true ]; then
+              echo "::warning::go.mod names the core at $at, which is not a release of it; a release would stop here"
+            else
+              echo "go.mod names the core at $at, which is not a release of it" >&2
+              exit 1
             fi
-          done
+          fi
+          echo "github.com/iprodev/novraserver: $(go list -m -f '{{.Version}}' github.com/iprodev/novraserver)"
       - id: v
         env:
           EVENT: ${{ github.event_name }}

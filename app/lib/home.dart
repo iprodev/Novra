@@ -30,11 +30,14 @@ class HomeScreen extends StatelessWidget {
     // try.
     final connecting = status.state == EngineState.connecting || status.state == EngineState.reconnecting;
     final trying = connecting ? status.trying : const <String>[];
+    final firstOn = profile == null
+        ? -1
+        : [for (var i = 0; i < profile.chains.length; i++) i].firstWhere((i) => !profile.off.contains(i), orElse: () => -1);
     final stages = status.chain.isNotEmpty
         ? stagesOf(status.chain)
         : trying.isNotEmpty
             ? stagesOf(trying.first)
-            : (profile != null && profile.chains.isNotEmpty ? profile.chains.first : const <String>[]);
+            : (firstOn >= 0 ? profile!.chains[firstOn] : const <String>[]);
     final mode = switch (status.state) {
       EngineState.connected => RouteMode.open,
       EngineState.connecting || EngineState.reconnecting || EngineState.disconnecting => RouteMode.progress,
@@ -61,7 +64,12 @@ class HomeScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(s.state(status.state), style: theme.textTheme.displaySmall?.copyWith(color: headline)),
-              if (status.state == EngineState.failed || status.state == EngineState.reconnecting)
+              if (status.state == EngineState.failed && status.refusal.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(s.refusal(status.refusal), style: theme.textTheme.bodyLarge?.copyWith(color: signal.failure)),
+                )
+              else if (status.state == EngineState.failed || status.state == EngineState.reconnecting)
                 if (status.error.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
@@ -81,6 +89,7 @@ class HomeScreen extends StatelessWidget {
                 ),
               if (status.state == EngineState.connected) ...[
                 _Counters(status: status),
+                if (status.account != null) _AccountView(account: status.account!),
                 _Measure(state: state),
               ],
               if (trying.length > 1)
@@ -129,6 +138,59 @@ class _Counters extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Wrap(spacing: 16, runSpacing: 2, children: [for (final part in parts) Text(part, style: style)]),
+    );
+  }
+}
+
+/// What the server says of the user's account: what is left, and until
+/// when.
+class _AccountView extends StatelessWidget {
+  const _AccountView({required this.account});
+
+  final Account account;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    final signal = Signal.of(context);
+    final left = account.left;
+    final expires = account.expires;
+    String? until;
+    if (expires != null) {
+      final remaining = expires.difference(DateTime.now());
+      if (remaining <= Duration.zero) {
+        until = s.accountEnded;
+      } else {
+        // The last day the access covers, as the server's operator gave
+        // it: a date means to the end of that day, in UTC.
+        final last = expires.toUtc().subtract(const Duration(seconds: 1));
+        final days = (remaining.inSeconds / Duration.secondsPerDay).ceil();
+        until = s.accountUntil(s.date(DateTime.utc(last.year, last.month, last.day)), days);
+      }
+    }
+    final low = left != null && left < account.quota ~/ 10;
+    return Padding(
+      key: const ValueKey('account'),
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            left != null ? s.accountLeft(s.amount(left), s.amount(account.quota)) : s.accountUsed(s.amount(account.used)),
+            style: theme.textTheme.bodyMedium?.copyWith(color: low ? signal.failure : null),
+          ),
+          if (left != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: LinearProgressIndicator(
+                value: account.quota == 0 ? 0 : (left / account.quota).clamp(0.0, 1.0),
+                color: low ? signal.failure : signal.connected,
+              ),
+            ),
+          if (until != null) Text(until, style: theme.textTheme.bodySmall),
+        ],
+      ),
     );
   }
 }

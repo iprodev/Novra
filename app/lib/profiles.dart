@@ -109,10 +109,10 @@ class _ProfileTile extends StatelessWidget {
     final theme = Theme.of(context);
     final chosen = state.chosen == profile.id;
     final inUse = state.status.state.busy && state.status.profile == profile.id;
-    // What a profile tries: the top of each of its chains, in order.
+    // What a profile tries: each of its ways that is on, in order.
     final tries = [
-      for (final chain in profile.chains)
-        if (chain.isNotEmpty) s.stage(chain.first),
+      for (var i = 0; i < profile.chains.length; i++)
+        if (profile.chains[i].isNotEmpty && !profile.off.contains(i)) s.stage(wayOf(profile.chains[i])),
     ];
     return ListTile(
       contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 6, 8, 6),
@@ -556,6 +556,7 @@ class _OrderDialog extends StatefulWidget {
 
 class _OrderDialogState extends State<_OrderDialog> {
   late final List<int> _order = [for (var i = 0; i < widget.profile.chains.length; i++) i];
+  late final Set<int> _off = {...widget.profile.off};
   bool _saving = false;
   String? _error;
 
@@ -571,7 +572,7 @@ class _OrderDialogState extends State<_OrderDialog> {
       _error = null;
     });
     try {
-      await widget.state.reorder(widget.profile.id, _order);
+      await widget.state.reorder(widget.profile.id, _order, off: _off);
       if (mounted) Navigator.pop(context);
     } on ControlError catch (e) {
       if (mounted) {
@@ -588,7 +589,10 @@ class _OrderDialogState extends State<_OrderDialog> {
     final s = S.of(context);
     final theme = Theme.of(context);
     final chains = widget.profile.chains;
-    final changed = [for (var i = 0; i < _order.length; i++) _order[i] != i].contains(true);
+    final changed = [for (var i = 0; i < _order.length; i++) _order[i] != i].contains(true) ||
+        _off.length != widget.profile.off.length ||
+        !_off.containsAll(widget.profile.off);
+    final allOff = _off.length == chains.length;
     return AlertDialog(
       scrollable: true,
       title: Text(s.orderOfWays),
@@ -606,8 +610,20 @@ class _OrderDialogState extends State<_OrderDialog> {
                 children: [
                   Expanded(
                     child: Text(
-                      '${s.number('${k + 1}')}. ${chains[_order[k]].isEmpty ? '' : s.stage(chains[_order[k]].first)}',
-                      style: theme.textTheme.bodyLarge,
+                      '${s.number('${k + 1}')}. ${s.stage(wayOf(chains[_order[k]]))}',
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: _off.contains(_order[k]) ? theme.disabledColor : null,
+                      ),
+                    ),
+                  ),
+                  Tooltip(
+                    message: s.wayOn,
+                    child: Switch(
+                      key: ValueKey('on-${_order[k]}'),
+                      value: !_off.contains(_order[k]),
+                      onChanged: _saving
+                          ? null
+                          : (on) => setState(() => on ? _off.remove(_order[k]) : _off.add(_order[k])),
                     ),
                   ),
                   IconButton(
@@ -622,6 +638,8 @@ class _OrderDialogState extends State<_OrderDialog> {
                   ),
                 ],
               ),
+            if (allOff)
+              Text(s.oneWayOn, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)),
             if (_error != null)
               Text(_error!, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)),
           ],
@@ -629,7 +647,7 @@ class _OrderDialogState extends State<_OrderDialog> {
       ),
       actions: [
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: Text(s.cancel)),
-        TextButton(onPressed: !changed || _saving ? null : _save, child: Text(s.save)),
+        TextButton(onPressed: !changed || allOff || _saving ? null : _save, child: Text(s.save)),
       ],
     );
   }

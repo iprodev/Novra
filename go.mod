@@ -3,8 +3,8 @@ module github.com/iprodev/novra
 go 1.26.2
 
 require (
-	github.com/iprodev/novracore v0.28.0
-	github.com/iprodev/novraserver v0.18.0
+	github.com/iprodev/novracore v0.29.0
+	github.com/iprodev/novraserver v0.18.1-0.20261210190601-293573f43ea1
 	golang.org/x/mobile v0.0.0-20261202152028-1141fba19917
 )
 
@@ -35,4 +35,5 @@ require (
 	golang.zx2c4.com/wintun v0.0.0-20230126152724-0fa3db229ce2 // indirect
 	golang.zx2c4.com/wireguard v0.0.0-20261024220952-b3bc704ef0ee // indirect
 	gvisor.dev/gvisor v0.0.0-20250503011706-39ed1f5ac29c // indirect
+	rsc.io/qr v0.2.0 // indirect
 )

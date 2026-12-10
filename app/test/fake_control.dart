@@ -68,8 +68,18 @@ class FakeControl implements Control {
 
   void emit(Map<String, Object?> event) => _events.add(event);
 
-  void setState(String state, {String chain = '', String error = '', List<String> trying = const []}) {
-    status = {...status, 'state': state, 'chain': chain, 'error': error, 'trying': trying};
+  void setState(String state,
+      {String chain = '',
+      String error = '',
+      List<String> trying = const [],
+      String refusal = '',
+      Map<String, Object?>? account}) {
+    status = {...status, 'state': state, 'chain': chain, 'error': error, 'trying': trying, 'refusal': refusal};
+    if (account != null) {
+      status['account'] = account;
+    } else {
+      status.remove('account');
+    }
     emit({'status': status});
   }
 
@@ -110,20 +120,34 @@ class FakeControl implements Control {
       case 'profiles.get':
         final p = profiles.where((p) => p['id'] == params!['id']).firstOrNull;
         if (p == null) throw ControlError(ControlError.notFound, 'store: no profile ${params!['id']}');
-        // The profile whole: here each chain holds only its route.
+        // The profile whole: here each chain holds only its route, and
+        // whether it is off.
+        final off = (p['off'] as List?) ?? const [];
+        final chains = p['chains'] as List;
         return {
           'schema': 1,
           'id': p['id'],
           'name': p['name'],
           'chains': [
-            for (final c in p['chains'] as List) {'route': '$c'},
+            for (var i = 0; i < chains.length; i++) {'route': '${chains[i]}', if (off.contains(i)) 'off': true},
           ],
         };
       case 'profiles.put':
         putAsked = params;
         final raw = (params!['profile'] as Map).cast<String, Object?>();
         final p = profiles.firstWhere((p) => p['id'] == raw['id']);
-        p['chains'] = [for (final c in raw['chains'] as List) (c as Map)['route']];
+        final put = raw['chains'] as List;
+        p['chains'] = [for (final c in put) (c as Map)['route']];
+        final off = [
+          for (var i = 0; i < put.length; i++)
+            if ((put[i] as Map)['off'] == true) i,
+        ];
+        if (off.length == put.length) throw ControlError(ControlError.invalid, 'config: invalid profile: every chain is turned off');
+        if (off.isEmpty) {
+          p.remove('off');
+        } else {
+          p['off'] = off;
+        }
         return {'id': raw['id'], 'name': raw['name']};
       case 'scan.start':
         final id = '${params!['profile']}';

@@ -34,6 +34,8 @@ class EngineStatus {
     this.received = 0,
     this.direct = 0,
     this.blocked = 0,
+    this.refusal = '',
+    this.account,
   });
 
   factory EngineStatus.fromJson(Map<String, Object?> json) => EngineStatus(
@@ -49,6 +51,8 @@ class EngineStatus {
         received: _int(json['bytes_received']),
         direct: _int(json['direct']),
         blocked: _int(json['blocked']),
+        refusal: '${json['refusal'] ?? ''}',
+        account: json['account'] is Map ? Account.fromJson((json['account'] as Map).cast<String, Object?>()) : null,
       );
 
   final EngineState state;
@@ -68,6 +72,14 @@ class EngineStatus {
   final int direct;
   final int blocked;
 
+  /// Why the server turned the user away on every way, when the engine
+  /// failed for that: "expired", "used_up", "disabled" (or "refused").
+  final String refusal;
+
+  /// What the server says of the user's account, for servers that keep
+  /// accounts.
+  final Account? account;
+
   /// This status with the counts of another: what was carried, and what
   /// the rules sent past the tunnel or refused.
   EngineStatus withCountsOf(EngineStatus other) => EngineStatus(
@@ -81,6 +93,8 @@ class EngineStatus {
         received: other.received,
         direct: other.direct,
         blocked: other.blocked,
+        refusal: refusal,
+        account: account,
       );
 
   bool sameCountsAs(EngineStatus other) =>
@@ -89,9 +103,37 @@ class EngineStatus {
   static int _int(Object? v) => v is num ? v.toInt() : 0;
 }
 
+/// The user's account on a Novra server, as the engine last heard it.
+class Account {
+  const Account({required this.name, this.up = 0, this.down = 0, this.quota = 0, this.expires});
+
+  factory Account.fromJson(Map<String, Object?> json) => Account(
+        name: '${json['name'] ?? ''}',
+        up: EngineStatus._int(json['up']),
+        down: EngineStatus._int(json['down']),
+        quota: EngineStatus._int(json['quota']),
+        expires: json['expires'] is String ? DateTime.tryParse(json['expires'] as String) : null,
+      );
+
+  final String name;
+  final int up;
+  final int down;
+
+  /// How much the user may move, up and down together; 0 for no limit.
+  final int quota;
+
+  /// When the user's access ends; null for never.
+  final DateTime? expires;
+
+  int get used => up + down;
+
+  /// What is left of the quota; null for no limit.
+  int? get left => quota > 0 ? (quota - used).clamp(0, quota) : null;
+}
+
 /// A profile as profiles.list returns it: no options, so no keys.
 class ProfileSummary {
-  const ProfileSummary({required this.id, required this.name, this.chains = const []});
+  const ProfileSummary({required this.id, required this.name, this.chains = const [], this.off = const {}});
 
   factory ProfileSummary.fromJson(Map<String, Object?> json) => ProfileSummary(
         id: '${json['id'] ?? ''}',
@@ -99,6 +141,7 @@ class ProfileSummary {
         chains: [
           for (final chain in (json['chains'] as List? ?? const [])) stagesOf('$chain'),
         ],
+        off: {for (final i in (json['off'] as List? ?? const [])) if (i is num) i.toInt()},
       );
 
   final String id;
@@ -107,6 +150,21 @@ class ProfileSummary {
   /// The stage names of each chain, top down. The engine writes a chain
   /// as it writes the one in use: "warp-wg > direct".
   final List<List<String>> chains;
+
+  /// The chains the user turned off, by their place in [chains].
+  final Set<int> off;
+}
+
+/// The stage that names a way best: the WARP exit where there is one, else
+/// the session or carrier a Novra server is reached by (TLS, DNS), else
+/// the first.
+String wayOf(List<String> stages) {
+  if (stages.isEmpty) return '';
+  if (stages.first.startsWith('warp-')) return stages.first;
+  for (final name in const ['tls', 'dns']) {
+    if (stages.contains(name)) return name;
+  }
+  return stages.first;
 }
 
 /// The stages of a chain written as the status writes it.

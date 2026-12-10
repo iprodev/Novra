@@ -87,13 +87,31 @@ the profile and remembered for that network. The dialog shows how far it
 got and what it found, and can stop it (going back stops it too). Each
 resolver tried sees the tunnel's domain, which the dialog says.
 
-A profile with more than one way has "Order of ways": the ways are put in
-another order and the profile written back whole (`profiles.get`, then
-`profiles.put` with `replace`), so that an older WARP profile can try
-MASQUE first without being made again. The engine then forgets which way
-connected on each network (since core v0.28.0), so the new order is what
-is tried; until then the way that had connected on a network went first
-there whatever the order.
+A profile with more than one way has "Ways" (راه‌ها): the ways are put in
+another order, and each can be turned off, and the profile is written back
+whole (`profiles.get`, then `profiles.put` with `replace`), so that an older
+WARP profile can try MASQUE first without being made again. The engine then
+forgets which way connected on each network (since core v0.28.0), so the
+new order is what is tried; until then the way that had connected on a
+network went first there whatever the order. A way turned off (`"off":
+true` on its chain, core v0.29.0) is kept and not tried, and is left out of
+what the profile's tile lists; the dialog keeps at least one on. A way is
+named by what it is: the WARP exit, or how a Novra server is reached ("TLS,
+as a web site", "DNS tunnel"), not by the relay above it.
+
+## A Novra server's users
+
+A link from a Novra server (core v0.29.0 and later) is a user's: it holds the
+user's key, and a way for each way the server is reached (TLS on port 443,
+DNS). Once connected, the engine asks the server what the user has used and
+until when (`account` in the status), and the home screen shows it: what is
+left of the quota and of how much, with a bar that turns red under a tenth,
+or what was used where there is no quota; and the last day the access
+covers, in the Solar Hijri calendar in Persian (`jalali.dart`), with the
+days left. When the server turns the user away on every way, the engine
+stops trying (`refusal` in the status) and the home screen says why in
+words: the time has run out, the traffic is used up, or the subscription is
+turned off, and to ask whoever gave the link.
 
 ## How fast it is, and a faster way
 

@@ -2,6 +2,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import 'jalali.dart';
 import 'models.dart';
 import 'platform.dart';
 
@@ -48,6 +49,20 @@ abstract class S {
 
   /// That n more ways are being tried beside the one drawn.
   String alsoTrying(int n);
+
+  /// What the server said of the user's account: what is left of the
+  /// quota, or what was used where there is none; and until when.
+  String accountLeft(String left, String quota);
+  String accountUsed(String used);
+  String accountUntil(String date, int days);
+  String get accountEnded;
+
+  /// Why the server turned the user away: "expired", "used_up",
+  /// "disabled", or another.
+  String refusal(String reason);
+
+  /// A day, written as people here write it.
+  String date(DateTime day);
 
   // Profiles
   String get noProfilesTitle;
@@ -110,6 +125,8 @@ abstract class S {
   String get moveUp;
   String get moveDown;
   String get save;
+  String get wayOn;
+  String get oneWayOn;
 
   // Notes
   String get warpQrNote;
@@ -179,6 +196,20 @@ abstract class S {
 
   String byteUnit(String unit) => unit;
 
+  /// An amount as servers give quotas: in powers of 1000, so that a quota
+  /// of 50GB reads as 50 GB.
+  String amount(int n) {
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    var value = n.toDouble();
+    var unit = 0;
+    while (value >= 1000 && unit < units.length - 1) {
+      value /= 1000;
+      unit++;
+    }
+    final text = unit == 0 || value >= 100 ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
+    return '${number(text)} ${byteUnit(units[unit])}';
+  }
+
   /// A rate in megabits a second, as the language writes numbers.
   String megabits(int bps) {
     final value = bps / 1e6;
@@ -206,6 +237,7 @@ const _stagesEn = {
   'relay': 'Relay server',
   'socks5': 'SOCKS5 server',
   'noise-kcp': 'Encrypted session',
+  'tls': 'TLS, as a web site',
   'dns': 'DNS tunnel',
   'direct': 'This network',
 };
@@ -217,6 +249,7 @@ const _stagesFa = {
   'relay': 'سرور رله',
   'socks5': 'سرور SOCKS5',
   'noise-kcp': 'نشست رمزشده',
+  'tls': 'TLS، مثل یک وب‌سایت',
   'dns': 'تونل DNS',
   'direct': 'همین شبکه',
 };
@@ -284,6 +317,26 @@ class SEn extends S {
   String stage(String type) => _stagesEn[type] ?? type;
   @override
   String alsoTrying(int n) => n == 1 ? 'One more way is being tried beside it.' : '$n more ways are being tried beside it.';
+  @override
+  String accountLeft(String left, String quota) => '$left left of $quota';
+  @override
+  String accountUsed(String used) => '$used used';
+  @override
+  String accountUntil(String date, int days) => days == 1 ? 'Until $date, one day left' : 'Until $date, $days days left';
+  @override
+  String get accountEnded => 'Its time has run out';
+  @override
+  String refusal(String reason) => switch (reason) {
+        'expired' => 'This subscription\'s time has run out. Ask whoever gave you the link to renew it.',
+        'used_up' => 'The traffic of this subscription is used up. Ask whoever gave you the link for more.',
+        'disabled' => 'This subscription has been turned off. Ask whoever gave you the link.',
+        _ => 'The server would not let this subscription in.',
+      };
+  @override
+  String date(DateTime day) {
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    return '${day.day} ${months[day.month - 1]} ${day.year}';
+  }
 
   @override
   String get noProfilesTitle => 'No way out yet';
@@ -404,10 +457,14 @@ class SEn extends S {
       };
 
   @override
-  String get orderOfWays => 'Order of ways';
+  String get orderOfWays => 'Ways';
   @override
   String get orderBody =>
-      'Novra tries the ways in this order. Once one connects on a network, it goes first there the next time; a new order you save starts again from that order.';
+      'Novra tries the ways that are on, in this order. Once one connects on a network, it goes first there the next time; a new order you save starts again from that order. A way turned off is kept, and not tried.';
+  @override
+  String get wayOn => 'Tried';
+  @override
+  String get oneWayOn => 'At least one way has to stay on.';
   @override
   String get moveUp => 'Move up';
   @override
@@ -579,6 +636,26 @@ class SFa extends S {
   String stage(String type) => _stagesFa[type] ?? type;
   @override
   String alsoTrying(int n) => '${number('$n')} راه دیگر هم کنارش امتحان می‌شود.';
+  @override
+  String accountLeft(String left, String quota) => '$left از $quota باقی مانده';
+  @override
+  String accountUsed(String used) => '$used مصرف شده';
+  @override
+  String accountUntil(String date, int days) => 'تا $date، ${number('$days')} روز مانده';
+  @override
+  String get accountEnded => 'زمانش تمام شده است';
+  @override
+  String refusal(String reason) => switch (reason) {
+        'expired' => 'زمان این اشتراک تمام شده است. از کسی که لینک را به تو داده بخواه تمدیدش کند.',
+        'used_up' => 'حجم این اشتراک تمام شده است. از کسی که لینک را به تو داده بخواه حجم بیشتری بدهد.',
+        'disabled' => 'این اشتراک خاموش شده است. با کسی که لینک را به تو داده تماس بگیر.',
+        _ => 'سرور این اشتراک را راه نداد.',
+      };
+  @override
+  String date(DateTime day) {
+    final j = toJalali(day.year, day.month, day.day);
+    return '${number('${j.day}')} ${jalaliMonths[j.month - 1]} ${number('${j.year}')}';
+  }
 
   @override
   String get noProfilesTitle => 'هنوز راهی نداری';
@@ -698,10 +775,14 @@ class SFa extends S {
       };
 
   @override
-  String get orderOfWays => 'ترتیب راه‌ها';
+  String get orderOfWays => 'راه‌ها';
   @override
   String get orderBody =>
-      'Novra راه‌ها را به همین ترتیب امتحان می‌کند. راهی که در یک شبکه وصل شود، دفعه‌ی بعد در همان شبکه اول امتحان می‌شود؛ ترتیب تازه‌ای که ذخیره کنی، دوباره از همان ترتیب شروع می‌کند.';
+      'Novra راه‌های روشن را به همین ترتیب امتحان می‌کند. راهی که در یک شبکه وصل شود، دفعه‌ی بعد در همان شبکه اول امتحان می‌شود؛ ترتیب تازه‌ای که ذخیره کنی، دوباره از همان ترتیب شروع می‌کند. راه خاموش می‌ماند و امتحان نمی‌شود.';
+  @override
+  String get wayOn => 'امتحان شود';
+  @override
+  String get oneWayOn => 'دست‌کم یک راه باید روشن بماند.';
   @override
   String get moveUp => 'بالاتر';
   @override

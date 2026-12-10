@@ -367,7 +367,9 @@ class AppState extends ChangeNotifier {
 
   /// Puts a profile's ways in another order: order lists the chains as
   /// they are now, by index, in the order they are to be in.
-  Future<void> reorder(String id, List<int> order) async {
+  /// Puts a profile's ways in another order, and turns those in [off]
+  /// off and the others on; [off] holds places in the old order.
+  Future<void> reorder(String id, List<int> order, {Set<int>? off}) async {
     final raw = await control.call('profiles.get', {'id': id});
     if (raw is! Map) throw ControlError(ControlError.notFound, 'no profile $id');
     final profile = raw.cast<String, Object?>();
@@ -375,7 +377,13 @@ class AppState extends ChangeNotifier {
     if (chains is! List || chains.length != order.length) {
       throw ControlError(ControlError.invalid, 'the profile changed');
     }
-    profile['chains'] = [for (final i in order) chains[i]];
+    profile['chains'] = [
+      for (final i in order)
+        if (off == null)
+          chains[i]
+        else
+          {...(chains[i] as Map).cast<String, Object?>(), 'off': off.contains(i)}..removeWhere((k, v) => k == 'off' && v == false),
+    ];
     await control.call('profiles.put', {'profile': profile, 'replace': true});
     await refresh();
   }

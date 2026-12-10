@@ -418,13 +418,13 @@ void main() {
     // A profile of one way has no order to change.
     await tester.tap(find.byType(PopupMenuButton<String>).last);
     await tester.pumpAndSettle();
-    expect(find.text('ترتیب راه‌ها'), findsNothing);
+    expect(find.text('راه‌ها'), findsNothing);
     await tester.tapAt(Offset.zero);
     await tester.pumpAndSettle();
 
     await tester.tap(find.byType(PopupMenuButton<String>).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('ترتیب راه‌ها'));
+    await tester.tap(find.text('راه‌ها'));
     await tester.pumpAndSettle();
     expect(find.textContaining('۱. '), findsOneWidget);
     expect(find.textContaining('۳. '), findsOneWidget);
@@ -447,6 +447,62 @@ void main() {
       'warp-masque-h2 > direct',
       'warp-masque > direct',
     ]);
+
+    // A way turned off: kept, not listed among what the profile tries,
+    // and not all of them.
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('راه‌ها'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('on-0')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('on-1')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('on-2')));
+    await tester.pump();
+    expect(find.text('دست‌کم یک راه باید روشن بماند.'), findsOneWidget);
+    expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'ذخیره')).onPressed, isNull);
+    await tester.tap(find.byKey(const ValueKey('on-1')));
+    await tester.tap(find.byKey(const ValueKey('on-2')));
+    await tester.pump();
+    await tester.tap(find.text('ذخیره'));
+    await tester.pumpAndSettle();
+    final put = ((control.putAsked!['profile'] as Map)['chains'] as List).cast<Map>();
+    expect([for (final c in put) c['off'] == true], [true, false, false]);
+    expect(state.profiles.first.off, {0});
+    expect(state.profiles.first.chains.length, 3);
+    expect(find.textContaining('WARP با WireGuard'), findsNothing);
+    expect(find.textContaining('WARP با MASQUE (HTTP/2)'), findsOneWidget);
+  });
+
+  testWidgets('what the server says of the account shows, and why it turned the user away', (tester) async {
+    final (control, _) = await start(tester, before: (c) => c.call('profiles.import', {'link': 'novra://tunnel'}));
+    await tester.tap(find.widgetWithText(FilledButton, 'وصل شو'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('account')), findsNothing);
+    final ends = DateTime.now().toUtc().add(const Duration(days: 30));
+    control.setState('connected', chain: 'relay > tls > direct', account: {
+      'name': 'hemn',
+      'up': 2000000000,
+      'down': 8000000000,
+      'quota': 50000000000,
+      'expires': DateTime.utc(ends.year, ends.month, ends.day).toIso8601String(),
+    });
+    await tester.pump();
+    expect(find.text('۴۰٫۰ گیگابایت از ۵۰٫۰ گیگابایت باقی مانده'), findsOneWidget);
+    expect(find.textContaining('روز مانده'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(tester.widget<RouteView>(find.byType(RouteView)).stops[2], 'TLS، مثل یک وب‌سایت');
+    // With no quota, what was used; with no end, no date.
+    control.setState('connected', chain: 'relay > tls > direct', account: {'name': 'hemn', 'up': 1500, 'down': 0});
+    await tester.pump();
+    expect(find.text('۱٫۵ کیلوبایت مصرف شده'), findsOneWidget);
+    expect(find.textContaining('روز مانده'), findsNothing);
+
+    control.setState('failed', error: 'no chain could connect: the server refused', refusal: 'used_up');
+    await tester.pump();
+    expect(find.textContaining('حجم این اشتراک تمام شده است'), findsOneWidget);
+    expect(find.text('no chain could connect: the server refused'), findsNothing);
   });
 
   testWidgets('a WARP profile\'s QR code says it is one device; another\'s does not', (tester) async {
