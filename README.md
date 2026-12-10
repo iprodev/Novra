@@ -35,8 +35,9 @@ drawn stage by stage (while it connects, the way being tried), profiles
 from a link or a QR code (with the camera, from a picture, or a picture
 shared from another app) or made with WARP in the app, ways put in the
 order you choose, resolvers found from your own network for a DNS tunnel,
-sites inside Iran reached directly if you choose, and a tile in the quick
-settings. It is a VPN app: the whole phone goes through the tunnel, or only
+sites inside Iran reached directly if you choose, a speed test through the
+tunnel and, for WARP, a look for a faster way while connected, and a tile
+in the quick settings. It is a VPN app: the whole phone goes through the tunnel, or only
 the apps you choose, or all but them, with no root and no Termux.
 
 Take

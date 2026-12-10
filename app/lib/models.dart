@@ -243,3 +243,100 @@ enum AppsMode {
 
   static AppsMode parse(String? name) => AppsMode.values.firstWhere((m) => m.name == name, orElse: () => AppsMode.all);
 }
+
+/// What a speed test measured through the tunnel (engine.speed).
+class SpeedResult {
+  const SpeedResult({
+    this.colo = '',
+    this.chain = '',
+    this.latencyMs = 0,
+    this.jitterMs = 0,
+    this.downBps = 0,
+    this.upBps = 0,
+    this.downBytes = 0,
+    this.upBytes = 0,
+    this.downError = '',
+    this.upError = '',
+  });
+
+  factory SpeedResult.fromJson(Map<String, Object?> json) => SpeedResult(
+        colo: '${json['colo'] ?? ''}',
+        chain: '${json['chain'] ?? ''}',
+        latencyMs: _int(json['latency_ms']),
+        jitterMs: _int(json['jitter_ms']),
+        downBps: _int(json['down_bps']),
+        upBps: _int(json['up_bps']),
+        downBytes: _int(json['down_bytes']),
+        upBytes: _int(json['up_bytes']),
+        downError: '${json['down_error'] ?? ''}',
+        upError: '${json['up_error'] ?? ''}',
+      );
+
+  /// The data centre that answered, where the server names it: "FRA".
+  final String colo;
+  final String chain;
+  final int latencyMs;
+  final int jitterMs;
+
+  /// In bits a second.
+  final int downBps;
+  final int upBps;
+  final int downBytes;
+  final int upBytes;
+
+  /// Why the download or the upload moved nothing.
+  final String downError;
+  final String upError;
+
+  static int _int(Object? v) => v is num ? v.toInt() : 0;
+}
+
+/// What a look for a faster way found (engine.faster).
+class FasterResult {
+  const FasterResult({
+    this.way = '',
+    this.wayMs = 0,
+    this.fastest = '',
+    this.fastestMs = 0,
+    this.tried = 0,
+    this.answered = 0,
+    this.moved = false,
+    this.error = '',
+  });
+
+  factory FasterResult.fromJson(Map<String, Object?> json) => FasterResult(
+        way: '${json['way'] ?? ''}',
+        wayMs: _int(json['way_ms']),
+        fastest: '${json['fastest'] ?? ''}',
+        fastestMs: _int(json['fastest_ms']),
+        tried: _int(json['tried']),
+        answered: _int(json['answered']),
+        moved: json['moved'] == true,
+        error: '${json['error'] ?? ''}',
+      );
+
+  /// The way in use, and how long the endpoint took to answer through it;
+  /// 0 for no answer.
+  final String way;
+  final int wayMs;
+
+  /// The fastest other way that answered, if one did.
+  final String fastest;
+  final int fastestMs;
+  final int tried;
+  final int answered;
+
+  /// Whether the connection moved to [fastest]; [error] is why a way that
+  /// is faster was not moved to.
+  final bool moved;
+  final String error;
+
+  static int _int(Object? v) => v is num ? v.toInt() : 0;
+}
+
+/// Whether a chain, written as the status writes it, is WARP over MASQUE
+/// straight over the network: the one kind a faster way is looked for.
+bool fasterWayFor(String chain) {
+  final stages = stagesOf(chain);
+  return stages.length == 2 && (stages[0] == 'warp-masque' || stages[0] == 'warp-masque-h2') && stages[1] == 'direct';
+}

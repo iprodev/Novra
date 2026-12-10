@@ -79,7 +79,10 @@ class HomeScreen extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(s.engineGone, style: theme.textTheme.bodyMedium?.copyWith(color: signal.failure)),
                 ),
-              if (status.state == EngineState.connected) _Counters(status: status),
+              if (status.state == EngineState.connected) ...[
+                _Counters(status: status),
+                _Measure(state: state),
+              ],
               if (trying.length > 1)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
@@ -127,6 +130,212 @@ class _Counters extends StatelessWidget {
       padding: const EdgeInsets.only(top: 6),
       child: Wrap(spacing: 16, runSpacing: 2, children: [for (final part in parts) Text(part, style: style)]),
     );
+  }
+}
+
+/// What can be asked of a connection: how fast it is, and, for WARP over
+/// MASQUE, a faster way.
+class _Measure extends StatelessWidget {
+  const _Measure({required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    void open(Widget sheet) => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (_) => sheet,
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        spacing: 8,
+        children: [
+          TextButton.icon(
+            onPressed: () => open(SpeedSheet(state: state)),
+            icon: const Icon(Icons.speed),
+            label: Text(s.speedTest),
+          ),
+          if (fasterWayFor(state.status.chain))
+            TextButton.icon(
+              onPressed: () => open(FasterSheet(state: state)),
+              icon: const Icon(Icons.alt_route),
+              label: Text(s.fasterWay),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A sheet that does one thing when asked, says that it is at it, and then
+/// what came of it.
+abstract class _AskSheet<T> extends StatefulWidget {
+  const _AskSheet({super.key, required this.state});
+
+  final AppState state;
+}
+
+abstract class _AskSheetState<T, W extends _AskSheet<T>> extends State<W> {
+  bool _running = false;
+  T? _result;
+  String? _error;
+
+  Future<T> ask();
+
+  Future<void> _start() async {
+    setState(() {
+      _running = true;
+      _result = null;
+      _error = null;
+    });
+    try {
+      final result = await ask();
+      if (mounted) setState(() => _result = result);
+    } on ControlError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
+  }
+
+  String title(S s);
+  String body(S s);
+  String working(S s);
+  List<Widget> resultOf(BuildContext context, T result);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    final result = _result;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title(s), style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            if (_running) ...[
+              Text(working(s), style: theme.textTheme.bodyMedium),
+              const SizedBox(height: 16),
+              const LinearProgressIndicator(),
+            ] else if (_error != null)
+              Text(_error!, style: theme.textTheme.bodyMedium?.copyWith(color: Signal.of(context).failure))
+            else if (result != null)
+              ...resultOf(context, result)
+            else
+              Text(body(s), style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.close)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _running ? null : _start,
+                    child: Text(result == null && _error == null ? s.start : s.again),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The speed of the connection, through the tunnel.
+class SpeedSheet extends _AskSheet<SpeedResult> {
+  const SpeedSheet({super.key, required super.state});
+
+  @override
+  State<SpeedSheet> createState() => _SpeedSheetState();
+}
+
+class _SpeedSheetState extends _AskSheetState<SpeedResult, SpeedSheet> {
+  @override
+  Future<SpeedResult> ask() => widget.state.speed();
+
+  @override
+  String title(S s) => s.speedTitle;
+  @override
+  String body(S s) => s.speedBody;
+  @override
+  String working(S s) => s.speedWorking;
+
+  @override
+  List<Widget> resultOf(BuildContext context, SpeedResult r) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    Widget row(String name, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              Expanded(child: Text(name, style: theme.textTheme.bodyLarge)),
+              Text(value, style: theme.textTheme.titleMedium),
+            ],
+          ),
+        );
+    return [
+      row(s.download, r.downError.isEmpty ? s.mbit(r.downBps) : s.failed),
+      row(s.upload, r.upError.isEmpty ? s.mbit(r.upBps) : s.failed),
+      row(s.latency, '${s.millis(r.latencyMs)} (±${s.number('${r.jitterMs}')})'),
+      const SizedBox(height: 8),
+      Text(s.speedMoved(s.bytes(r.downBytes + r.upBytes), r.colo), style: theme.textTheme.bodySmall),
+    ];
+  }
+}
+
+/// A faster way to WARP's endpoint, for WARP over MASQUE.
+class FasterSheet extends _AskSheet<FasterResult> {
+  const FasterSheet({super.key, required super.state});
+
+  @override
+  State<FasterSheet> createState() => _FasterSheetState();
+}
+
+class _FasterSheetState extends _AskSheetState<FasterResult, FasterSheet> {
+  @override
+  Future<FasterResult> ask() => widget.state.faster();
+
+  @override
+  String title(S s) => s.fasterTitle;
+  @override
+  String body(S s) => s.fasterBody;
+  @override
+  String working(S s) => s.fasterWorking;
+
+  @override
+  List<Widget> resultOf(BuildContext context, FasterResult r) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    final text = r.moved
+        ? s.fasterMoved(r.wayMs, r.fastestMs)
+        : r.error.isNotEmpty
+            ? s.fasterNotUsed(r.fastestMs)
+            : r.fastest.isEmpty
+                ? s.fasterNone(r.tried)
+                : s.fasterStayed(r.wayMs, r.tried, r.answered);
+    return [
+      Text(text, style: theme.textTheme.bodyLarge),
+      if (r.error.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        Text(r.error, textDirection: TextDirection.ltr, style: theme.textTheme.bodySmall, maxLines: 4, overflow: TextOverflow.ellipsis),
+      ],
+      if (r.moved) ...[
+        const SizedBox(height: 6),
+        Text(s.compareAgain, style: theme.textTheme.bodySmall),
+      ],
+    ];
   }
 }
 

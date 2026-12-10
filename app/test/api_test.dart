@@ -162,4 +162,48 @@ void main() {
     await state.stopSearch();
     expect(control.sent.containsKey('scan.cancel'), isTrue);
   });
+
+  test('a speed test is read as the engine answers it, and what it refuses with', () async {
+    final control = _Recorded({'engine.status': 'engine.status, new'});
+    final state = AppState(control);
+    await state.load();
+    final r = await state.speed();
+    expect(control.sent['engine.speed'], isNull);
+    expect(r.chain, 'fake-a > direct');
+    expect(r.colo, 'FRA');
+    expect(r.latencyMs, 180);
+    expect(r.jitterMs, 14);
+    expect(r.downBps, 4200000);
+    expect(r.upBps, 1300000);
+    expect(r.downBytes, 4194304);
+    expect(r.upBytes, 1048576);
+    expect(r.downError, isEmpty);
+    final notConnected = (engineAnswers['error, speed test with nothing connected'] as Map).cast<String, Object?>();
+    expect(PlatformControl.errorOf('api', jsonEncode(notConnected)).code, ControlError.busy);
+    final notMasque = (engineAnswers['error, faster way for a chain that is not WARP over MASQUE'] as Map).cast<String, Object?>();
+    expect(PlatformControl.errorOf('api', jsonEncode(notMasque)).code, ControlError.invalid);
+  });
+
+  test('a faster way is read as the engine documents it', () {
+    final r = FasterResult.fromJson({
+      'chain': 0,
+      'way': '162.159.198.2:443, with the server name, the ClientHello in pieces',
+      'way_ms': 640,
+      'fastest': '162.159.199.243:443, with the server name, the ClientHello whole',
+      'fastest_ms': 120,
+      'tried': 17,
+      'answered': 9,
+      'moved': true,
+    });
+    expect(r.moved, isTrue);
+    expect(r.wayMs, 640);
+    expect(r.fastestMs, 120);
+    expect(r.tried, 17);
+    expect(r.answered, 9);
+    expect(r.error, isEmpty);
+    expect(fasterWayFor('warp-masque-h2 > direct'), isTrue);
+    expect(fasterWayFor('warp-masque > direct'), isTrue);
+    expect(fasterWayFor('warp-wg > direct'), isFalse);
+    expect(fasterWayFor('warp-masque > relay > noise-kcp > dns > dns'), isFalse);
+  });
 }

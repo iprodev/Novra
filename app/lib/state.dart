@@ -327,6 +327,44 @@ class AppState extends ChangeNotifier {
 
   void takeSharedNotice() => sharedNotice = null;
 
+  /// Measures the connection through the tunnel: about twenty seconds.
+  Future<SpeedResult> speed() async {
+    final result = await control.call('engine.speed');
+    return SpeedResult.fromJson((result as Map).cast<String, Object?>());
+  }
+
+  /// Looks for a faster way to WARP's endpoint for the connection, and
+  /// moves to it: up to about half a minute.
+  Future<FasterResult> faster() async {
+    final result = await control.call('engine.faster');
+    return FasterResult.fromJson((result as Map).cast<String, Object?>());
+  }
+
+  /// How many connections WARP over MASQUE over HTTP/2 spreads over, as
+  /// the settings say: 1 unless they say more.
+  int get masqueConnections {
+    final n = (settings['experimental'] as Map?)?['masque_connections'];
+    return n is num && n >= 1 ? n.toInt() : 1;
+  }
+
+  /// Sets how many connections WARP over MASQUE over HTTP/2 spreads over,
+  /// from the next connection.
+  Future<void> setMasqueConnections(int n) async {
+    final experimental = Map<String, Object?>.from((settings['experimental'] as Map?) ?? const {});
+    if (n <= 1) {
+      experimental.remove('masque_connections');
+    } else {
+      experimental['masque_connections'] = n;
+    }
+    if (experimental.isEmpty) {
+      settings.remove('experimental');
+    } else {
+      settings['experimental'] = experimental;
+    }
+    notifyListeners();
+    await _putSettings();
+  }
+
   /// Puts a profile's ways in another order: order lists the chains as
   /// they are now, by index, in the order they are to be in.
   Future<void> reorder(String id, List<int> order) async {

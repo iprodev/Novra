@@ -37,6 +37,20 @@ class FakeControl implements Control {
   /// What the last profiles.put was asked with.
   Map<String, Object?>? putAsked;
 
+  /// What engine.faster answers, and what the speed test waits for
+  /// before it answers, if anything.
+  Map<String, Object?> fasterAnswer = {
+    'chain': 0,
+    'way': '162.159.198.2:443, with the server name, the ClientHello in pieces',
+    'way_ms': 640,
+    'fastest': '162.159.199.243:443, with the server name, the ClientHello whole',
+    'fastest_ms': 120,
+    'tried': 17,
+    'answered': 9,
+    'moved': true,
+  };
+  Completer<void>? speedGate;
+
   /// The phone's apps, and what its camera and pictures read: a QR
   /// code's text, null for a user who went back, or an error.
   List<PhoneApp> phoneApps = const [
@@ -125,6 +139,17 @@ class FakeControl implements Control {
         return <String, Object?>{};
       case 'scan.cancel':
         return <String, Object?>{};
+      case 'engine.speed':
+        if (status['state'] != 'connected') throw ControlError(ControlError.busy, 'engine: not connected');
+        await speedGate?.future;
+        return _answer('engine.speed');
+      case 'engine.faster':
+        if (status['state'] != 'connected') throw ControlError(ControlError.busy, 'engine: not connected');
+        if (!fasterWayFor('${status['chain']}')) {
+          throw ControlError(
+              ControlError.invalid, 'engine: a faster way is looked for only for WARP over MASQUE straight over the network');
+        }
+        return _copy(fasterAnswer);
     }
     throw ControlError(-32601, 'there is no method "$method"');
   }

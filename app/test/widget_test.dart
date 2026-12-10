@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -140,6 +142,72 @@ void main() {
     expect(find.text('وصل نشد'), findsOneWidget);
     expect(tester.widget<RouteView>(find.byType(RouteView)).mode, RouteMode.broken);
     expect(find.widgetWithText(FilledButton, 'وصل شو'), findsOneWidget);
+  });
+
+  testWidgets('the connection is measured, and a faster way to WARP looked for', (tester) async {
+    final (control, _) = await start(tester, before: (c) => c.call('warp.register', {'masque_first': true}));
+    // Nothing to measure while not connected.
+    expect(find.text('سنجش سرعت'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'وصل شو'));
+    await tester.pumpAndSettle();
+    expect(find.text('سنجش سرعت'), findsOneWidget);
+    expect(find.text('راه سریع‌تر'), findsOneWidget);
+
+    // The speed test says what it costs before it starts.
+    control.speedGate = Completer<void>();
+    await tester.tap(find.text('سنجش سرعت'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('حداکثر ۹۰ مگابایت'), findsOneWidget);
+    expect(control.calls, isNot(contains('engine.speed')));
+    await tester.tap(find.widgetWithText(FilledButton, 'شروع'));
+    await _pumpFrames(tester);
+    expect(find.text('در حال سنجش… حدود ۲۰ ثانیه.'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'شروع')).onPressed, isNull);
+    control.speedGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('۴٫۲ مگابیت بر ثانیه'), findsOneWidget);
+    expect(find.text('۱٫۳ مگابیت بر ثانیه'), findsOneWidget);
+    expect(find.text('۱۸۰ میلی‌ثانیه (±۱۴)'), findsOneWidget);
+    expect(find.textContaining('مرکز داده‌ی Cloudflare: FRA'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'دوباره'), findsOneWidget);
+    await tester.tap(find.text('بستن'));
+    await tester.pumpAndSettle();
+
+    // A faster way: the connection moved to it.
+    await tester.tap(find.text('راه سریع‌تر'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('از نو شروع می‌شود'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'شروع'));
+    await tester.pumpAndSettle();
+    expect(find.text('به راه سریع‌تری رفت: WARP به‌جای ۶۴۰ میلی‌ثانیه در ۱۲۰ میلی‌ثانیه جواب می‌دهد.'), findsOneWidget);
+    expect(find.text('برای مقایسه، سرعت را دوباره بسنج.'), findsOneWidget);
+
+    // None faster: the way stays.
+    control.fasterAnswer = {...control.fasterAnswer, 'moved': false, 'way_ms': 130};
+    await tester.tap(find.widgetWithText(FilledButton, 'دوباره'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('راهی که وصل است سریع‌ترین است: WARP در ۱۳۰ میلی‌ثانیه جواب می‌دهد. ۹ از ۱۷'), findsOneWidget);
+
+    // Faster, but the connection could not be made through it.
+    control.fasterAnswer = {...control.fasterAnswer, 'error': 'chain: exit "warp-masque": no answer'};
+    await tester.tap(find.widgetWithText(FilledButton, 'دوباره'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('یک راه سریع‌تر جواب داد (۱۲۰ میلی‌ثانیه)'), findsOneWidget);
+    expect(find.text('chain: exit "warp-masque": no answer'), findsOneWidget);
+
+    // What the engine refuses is said.
+    control.status = {...control.status, 'state': 'idle'};
+    await tester.tap(find.widgetWithText(FilledButton, 'دوباره'));
+    await tester.pumpAndSettle();
+    expect(find.text('engine: not connected'), findsOneWidget);
+    await tester.tap(find.text('بستن'));
+    await tester.pumpAndSettle();
+
+    // No faster way is looked for for a way of another kind.
+    control.setState('connected', chain: 'relay > noise-kcp > dns > dns');
+    await tester.pump();
+    expect(find.text('سنجش سرعت'), findsOneWidget);
+    expect(find.text('راه سریع‌تر'), findsNothing);
   });
 
   testWidgets('a phone that does not allow the VPN is told why it is needed', (tester) async {
@@ -502,7 +570,8 @@ void main() {
     expect((control.settings['routing'] as Map)['direct'], ['iran']);
     expect(find.text('از اتصال بعدی اثر می‌کند.'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('English'));
+    await tester.scrollUntilVisible(find.text('English'), 100,
+        scrollable: find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
@@ -515,6 +584,25 @@ void main() {
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
     expect(find.text('Not connected'), findsOneWidget);
+  });
+
+  testWidgets('the experiment of several connections is set, and left out when it is off', (tester) async {
+    final (control, state) = await start(tester);
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    final settings = find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('چند اتصال برای WARP با HTTP/2'), 100, scrollable: settings);
+    await tester.pumpAndSettle();
+    expect(state.masqueConnections, 1);
+    await tester.scrollUntilVisible(find.text('۳'), 100, scrollable: settings);
+    await tester.tap(find.text('۳'));
+    await tester.pumpAndSettle();
+    expect(control.settings['experimental'], {'masque_connections': 3});
+    expect(state.masqueConnections, 3);
+    await tester.tap(find.text('۱'));
+    await tester.pumpAndSettle();
+    expect(control.settings.containsKey('experimental'), isFalse);
+    expect(state.masqueConnections, 1);
   });
 
   testWidgets('the app speaks the phone\'s language if it can, and Persian if it cannot', (tester) async {

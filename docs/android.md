@@ -92,6 +92,26 @@ another order and the profile written back whole (`profiles.get`, then
 `profiles.put` with `replace`), so that an older WARP profile can try
 MASQUE first without being made again.
 
+## How fast it is, and a faster way
+
+Connected, the home screen offers "Speed test": it says first that it
+takes about twenty seconds and up to 90 MB, then asks the engine to
+measure (`engine.speed`): the latency of small requests and a download and
+an upload, through the tunnel to Cloudflare's speed test, with the data
+centre that answered. For WARP over MASQUE straight over the network it
+also offers "Faster way" (`engine.faster`): the engine measures how quickly
+WARP's endpoint answers the way it is reached now and the ways a search
+tries, moves the connection to one that answers clearly sooner, and
+remembers it for the network. What is open through the tunnel starts again
+then, so the sheet says so before it starts, and afterwards suggests the
+speed test again to compare.
+
+Settings has one experiment: "Several connections for WARP over HTTP/2"
+(`experimental.masque_connections`, 1 to 4 here), which spreads that
+tunnel over several TCP connections from the next connection. Whether
+Cloudflare keeps more than one for a device is not known; if it does not,
+the tunnel stays on one and the log says so.
+
 ## The network the phone is on
 
 The engine remembers what worked on each network (the way that connected,

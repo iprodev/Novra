@@ -115,6 +115,29 @@ abstract class S {
   String get warpQrNote;
   String get searchZoneNote;
 
+  // How fast the connection is, and a faster way
+  String get speedTest;
+  String get fasterWay;
+  String get start;
+  String get again;
+  String get failed;
+  String get speedTitle;
+  String get speedBody;
+  String get speedWorking;
+  String get download;
+  String get upload;
+  String get latency;
+  String mbit(int bps);
+  String speedMoved(String bytes, String colo);
+  String get fasterTitle;
+  String get fasterBody;
+  String get fasterWorking;
+  String fasterMoved(int fromMs, int toMs);
+  String fasterNotUsed(int ms);
+  String fasterNone(int tried);
+  String fasterStayed(int ms, int tried, int answered);
+  String get compareAgain;
+
   // Settings
   String get routing;
   String get iranDirect;
@@ -128,6 +151,9 @@ abstract class S {
   String get aboutBody;
   String get version;
   String get engine;
+  String get experimental;
+  String get masqueConnections;
+  String get masqueConnectionsBody;
 
   // Log
   String get emptyLog;
@@ -152,6 +178,12 @@ abstract class S {
   }
 
   String byteUnit(String unit) => unit;
+
+  /// A rate in megabits a second, as the language writes numbers.
+  String megabits(int bps) {
+    final value = bps / 1e6;
+    return number(value >= 100 ? value.toStringAsFixed(0) : value.toStringAsFixed(1));
+  }
 }
 
 class _Delegate extends LocalizationsDelegate<S> {
@@ -390,6 +422,56 @@ class SEn extends S {
   String get searchZoneNote => 'Each resolver tried sees the tunnel\'s domain.';
 
   @override
+  String get speedTest => 'Speed test';
+  @override
+  String get fasterWay => 'Faster way';
+  @override
+  String get start => 'Start';
+  @override
+  String get again => 'Again';
+  @override
+  String get failed => 'Did not work';
+  @override
+  String get speedTitle => 'Speed through the tunnel';
+  @override
+  String get speedBody =>
+      'Measures how long a small request takes, then downloads for up to 8 seconds and uploads for up to 6, through the tunnel to Cloudflare\'s speed test. It uses up to 90 MB of data.';
+  @override
+  String get speedWorking => 'Measuring… about 20 seconds.';
+  @override
+  String get download => 'Download';
+  @override
+  String get upload => 'Upload';
+  @override
+  String get latency => 'Latency';
+  @override
+  String mbit(int bps) => '${megabits(bps)} Mbit/s';
+  @override
+  String speedMoved(String bytes, String colo) =>
+      colo.isEmpty ? 'Used $bytes of data.' : 'Used $bytes of data. Cloudflare\'s data centre: $colo.';
+  @override
+  String get fasterTitle => 'A faster way to WARP';
+  @override
+  String get fasterBody =>
+      'Novra measures how quickly WARP answers the way it is reached now and through its other addresses, and moves to one that answers clearly sooner. What is open through the tunnel starts again then. Up to half a minute.';
+  @override
+  String get fasterWorking => 'Measuring… up to half a minute.';
+  @override
+  String fasterMoved(int fromMs, int toMs) => fromMs == 0
+      ? 'Moved to a way through which WARP answers in ${millis(toMs)}.'
+      : 'Moved to a faster way: WARP answers in ${millis(toMs)} instead of ${millis(fromMs)}.';
+  @override
+  String fasterNotUsed(int ms) =>
+      'A faster way answered (${millis(ms)}), but the connection could not be made through it. The way in use stays.';
+  @override
+  String fasterNone(int tried) => 'None of the $tried other ways answered. The way in use stays.';
+  @override
+  String fasterStayed(int ms, int tried, int answered) =>
+      'The way in use is the fastest: WARP answers in ${millis(ms)}. $answered of $tried other ways answered, none clearly sooner.';
+  @override
+  String get compareAgain => 'Run the speed test again to compare.';
+
+  @override
   String get routing => 'What goes through the tunnel';
   @override
   String get iranDirect => 'Reach sites inside Iran directly';
@@ -415,6 +497,13 @@ class SEn extends S {
   String get version => 'Version';
   @override
   String get engine => 'Engine';
+  @override
+  String get experimental => 'Experimental';
+  @override
+  String get masqueConnections => 'Several connections for WARP over HTTP/2';
+  @override
+  String get masqueConnectionsBody =>
+      'Spreads the tunnel of WARP over MASQUE (HTTP/2) over this many TCP connections, which can help on a network that slows each connection down. Cloudflare may keep only one; then it stays on one. Takes effect the next time you connect.';
 
   @override
   String get emptyLog => 'Nothing yet. What the engine does while connecting shows up here.';
@@ -627,6 +716,56 @@ class SFa extends S {
   String get searchZoneNote => 'هر ریزالوری که امتحان می‌شود دامنه‌ی تونل را می‌بیند.';
 
   @override
+  String get speedTest => 'سنجش سرعت';
+  @override
+  String get fasterWay => 'راه سریع‌تر';
+  @override
+  String get start => 'شروع';
+  @override
+  String get again => 'دوباره';
+  @override
+  String get failed => 'نشد';
+  @override
+  String get speedTitle => 'سرعت از داخل تونل';
+  @override
+  String get speedBody =>
+      'زمان یک درخواست کوچک را می‌سنجد، بعد تا ۸ ثانیه دانلود و تا ۶ ثانیه آپلود می‌کند، از داخل تونل و با سرور سنجش سرعت Cloudflare. حداکثر ۹۰ مگابایت داده مصرف می‌کند.';
+  @override
+  String get speedWorking => 'در حال سنجش… حدود ۲۰ ثانیه.';
+  @override
+  String get download => 'دانلود';
+  @override
+  String get upload => 'آپلود';
+  @override
+  String get latency => 'تأخیر';
+  @override
+  String mbit(int bps) => '${megabits(bps)} مگابیت بر ثانیه';
+  @override
+  String speedMoved(String bytes, String colo) =>
+      colo.isEmpty ? 'مصرف داده: $bytes.' : 'مصرف داده: $bytes. مرکز داده‌ی Cloudflare: $colo.';
+  @override
+  String get fasterTitle => 'راه سریع‌تر به WARP';
+  @override
+  String get fasterBody =>
+      'Novra می‌سنجد WARP از راهی که الان وصل است و از نشانی‌های دیگرش با چه سرعتی جواب می‌دهد، و اگر یکی به‌روشنی زودتر جواب بدهد به آن می‌رود. آنچه از تونل باز است آن موقع از نو شروع می‌شود. تا نیم دقیقه طول می‌کشد.';
+  @override
+  String get fasterWorking => 'در حال سنجش… تا نیم دقیقه.';
+  @override
+  String fasterMoved(int fromMs, int toMs) => fromMs == 0
+      ? 'به راهی رفت که WARP از آن در ${millis(toMs)} جواب می‌دهد.'
+      : 'به راه سریع‌تری رفت: WARP به‌جای ${millis(fromMs)} در ${millis(toMs)} جواب می‌دهد.';
+  @override
+  String fasterNotUsed(int ms) =>
+      'یک راه سریع‌تر جواب داد (${millis(ms)})، ولی اتصال از آن برقرار نشد. همان راه قبلی می‌ماند.';
+  @override
+  String fasterNone(int tried) => 'هیچ‌کدام از ${number('$tried')} راه دیگر جواب نداد. همان راه قبلی می‌ماند.';
+  @override
+  String fasterStayed(int ms, int tried, int answered) =>
+      'راهی که وصل است سریع‌ترین است: WARP در ${millis(ms)} جواب می‌دهد. ${number('$answered')} از ${number('$tried')} راه دیگر جواب دادند و هیچ‌کدام به‌روشنی زودتر نبود.';
+  @override
+  String get compareAgain => 'برای مقایسه، سرعت را دوباره بسنج.';
+
+  @override
   String get routing => 'چه چیزی از تونل برود';
   @override
   String get iranDirect => 'سایت‌های داخل ایران مستقیم باز شوند';
@@ -652,6 +791,13 @@ class SFa extends S {
   String get version => 'نسخه';
   @override
   String get engine => 'موتور';
+  @override
+  String get experimental => 'آزمایشی';
+  @override
+  String get masqueConnections => 'چند اتصال برای WARP با HTTP/2';
+  @override
+  String get masqueConnectionsBody =>
+      'تونل WARP با MASQUE (HTTP/2) را روی این تعداد اتصال TCP پخش می‌کند، که در شبکه‌ای که سرعت هر اتصال را پایین می‌آورد می‌تواند کمک کند. ممکن است Cloudflare فقط یک اتصال نگه دارد؛ آن وقت روی یکی می‌ماند. از اتصال بعدی اثر می‌کند.';
 
   @override
   String get emptyLog => 'هنوز چیزی نیست. کارهایی که موتور هنگام وصل شدن می‌کند این‌جا دیده می‌شود.';

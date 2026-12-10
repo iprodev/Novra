@@ -56,6 +56,23 @@ class SettingsScreen extends StatelessWidget {
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AppsScreen(state: state))),
             ),
           ],
+          heading(s.experimental),
+          ListTile(
+            contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 4, 16, 0),
+            title: Text(s.masqueConnections),
+            subtitle: Text(s.masqueConnectionsBody, style: theme.textTheme.bodySmall),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            child: SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: [
+                for (final n in const [1, 2, 3, 4]) ButtonSegment(value: n, label: Text(s.number('$n'))),
+              ],
+              selected: {state.masqueConnections.clamp(1, 4)},
+              onSelectionChanged: (chosen) => state.setMasqueConnections(chosen.first),
+            ),
+          ),
           heading(s.language),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
