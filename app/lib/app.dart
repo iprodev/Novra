@@ -25,12 +25,12 @@ class NovraApp extends StatelessWidget {
         theme: novraTheme(Brightness.light),
         darkTheme: novraTheme(Brightness.dark),
         // The language the user chose; otherwise the phone's if it is one
-        // of the app's, and Persian if it is not.
+        // of the app's, and English if it is not.
         locale: state.language.isEmpty ? null : Locale(state.language),
         supportedLocales: S.locales,
-        localeResolutionCallback: (phone, supported) =>
-            supported.firstWhere((l) => l.languageCode == phone?.languageCode, orElse: () => supported.first),
+        localeResolutionCallback: (phone, _) => S.resolve(phone),
         localizationsDelegates: const [S.delegate, ...GlobalMaterialLocalizations.delegates],
+        builder: typefaceFor,
         home: Shell(state: state),
       ),
     );

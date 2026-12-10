@@ -566,6 +566,12 @@ void main() {
     final (control, state) = await start(tester);
     await tester.tap(find.text('تنظیمات'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('برنامه‌هایی که از Novra استفاده می‌کنند'),
+      100,
+      scrollable: find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('همه‌ی برنامه‌ها از Novra رد می‌شوند.'), findsOneWidget);
     await tester.tap(find.text('برنامه‌هایی که از Novra استفاده می‌کنند'));
     await tester.pumpAndSettle();
@@ -617,29 +623,154 @@ void main() {
     expect(state.appsChosen, {'org.telegram.messenger'});
   });
 
-  testWidgets('the settings send Iran directly and change the language', (tester) async {
+  testWidgets('the settings send a country directly and change the language', (tester) async {
     final (control, state) = await start(tester);
     await tester.tap(find.text('تنظیمات'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('سایت‌های داخل ایران مستقیم باز شوند'));
+    expect(find.textContaining('خاموش'), findsOneWidget);
+    await tester.tap(find.text('سایت‌های داخل یک کشور مستقیم باز شوند'));
     await tester.pumpAndSettle();
-    expect((control.settings['routing'] as Map)['direct'], ['iran']);
+    await tester.tap(find.text('ایران'));
+    await tester.pumpAndSettle();
+    expect((control.settings['routing'] as Map)['direct'], ['ir']);
+    expect(find.textContaining('ایران\n'), findsOneWidget);
     expect(find.text('از اتصال بعدی اثر می‌کند.'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('English'), 100,
-        scrollable: find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first);
+    // Another country takes its place; the local network stays.
+    await tester.tap(find.text('شبکه‌ی محلی مستقیم باشد'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('سایت‌های داخل یک کشور مستقیم باز شوند'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('چین'));
+    await tester.pumpAndSettle();
+    expect((control.settings['routing'] as Map)['direct'], ['cn', 'private']);
+    // One not among those named, by its code, if the engine has a list
+    // for it.
+    await tester.tap(find.text('سایت‌های داخل یک کشور مستقیم باز شوند'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('کشوری دیگر'),
+      100,
+      scrollable: find.descendant(of: find.byType(SimpleDialog), matching: find.byType(Scrollable)).first,
+    );
+    await tester.tap(find.text('کشوری دیگر'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'zz');
+    await tester.tap(find.text('ذخیره'));
+    await tester.pumpAndSettle();
+    expect(find.text('برای این کد فهرستی نیست.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'DE');
+    await tester.tap(find.text('ذخیره'));
+    await tester.pumpAndSettle();
+    expect((control.settings['routing'] as Map)['direct'], ['de', 'private']);
+    expect(find.textContaining('DE\n'), findsOneWidget);
+    // And none.
+    await tester.tap(find.text('سایت‌های داخل یک کشور مستقیم باز شوند'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('خاموش'));
+    await tester.pumpAndSettle();
+    expect((control.settings['routing'] as Map)['direct'], ['private']);
+
+    await tester.scrollUntilVisible(
+      find.text('زبان گوشی'),
+      100,
+      scrollable: find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('زبان گوشی'));
+    await tester.pumpAndSettle();
+    for (final name in ['English', 'فارسی', '中文（简体）', 'Русский', 'Türkçe', 'العربية']) {
+      expect(find.text(name), findsOneWidget);
+    }
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
     expect(state.language, 'en');
-    await tester.scrollUntilVisible(find.text('Reach sites inside Iran directly'), -200);
-    expect(find.text('Reach sites inside Iran directly'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Reach sites inside a country directly'), -200);
+    expect(find.text('Reach sites inside a country directly'), findsOneWidget);
     expect(Directionality.of(tester.element(find.text('Settings').first)), TextDirection.ltr);
     await tester.scrollUntilVisible(find.textContaining('novra test'), 200);
     expect(find.textContaining('novra test'), findsOneWidget);
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
     expect(find.text('Not connected'), findsOneWidget);
+  });
+
+  testWidgets('a country chosen before by its old name is shown, and replaced', (tester) async {
+    final (control, _) = await start(
+      tester,
+      before: (c) => c.settings['routing'] = {
+        'direct': ['iran', 'private'],
+      },
+    );
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ایران\n'), findsOneWidget);
+    await tester.tap(find.text('سایت‌های داخل یک کشور مستقیم باز شوند'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('روسیه'));
+    await tester.pumpAndSettle();
+    expect((control.settings['routing'] as Map)['direct'], ['ru', 'private']);
+  });
+
+  testWidgets('an Xray routing is imported, its outbounds sent through profiles', (tester) async {
+    final (control, state) = await start(
+      tester,
+      before: (c) {
+        c.profiles.add({
+          'id': 'office',
+          'name': 'Office',
+          'chains': ['fake-o > direct'],
+        });
+      },
+    );
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('وارد کردن مسیریابی Xray'));
+    await tester.pumpAndSettle();
+    // Not JSON: said, and nothing changes.
+    await tester.enterText(find.byType(TextField), '{"routing": ');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('وارد کن'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('این پیکربندی Xray نیست'), findsOneWidget);
+    expect(state.ruleCount, 0);
+
+    const xray = '''{"outbounds": [{"tag": "proxy", "protocol": "vless"}, {"tag": "direct", "protocol": "freedom"},
+      {"tag": "block", "protocol": "blackhole"}],
+      "routing": {"rules": [{"inboundTag": ["api"], "outboundTag": "api"},
+        {"domain": ["geosite:cn"], "outboundTag": "direct"}, {"domain": ["domain:work.example"], "outboundTag": "office"}]}}''';
+    await tester.enterText(find.byType(TextField), xray);
+    await tester.pumpAndSettle();
+    // The outbounds that go through a tunnel, each to be given a profile.
+    expect(find.text('آنچه به «proxy» می‌رود'), findsOneWidget);
+    expect(find.text('آنچه به «office» می‌رود'), findsOneWidget);
+    expect(find.text('آنچه به «direct» می‌رود'), findsNothing);
+    expect(find.text('آنچه به «api» می‌رود'), findsNothing);
+    await tester.tap(find.text('پروفایلی که وصل است').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Office').last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('وارد کن'),
+      100,
+      scrollable: find.descendant(of: find.byType(XrayScreen), matching: find.byType(Scrollable)).first,
+    );
+    await tester.tap(find.text('وارد کن'));
+    await tester.pumpAndSettle();
+    expect(control.xrayAsked?['outbounds'], {'office': 'office'});
+    expect(control.xrayAsked?['apply'], true);
+    expect(find.text('۴ قاعده وارد شد.'), findsOneWidget);
+    expect(find.textContaining('rule 1 is left out'), findsOneWidget);
+    await tester.tap(find.text('بستن'));
+    await tester.pumpAndSettle();
+    expect(state.ruleCount, 4);
+    expect(find.text('۴ قاعده در کار است'), findsOneWidget);
+
+    // The rules taken away again.
+    await tester.tap(find.text('برداشتن قاعده‌ها'));
+    await tester.pumpAndSettle();
+    expect(state.ruleCount, 0);
+    expect((control.settings['routing'] as Map).containsKey('rules'), isFalse);
   });
 
   testWidgets('the experiment of several connections is set, and left out when it is off', (tester) async {
@@ -661,12 +792,31 @@ void main() {
     expect(state.masqueConnections, 1);
   });
 
-  testWidgets('the app speaks the phone\'s language if it can, and Persian if it cannot', (tester) async {
+  testWidgets('the app speaks the phone\'s language if it can, and English if it cannot', (tester) async {
     await start(tester, phone: const Locale('en', 'GB'));
     expect(find.text('Not connected'), findsOneWidget);
     await start(tester, phone: const Locale('sv', 'SE'));
     await tester.pumpAndSettle();
-    expect(find.text('وصل نیست'), findsOneWidget);
+    expect(find.text('Not connected'), findsOneWidget);
+    for (final (phone, idle, direction) in [
+      (const Locale('fa', 'IR'), 'وصل نیست', TextDirection.rtl),
+      (const Locale('zh', 'CN'), '未连接', TextDirection.ltr),
+      (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant', countryCode: 'TW'), '未连接', TextDirection.ltr),
+      (const Locale('ru', 'RU'), 'Не подключено', TextDirection.ltr),
+      (const Locale('tr', 'TR'), 'Bağlı değil', TextDirection.ltr),
+      (const Locale('ar', 'EG'), 'غير متصل', TextDirection.rtl),
+    ]) {
+      await start(tester, phone: phone);
+      await tester.pumpAndSettle();
+      expect(find.text(idle), findsOneWidget, reason: '$phone');
+      expect(Directionality.of(tester.element(find.text(idle))), direction, reason: '$phone');
+    }
+    // Chinese and Russian are drawn in the system's typeface, the rest in
+    // the app's.
+    expect(Theme.of(tester.element(find.text('غير متصل'))).textTheme.bodyMedium?.fontFamily, 'Vazirmatn');
+    await start(tester, phone: const Locale('ru', 'RU'));
+    await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(find.text('Не подключено'))).textTheme.bodyMedium?.fontFamily, isNot('Vazirmatn'));
     // What the user chose stands, whatever the phone speaks.
     final (_, _) = await start(tester, phone: const Locale('fa', 'IR'), before: (c) => c.prefs['language'] = 'en');
     await tester.pumpAndSettle();

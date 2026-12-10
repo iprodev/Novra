@@ -398,3 +398,57 @@ bool fasterWayFor(String chain) {
   final stages = stagesOf(chain);
   return stages.length == 2 && (stages[0] == 'warp-masque' || stages[0] == 'warp-masque-h2') && stages[1] == 'direct';
 }
+
+/// What reading an Xray routing came to: how many rules, and what Novra
+/// does differently from Xray.
+class XrayImport {
+  const XrayImport({required this.rules, this.warnings = const []});
+
+  factory XrayImport.fromJson(Map<String, Object?> json) {
+    final routing = (json['routing'] as Map?) ?? const {};
+    return XrayImport(
+      rules: (routing['rules'] as List?)?.length ?? 0,
+      warnings: [for (final w in (json['warnings'] as List? ?? const [])) '$w'],
+    );
+  }
+
+  final int rules;
+  final List<String> warnings;
+}
+
+/// The outbound tags of an Xray configuration that go through a tunnel:
+/// those whose protocol is not freedom or blackhole, and not named for
+/// either. Each may be sent through a profile of the user's. What is not
+/// JSON, or has no outbounds, has none.
+List<String> xrayTunnelTags(String text) {
+  Object? json;
+  try {
+    json = jsonDecode(text);
+  } on FormatException {
+    return const [];
+  }
+  final tags = <String>{};
+  void add(String tag, String protocol) {
+    if (tag.isEmpty || const {'freedom', 'blackhole'}.contains(protocol)) return;
+    if (const {'direct', 'freedom', 'bypass', 'block', 'blackhole', 'blocked', 'reject', 'adblock'}.contains(tag.toLowerCase())) return;
+    tags.add(tag);
+  }
+
+  if (json is Map) {
+    final protocols = <String, String>{};
+    for (final o in (json['outbounds'] as List? ?? const [])) {
+      if (o is Map) protocols['${o['tag'] ?? ''}'] = '${o['protocol'] ?? ''}'.toLowerCase();
+    }
+    protocols.forEach(add);
+    final routing = (json['routing'] as Map?) ?? json;
+    for (final r in (routing['rules'] as List? ?? const [])) {
+      // A rule about where traffic comes from is left out by the engine.
+      if (r is Map && const ['inboundTag', 'source', 'sourceIP', 'user', 'attrs', 'process'].any(r.containsKey)) continue;
+      if (r is Map && r['outboundTag'] is String) {
+        final tag = r['outboundTag'] as String;
+        add(tag, protocols[tag] ?? '');
+      }
+    }
+  }
+  return tags.toList();
+}

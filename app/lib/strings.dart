@@ -5,15 +5,32 @@ import 'package:material_ui/material_ui.dart';
 import 'jalali.dart';
 import 'models.dart';
 import 'platform.dart';
+import 'strings_ar.dart';
+import 'strings_ru.dart';
+import 'strings_tr.dart';
+import 'strings_zh.dart';
 
-/// The app's words, in Persian and in English.
+/// The app's words: in Persian, English, Chinese (simplified), Russian,
+/// Turkish and Arabic.
 abstract class S {
   const S();
 
   static S of(BuildContext context) => Localizations.of<S>(context, S)!;
 
   static const delegate = _Delegate();
-  static const locales = [Locale('fa'), Locale('en')];
+  static const locales = [Locale('fa'), Locale('en'), Locale('zh'), Locale('ru'), Locale('tr'), Locale('ar')];
+
+  /// Each language by its own name, in the order the settings list them.
+  static const languageNames = {'en': 'English', 'fa': 'فارسی', 'zh': '中文（简体）', 'ru': 'Русский', 'tr': 'Türkçe', 'ar': 'العربية'};
+
+  /// The locale the app speaks for a phone's: its language if it is one
+  /// of the app's, English otherwise.
+  static Locale resolve(Locale? phone) =>
+      locales.firstWhere((l) => l.languageCode == phone?.languageCode, orElse: () => const Locale('en'));
+
+  /// Whether a language is written in a script the app's own typeface
+  /// has; the others are drawn with the system's.
+  static bool ownTypeface(String languageCode) => !const {'zh', 'ru'}.contains(languageCode);
 
   // Navigation
   String get home;
@@ -157,8 +174,26 @@ abstract class S {
 
   // Settings
   String get routing;
-  String get iranDirect;
-  String get iranDirectBody;
+  String get countryDirect;
+  String get countryDirectBody;
+  String get off;
+  String get otherCountry;
+  String get countryCodeHint;
+  String get noSuchCountry;
+
+  /// A country's name, for the codes of [countries]; its code for others.
+  String countryName(String code);
+  String get importXray;
+  String get importXrayBody;
+  String get xrayHint;
+  String xrayOutbound(String tag);
+  String get connectedProfile;
+  String get importNow;
+  String rulesImported(int n);
+  String get differently;
+  String rulesInUse(int n);
+  String get removeRules;
+  String get notXray;
   String get localDirect;
   String get localDirectBody;
   String get nextConnection;
@@ -217,14 +252,28 @@ abstract class S {
   }
 }
 
+/// The countries the domestic bypass offers by name, in this order: where
+/// the internet is censored. Any other is chosen by its code.
+const countries = [
+  'ir', 'cn', 'ru', 'tm', 'tr', 'by', 'mm', 'vn', 'pk', 'eg', 'sa', 'ae', 'uz', 'kz', 'tj', //
+  'az', 'sy', 'iq', 'af', 'cu', 've', 'et', 'bd', 'qa', 'bh', 'om', 'kw', 'jo', 'dz', 'in',
+];
+
 class _Delegate extends LocalizationsDelegate<S> {
   const _Delegate();
 
   @override
-  bool isSupported(Locale locale) => locale.languageCode == 'fa' || locale.languageCode == 'en';
+  bool isSupported(Locale locale) => S.locales.any((l) => l.languageCode == locale.languageCode);
 
   @override
-  Future<S> load(Locale locale) async => locale.languageCode == 'fa' ? const SFa() : const SEn();
+  Future<S> load(Locale locale) async => switch (locale.languageCode) {
+    'fa' => const SFa(),
+    'zh' => const SZh(),
+    'ru' => const SRu(),
+    'tr' => const STr(),
+    'ar' => const SAr(),
+    _ => const SEn(),
+  };
 
   @override
   bool shouldReload(_Delegate old) => false;
@@ -252,6 +301,24 @@ const _stagesFa = {
   'tls': 'TLS، مثل یک وب‌سایت',
   'dns': 'تونل DNS',
   'direct': 'همین شبکه',
+};
+
+const _countriesEn = {
+  'ir': 'Iran', 'cn': 'China', 'ru': 'Russia', 'tm': 'Turkmenistan', 'tr': 'Türkiye', 'by': 'Belarus', //
+  'mm': 'Myanmar', 'vn': 'Vietnam', 'pk': 'Pakistan', 'eg': 'Egypt', 'sa': 'Saudi Arabia', //
+  'ae': 'United Arab Emirates', 'uz': 'Uzbekistan', 'kz': 'Kazakhstan', 'tj': 'Tajikistan', //
+  'az': 'Azerbaijan', 'sy': 'Syria', 'iq': 'Iraq', 'af': 'Afghanistan', 'cu': 'Cuba', 've': 'Venezuela', //
+  'et': 'Ethiopia', 'bd': 'Bangladesh', 'qa': 'Qatar', 'bh': 'Bahrain', 'om': 'Oman', 'kw': 'Kuwait', //
+  'jo': 'Jordan', 'dz': 'Algeria', 'in': 'India',
+};
+
+const _countriesFa = {
+  'ir': 'ایران', 'cn': 'چین', 'ru': 'روسیه', 'tm': 'ترکمنستان', 'tr': 'ترکیه', 'by': 'بلاروس', //
+  'mm': 'میانمار', 'vn': 'ویتنام', 'pk': 'پاکستان', 'eg': 'مصر', 'sa': 'عربستان سعودی', //
+  'ae': 'امارات متحده‌ی عربی', 'uz': 'ازبکستان', 'kz': 'قزاقستان', 'tj': 'تاجیکستان', //
+  'az': 'جمهوری آذربایجان', 'sy': 'سوریه', 'iq': 'عراق', 'af': 'افغانستان', 'cu': 'کوبا', 've': 'ونزوئلا', //
+  'et': 'اتیوپی', 'bd': 'بنگلادش', 'qa': 'قطر', 'bh': 'بحرین', 'om': 'عمان', 'kw': 'کویت', //
+  'jo': 'اردن', 'dz': 'الجزایر', 'in': 'هند',
 };
 
 class SEn extends S {
@@ -531,10 +598,43 @@ class SEn extends S {
   @override
   String get routing => 'What goes through the tunnel';
   @override
-  String get iranDirect => 'Reach sites inside Iran directly';
+  String get countryDirect => 'Reach sites inside a country directly';
   @override
-  String get iranDirectBody =>
-      'Banks and public services inside Iran refuse visitors from abroad. With this on, destinations inside Iran do not go through the tunnel.';
+  String get countryDirectBody =>
+      'Banks and public services often refuse visitors from abroad. Destinations inside the country chosen do not go through the tunnel.';
+  @override
+  String get off => 'Off';
+  @override
+  String get otherCountry => 'Another country';
+  @override
+  String get countryCodeHint => 'Its two-letter code, such as de';
+  @override
+  String get noSuchCountry => 'There is no list for this code.';
+  @override
+  String countryName(String code) => _countriesEn[code] ?? code.toUpperCase();
+  @override
+  String get importXray => 'Import an Xray routing';
+  @override
+  String get importXrayBody =>
+      'Paste an Xray configuration, whole or only its routing. Its rules take the place of the rules here, and what Novra cannot do as Xray would is said.';
+  @override
+  String get xrayHint => '{"routing": {"rules": [ … ]}}';
+  @override
+  String xrayOutbound(String tag) => 'What goes to “$tag”';
+  @override
+  String get connectedProfile => 'The profile connected';
+  @override
+  String get importNow => 'Import';
+  @override
+  String rulesImported(int n) => n == 1 ? 'One rule imported.' : '$n rules imported.';
+  @override
+  String get differently => 'What Novra does differently:';
+  @override
+  String rulesInUse(int n) => n == 1 ? 'One rule in use' : '$n rules in use';
+  @override
+  String get removeRules => 'Remove the rules';
+  @override
+  String get notXray => 'This is not an Xray configuration that can be read.';
   @override
   String get localDirect => 'Reach the local network directly';
   @override
@@ -849,10 +949,43 @@ class SFa extends S {
   @override
   String get routing => 'چه چیزی از تونل برود';
   @override
-  String get iranDirect => 'سایت‌های داخل ایران مستقیم باز شوند';
+  String get countryDirect => 'سایت‌های داخل یک کشور مستقیم باز شوند';
   @override
-  String get iranDirectBody =>
-      'بانک‌ها و سرویس‌های دولتی داخل ایران به بازدیدکننده‌ی خارجی جواب نمی‌دهند. با روشن بودن این گزینه، مقصدهای داخل ایران از تونل نمی‌روند.';
+  String get countryDirectBody =>
+      'بانک‌ها و سرویس‌های دولتی اغلب به بازدیدکننده‌ی خارجی جواب نمی‌دهند. مقصدهای داخل کشوری که انتخاب شده از تونل نمی‌روند.';
+  @override
+  String get off => 'خاموش';
+  @override
+  String get otherCountry => 'کشوری دیگر';
+  @override
+  String get countryCodeHint => 'کد دوحرفی‌اش، مثلاً de';
+  @override
+  String get noSuchCountry => 'برای این کد فهرستی نیست.';
+  @override
+  String countryName(String code) => _countriesFa[code] ?? code.toUpperCase();
+  @override
+  String get importXray => 'وارد کردن مسیریابی Xray';
+  @override
+  String get importXrayBody =>
+      'پیکربندی Xray را بچسبان، کامل یا فقط بخش مسیریابی‌اش را. قاعده‌هایش جای قاعده‌های این‌جا را می‌گیرند، و هر چه Novra نتواند مثل Xray انجام دهد گفته می‌شود.';
+  @override
+  String get xrayHint => '{"routing": {"rules": [ … ]}}';
+  @override
+  String xrayOutbound(String tag) => 'آنچه به «$tag» می‌رود';
+  @override
+  String get connectedProfile => 'پروفایلی که وصل است';
+  @override
+  String get importNow => 'وارد کن';
+  @override
+  String rulesImported(int n) => '${number('$n')} قاعده وارد شد.';
+  @override
+  String get differently => 'آنچه Novra جور دیگری انجام می‌دهد:';
+  @override
+  String rulesInUse(int n) => '${number('$n')} قاعده در کار است';
+  @override
+  String get removeRules => 'برداشتن قاعده‌ها';
+  @override
+  String get notXray => 'این پیکربندی Xray نیست، یا خوانده نمی‌شود.';
   @override
   String get localDirect => 'شبکه‌ی محلی مستقیم باشد';
   @override

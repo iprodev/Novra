@@ -17,6 +17,7 @@ class AppState extends ChangeNotifier {
 
   EngineStatus status = const EngineStatus();
   List<ProfileSummary> profiles = const [];
+
   /// The engine's version, as the engine says it.
   String version = '';
 
@@ -86,6 +87,27 @@ class AppState extends ChangeNotifier {
       ];
 
   bool directs(String list) => _direct.contains(list);
+
+  /// The country whose destinations are reached directly, by its code, or
+  /// "": the first country in the routing's direct lists. "iran", the old
+  /// name, is "ir".
+  String get directCountry {
+    for (final name in _direct) {
+      final code = name == 'iran' ? 'ir' : name;
+      if (_isCountry(code)) return code;
+    }
+    return '';
+  }
+
+  static bool _isCountry(String name) => RegExp(r'^[a-z]{2}$').hasMatch(name);
+
+  /// The routing's own rules, as many as there are: those an Xray routing
+  /// brought, for instance.
+  int get ruleCount => (((settings['routing'] as Map?)?['rules']) as List?)?.length ?? 0;
+
+  /// The codes of the countries the engine has a list for; empty until
+  /// asked for with [loadCountries].
+  List<String> engineCountries = const [];
 
   Future<void> load() async {
     _events ??= control.events.listen(_onEvent, onError: (Object _) {});
@@ -224,6 +246,56 @@ class AppState extends ChangeNotifier {
     final direct = _direct..remove(list);
     if (on) direct.add(list);
     routing['direct'] = direct;
+    settings['routing'] = routing;
+    notifyListeners();
+    await _putSettings();
+  }
+
+  /// Reaches the destinations of a country directly, by its code, in
+  /// place of any country before; "" for none. The other direct lists
+  /// stay as they are.
+  Future<void> setDirectCountry(String code) async {
+    final routing = Map<String, Object?>.from((settings['routing'] as Map?) ?? const {});
+    final direct = _direct..removeWhere((name) => name == 'iran' || _isCountry(name));
+    if (code.isNotEmpty) direct.insert(0, code);
+    routing['direct'] = direct;
+    settings['routing'] = routing;
+    notifyListeners();
+    await _putSettings();
+  }
+
+  /// Asks the engine which countries it has a list for, once.
+  Future<void> loadCountries() async {
+    if (engineCountries.isNotEmpty) return;
+    final info = ((await control.call('geo.info')) as Map).cast<String, Object?>();
+    engineCountries = [for (final code in (info['countries'] as List? ?? const [])) '$code'];
+    notifyListeners();
+  }
+
+  /// Reads an Xray configuration (or its routing section) into routing
+  /// rules: each of [outbounds] maps an outbound tag to a profile. Without
+  /// [apply] the settings stay as they are, and what would come of it is
+  /// returned; with it, the rules take the place of the routing's.
+  Future<XrayImport> importXray(String text, {Map<String, String> outbounds = const {}, bool apply = false}) async {
+    final result = ((await control.call('routing.import', {
+      'xray': text,
+      if (outbounds.isNotEmpty) 'outbounds': outbounds,
+      if (apply) 'apply': true,
+    })) as Map).cast<String, Object?>();
+    if (apply) {
+      settings = ((await control.call('settings.get')) as Map).cast<String, Object?>();
+      notifyListeners();
+    }
+    return XrayImport.fromJson(result);
+  }
+
+  /// Takes the routing's own rules away, and with them how names are
+  /// looked up for them; the direct lists stay.
+  Future<void> removeRules() async {
+    final routing = Map<String, Object?>.from((settings['routing'] as Map?) ?? const {});
+    routing.remove('rules');
+    routing.remove('domain_strategy');
+    routing.remove('default');
     settings['routing'] = routing;
     notifyListeners();
     await _putSettings();

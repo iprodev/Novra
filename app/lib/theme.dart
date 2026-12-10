@@ -2,6 +2,8 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import 'strings.dart';
+
 /// The palette. The names are the things the colours are taken from: the
 /// blue and the turquoise of glazed tiles, saffron, pomegranate.
 abstract final class Palette {
@@ -45,7 +47,11 @@ class Signal extends ThemeExtension<Signal> {
         );
 }
 
-ThemeData novraTheme(Brightness brightness) {
+ThemeData novraTheme(Brightness brightness, {bool ownTypeface = true}) {
+  // Vazirmatn draws Persian, Arabic and Latin; Chinese and Cyrillic are
+  // drawn with the system's typeface, whole, rather than letter by letter
+  // where Vazirmatn has none.
+  final font = ownTypeface ? 'Vazirmatn' : null;
   final dark = brightness == Brightness.dark;
   final scheme = dark
       ? const ColorScheme.dark(
@@ -98,7 +104,7 @@ ThemeData novraTheme(Brightness brightness) {
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
-    fontFamily: 'Vazirmatn',
+    fontFamily: font,
     scaffoldBackgroundColor: scheme.surface,
     extensions: [signal],
   );
@@ -120,14 +126,14 @@ ThemeData novraTheme(Brightness brightness) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(56),
-        textStyle: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 17, fontWeight: FontWeight.w700),
+        textStyle: TextStyle(fontFamily: font, fontSize: 17, fontWeight: FontWeight.w700),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(52),
-        textStyle: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 15, fontWeight: FontWeight.w600),
+        textStyle: TextStyle(fontFamily: font, fontSize: 15, fontWeight: FontWeight.w600),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
     ),
@@ -142,7 +148,7 @@ ThemeData novraTheme(Brightness brightness) {
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
-          fontFamily: 'Vazirmatn',
+          fontFamily: font,
           fontSize: 12.5,
           fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
           color: states.contains(WidgetState.selected) ? scheme.primary : scheme.onSurface.withValues(alpha: 0.7),
@@ -151,4 +157,12 @@ ThemeData novraTheme(Brightness brightness) {
     ),
     dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1),
   );
+}
+
+/// The app as its language draws it: with the system's typeface for the
+/// languages Vazirmatn has no letters for.
+Widget typefaceFor(BuildContext context, Widget? child) {
+  final code = Localizations.localeOf(context).languageCode;
+  if (S.ownTypeface(code)) return child ?? const SizedBox.shrink();
+  return Theme(data: novraTheme(Theme.of(context).brightness, ownTypeface: false), child: child ?? const SizedBox.shrink());
 }

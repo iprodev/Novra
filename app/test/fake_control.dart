@@ -37,6 +37,9 @@ class FakeControl implements Control {
   /// What the last profiles.put was asked with.
   Map<String, Object?>? putAsked;
 
+  /// What the last routing.import was asked with.
+  Map<String, Object?>? xrayAsked;
+
   /// What engine.faster answers, and what the speed test waits for
   /// before it answers, if anything.
   Map<String, Object?> fasterAnswer = {
@@ -167,6 +170,25 @@ class FakeControl implements Control {
         if (status['state'] != 'connected') throw ControlError(ControlError.busy, 'engine: not connected');
         await speedGate?.future;
         return _answer('engine.speed');
+      case 'geo.info':
+        return _answer('geo.info');
+      case 'routing.import':
+        final text = '${params!['xray']}';
+        try {
+          jsonDecode(text);
+        } on FormatException {
+          throw ControlError(-32602, 'xray: unexpected EOF');
+        }
+        xrayAsked = (_copy(params) as Map).cast<String, Object?>();
+        final answer = _answer('routing.import');
+        if (params['apply'] == true) {
+          final routing = Map<String, Object?>.from((settings['routing'] as Map?) ?? const {});
+          routing
+            ..remove('direct')
+            ..addAll(((answer['routing'] as Map).cast<String, Object?>()));
+          settings['routing'] = routing;
+        }
+        return answer;
       case 'engine.faster':
         if (status['state'] != 'connected') throw ControlError(ControlError.busy, 'engine: not connected');
         if (!fasterWayFor('${status['chain']}')) {

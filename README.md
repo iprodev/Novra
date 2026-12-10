@@ -2,7 +2,8 @@
 
 **English** · [فارسی](README.fa.md)
 
-Novra gets you onto the open internet from heavily censored networks — even
+Novra gets you onto the open internet from heavily censored networks — in
+China, Russia, Iran, Turkmenistan or wherever the internet is filtered — even
 during shutdowns when the only thing still leaving the country is DNS through
 domestic resolvers.
 
@@ -30,12 +31,14 @@ your apps
 ## The Android app
 
 The app is the engine with a screen, in
-Persian and English: one button to connect, the way the connection takes
+English, Persian, Chinese, Russian, Turkish and Arabic: one button to connect, the way the connection takes
 drawn stage by stage (while it connects, the way being tried), profiles
 from a link or a QR code (with the camera, from a picture, or a picture
 shared from another app) or made with WARP in the app, ways put in the
 order you choose, resolvers found from your own network for a DNS tunnel,
-sites inside Iran reached directly if you choose, a speed test through the
+sites inside your country reached directly if you choose, the routing of an
+Xray configuration brought over (each of its outbounds through a profile of
+yours), a speed test through the
 tunnel and, for WARP, a look for a faster way while connected, and a tile
 in the quick settings. It is a VPN app: the whole phone goes through the tunnel, or only
 the apps you choose, or all but them, with no root and no Termux.

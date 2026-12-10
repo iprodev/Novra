@@ -1,0 +1,357 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'models.dart';
+import 'platform.dart';
+import 'strings.dart';
+
+const _stages = {
+  'warp-wg': 'WARP（WireGuard）',
+  'warp-masque': 'WARP（MASQUE）',
+  'warp-masque-h2': 'WARP（MASQUE，HTTP/2）',
+  'relay': '中继服务器',
+  'socks5': 'SOCKS5 服务器',
+  'noise-kcp': '加密会话',
+  'tls': 'TLS，像一个网站',
+  'dns': 'DNS 隧道',
+  'direct': '本网络',
+};
+
+const _countries = {
+  'ir': '伊朗', 'cn': '中国', 'ru': '俄罗斯', 'tm': '土库曼斯坦', 'tr': '土耳其', 'by': '白俄罗斯', //
+  'mm': '缅甸', 'vn': '越南', 'pk': '巴基斯坦', 'eg': '埃及', 'sa': '沙特阿拉伯', 'ae': '阿联酋', //
+  'uz': '乌兹别克斯坦', 'kz': '哈萨克斯坦', 'tj': '塔吉克斯坦', 'az': '阿塞拜疆', 'sy': '叙利亚', //
+  'iq': '伊拉克', 'af': '阿富汗', 'cu': '古巴', 've': '委内瑞拉', 'et': '埃塞俄比亚', 'bd': '孟加拉国', //
+  'qa': '卡塔尔', 'bh': '巴林', 'om': '阿曼', 'kw': '科威特', 'jo': '约旦', 'dz': '阿尔及利亚', 'in': '印度',
+};
+
+/// The app's words in Chinese, simplified.
+class SZh extends S {
+  const SZh();
+
+  String get _device => onDesktop ? '电脑' : '手机';
+
+  @override
+  String get home => '首页';
+  @override
+  String get profiles => '配置';
+  @override
+  String get settings => '设置';
+  @override
+  String get log => '日志';
+
+  @override
+  String state(EngineState s) => switch (s) {
+    EngineState.idle => '未连接',
+    EngineState.connecting => '正在连接',
+    EngineState.connected => '已连接',
+    EngineState.reconnecting => '正在重新连接',
+    EngineState.disconnecting => '正在断开',
+    EngineState.failed => '无法连接',
+  };
+  @override
+  String get connect => '连接';
+  @override
+  String get disconnect => '断开';
+  @override
+  String get cancel => '取消';
+  @override
+  String get noProfile => '还没有配置';
+  @override
+  String get chooseProfile => '添加配置';
+  @override
+  String get thisPhone => '这台$_device';
+  @override
+  String get internet => '互联网';
+  @override
+  String get sent => '已发送';
+  @override
+  String get received => '已接收';
+  @override
+  String direct(String n) => '$n 个直接连接';
+  @override
+  String blocked(String n) => '$n 个已拒绝';
+  @override
+  String get vpnDenied => 'Novra 需要在这台手机上建立 VPN 的权限。';
+  @override
+  String get waitingTitle => '正在等待引擎';
+  @override
+  String get noEngine => 'Novra 的引擎作为这台电脑的服务运行，但它现在没有运行。安装后它会随电脑启动；要现在启动它：';
+  @override
+  String get notAllowed => '引擎只为 novra 组的用户服务，而这个用户还不在其中。要加入（无需重新登录）：';
+  @override
+  String get engineError => '引擎的回答不对：';
+  @override
+  String get tryAgain => '重试';
+  @override
+  String get engineGone => '引擎没有回应，几秒后会再试。';
+  @override
+  String stage(String type) => _stages[type] ?? type;
+  @override
+  String alsoTrying(int n) => '旁边还在尝试另外 $n 种方式。';
+  @override
+  String accountLeft(String left, String quota) => '$quota 中还剩 $left';
+  @override
+  String accountUsed(String used) => '已用 $used';
+  @override
+  String accountUntil(String date, int days) => '到 $date 为止，还剩 $days 天';
+  @override
+  String get accountEnded => '有效期已过';
+  @override
+  String refusal(String reason) => switch (reason) {
+    'expired' => '这个订阅已经到期。请联系给你链接的人续期。',
+    'used_up' => '这个订阅的流量已经用完。请联系给你链接的人增加流量。',
+    'disabled' => '这个订阅已被关闭。请联系给你链接的人。',
+    _ => '服务器拒绝了这个订阅。',
+  };
+  @override
+  String date(DateTime day) => '${day.year}年${day.month}月${day.day}日';
+
+  @override
+  String get noProfilesTitle => '还没有出路';
+  @override
+  String get noProfilesBody => '配置是通往互联网的一条路。粘贴别人给你的 novra:// 链接，或者创建一个免费的 WARP 配置。';
+  @override
+  String get pasteLink => '粘贴链接';
+  @override
+  String get makeWarp => '创建 WARP 配置';
+  @override
+  String get linkHint => 'novra://…';
+  @override
+  String get add => '添加';
+  @override
+  String get badLink => '这不是可以读取的 novra:// 链接。';
+  @override
+  String get warpTitle => '创建 WARP 配置';
+  @override
+  String get warpBody => '会在 Cloudflare WARP 注册一台新设备，使用它的配置保存在这台$_device上。继续即表示你接受 Cloudflare 的 WARP 服务条款。';
+  @override
+  String get make => '创建';
+  @override
+  String get makingWarp => '正在向 Cloudflare 注册…';
+  @override
+  String get copyLink => '复制链接';
+  @override
+  String get linkCopied => '链接已复制';
+  @override
+  String get linkIsSecret => '链接包含这个配置的密钥。只分享给应该使用它的人。';
+  @override
+  String get delete => '删除';
+  @override
+  String deleteQuestion(String name) => '删除“$name”？';
+  @override
+  String get used => '使用中';
+  @override
+  String added(String name) => '已添加“$name”';
+  @override
+  String get tries => '按顺序尝试';
+
+  @override
+  String get showQr => '显示二维码';
+  @override
+  String get qrBody => '用另一台手机上的 Novra 扫描。它包含这个配置的密钥：只给应该使用它的人看。';
+  @override
+  String get qrTooLong => '这个配置的链接太长，放不进一个二维码。请改为复制链接。';
+  @override
+  String get close => '关闭';
+  @override
+  String get scanQr => '扫描二维码';
+  @override
+  String get qrFromPicture => '从图片读取';
+  @override
+  String get scanPrompt => '把 Novra 配置的二维码放进取景框';
+  @override
+  String get noCamera => 'Novra 不能使用相机。请在手机设置中允许，或者从图片读取二维码。';
+  @override
+  String get noQrInPicture => '这张图片中读不到二维码。';
+  @override
+  String get noPictures => '这台手机上没有可以选择图片的应用。';
+  @override
+  String get notANovraQr => '这个二维码里没有 novra:// 链接。';
+
+  @override
+  String get findResolvers => '查找解析器';
+  @override
+  String get findResolversBody => 'Novra 从这个网络尝试这个配置的解析器和公共列表中的解析器，保留能承载其隧道的那些。找到的会排在配置的最前面。';
+  @override
+  String searchProgress(int done, int total, int found) => total == 0 ? '正在开始…' : '已尝试 $done / $total，找到 $found 个。';
+  @override
+  String searchFound(int n) => '找到 $n 个解析器。从现在起它们排在配置的最前面。';
+  @override
+  String get searchFailed => '从这个网络没有找到能承载隧道的解析器。可能是服务器已停止，或者它的域名被封锁。';
+  @override
+  String get searchStopped => '查找已停止。';
+  @override
+  String get searchBusy => '已经有一个查找在进行。';
+  @override
+  String get stop => '停止';
+  @override
+  String millis(int n) => '$n 毫秒';
+
+  @override
+  String get apps => '应用';
+  @override
+  String get appsTitle => '使用 Novra 的应用';
+  @override
+  String appsMode(AppsMode mode) => switch (mode) {
+    AppsMode.all => '所有应用',
+    AppsMode.only => '仅所选应用',
+    AppsMode.except => '除所选外的所有应用',
+  };
+  @override
+  String appsSummary(AppsMode mode, int chosen) => switch (mode) {
+    AppsMode.all => '所有应用都经过 Novra。',
+    AppsMode.only when chosen == 0 => '还没有选择应用，所以所有应用都经过 Novra。',
+    AppsMode.only => '只有 $chosen 个应用经过 Novra。',
+    AppsMode.except => '除了 $chosen 个应用，其他应用都经过 Novra。',
+  };
+  @override
+  String get appsNoneChosen => '没有选择应用时，所有应用都经过 Novra。';
+  @override
+  String get searchApps => '搜索应用';
+  @override
+  String get noApps => '没有找到应用。';
+  @override
+  String? appHint(String package) => switch (package) {
+    'com.google.android.gms' => '为许多应用传递通知',
+    'com.android.vending' => '下载和更新应用',
+    'com.android.providers.downloads' => '下载应用交给安卓的内容',
+    _ => null,
+  };
+
+  @override
+  String get orderOfWays => '方式';
+  @override
+  String get orderBody => 'Novra 按这个顺序尝试已开启的方式。某个方式在一个网络上连接成功后，下次在那里会先试它；你保存的新顺序会从头开始。关闭的方式会保留，但不会尝试。';
+  @override
+  String get wayOn => '尝试';
+  @override
+  String get oneWayOn => '至少要开启一种方式。';
+  @override
+  String get moveUp => '上移';
+  @override
+  String get moveDown => '下移';
+  @override
+  String get save => '保存';
+
+  @override
+  String get warpQrNote => '这是一台 WARP 设备：两台手机不能同时使用。要给另一台手机用，请新建一个 WARP 配置并分享那个。';
+  @override
+  String get searchZoneNote => '每个被尝试的解析器都会看到隧道的域名。';
+
+  @override
+  String get speedTest => '测速';
+  @override
+  String get fasterWay => '更快的方式';
+  @override
+  String get start => '开始';
+  @override
+  String get again => '再测一次';
+  @override
+  String get failed => '没有成功';
+  @override
+  String get speedTitle => '隧道内的速度';
+  @override
+  String get speedBody => '先测量一个小请求需要多久，然后通过隧道向 Cloudflare 的测速服务下载最多 8 秒、上传最多 6 秒。最多使用 90 MB 流量。';
+  @override
+  String get speedWorking => '正在测量…大约 20 秒。';
+  @override
+  String get download => '下载';
+  @override
+  String get upload => '上传';
+  @override
+  String get latency => '延迟';
+  @override
+  String mbit(int bps) => '${megabits(bps)} Mbit/s';
+  @override
+  String speedMoved(String bytes, String colo) => colo.isEmpty ? '使用了 $bytes 流量。' : '使用了 $bytes 流量。Cloudflare 数据中心：$colo。';
+  @override
+  String get fasterTitle => '通往 WARP 的更快方式';
+  @override
+  String get fasterBody => 'Novra 测量 WARP 通过当前方式和它的其他地址回应得有多快，并换到明显更快的一个。届时通过隧道打开的连接会重新开始。最多半分钟。';
+  @override
+  String get fasterWorking => '正在测量…最多半分钟。';
+  @override
+  String fasterMoved(int fromMs, int toMs) =>
+      fromMs == 0 ? '已换到一种 WARP 在 ${millis(toMs)} 内回应的方式。' : '已换到更快的方式：WARP 在 ${millis(toMs)} 内回应，而不是 ${millis(fromMs)}。';
+  @override
+  String fasterNotUsed(int ms) => '有一种更快的方式回应了（${millis(ms)}），但无法通过它建立连接。保留当前方式。';
+  @override
+  String fasterNone(int tried) => '其他 $tried 种方式都没有回应。保留当前方式。';
+  @override
+  String fasterStayed(int ms, int tried, int answered) => '当前方式是最快的：WARP 在 ${millis(ms)} 内回应。其他 $tried 种方式中有 $answered 种回应，但都没有明显更快。';
+  @override
+  String get compareAgain => '再测一次速度来比较。';
+
+  @override
+  String get routing => '哪些流量走隧道';
+  @override
+  String get countryDirect => '直接访问某个国家境内的网站';
+  @override
+  String get countryDirectBody => '银行和公共服务常常拒绝境外访问。所选国家境内的目的地不走隧道。';
+  @override
+  String get off => '关闭';
+  @override
+  String get otherCountry => '其他国家';
+  @override
+  String get countryCodeHint => '两个字母的代码，例如 de';
+  @override
+  String get noSuchCountry => '这个代码没有对应的列表。';
+  @override
+  String countryName(String code) => _countries[code] ?? code.toUpperCase();
+  @override
+  String get importXray => '导入 Xray 路由';
+  @override
+  String get importXrayBody => '粘贴 Xray 配置，完整的或只有路由部分。它的规则会取代这里的规则，Novra 无法像 Xray 那样处理的地方会说明。';
+  @override
+  String get xrayHint => '{"routing": {"rules": [ … ]}}';
+  @override
+  String xrayOutbound(String tag) => '发往“$tag”的流量';
+  @override
+  String get connectedProfile => '当前连接的配置';
+  @override
+  String get importNow => '导入';
+  @override
+  String rulesImported(int n) => '已导入 $n 条规则。';
+  @override
+  String get differently => 'Novra 的不同处理：';
+  @override
+  String rulesInUse(int n) => '正在使用 $n 条规则';
+  @override
+  String get removeRules => '移除规则';
+  @override
+  String get notXray => '这不是可以读取的 Xray 配置。';
+  @override
+  String get localDirect => '直接访问本地网络';
+  @override
+  String get localDirectBody => '打印机、路由器和你自己 Wi-Fi 上的其他设备。';
+  @override
+  String get nextConnection => '下次连接时生效。';
+  @override
+  String get language => '语言';
+  @override
+  String get systemLanguage => onDesktop ? '跟随系统' : '跟随手机';
+  @override
+  String get about => '关于';
+  @override
+  String get aboutBody => 'Novra 是自由软件，采用 GNU Affero 通用公共许可证第 3 版或更高版本。它不会把关于你的任何信息发送到任何地方。';
+  @override
+  String get version => '版本';
+  @override
+  String get engine => '引擎';
+  @override
+  String get experimental => '实验功能';
+  @override
+  String get masqueConnections => 'WARP over HTTP/2 的多个连接';
+  @override
+  String get masqueConnectionsBody => '把 WARP over MASQUE（HTTP/2）的隧道分散到这么多个 TCP 连接上，在限制每个连接速度的网络上可能有帮助。Cloudflare 可能只保留一个；那样就保持一个。下次连接时生效。';
+
+  @override
+  String get emptyLog => '还没有内容。引擎连接时做的事会显示在这里。';
+  @override
+  String get copyAll => '全部复制';
+  @override
+  String get logCopied => '日志已复制';
+
+  @override
+  String get somethingWrong => '没有成功';
+}

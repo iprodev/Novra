@@ -2,8 +2,8 @@
 
 The app on a Linux computer, with the engine as the system's service. It
 does what the Android app does — one button to connect, the way drawn stage
-by stage, profiles from a link or made with WARP, sites inside Iran reached
-directly if you choose — for the whole computer's traffic.
+by stage, profiles from a link or made with WARP, sites inside your country
+reached directly if you choose — for the whole computer's traffic.
 
 ## Installing
 

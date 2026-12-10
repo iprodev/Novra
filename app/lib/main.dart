@@ -115,9 +115,9 @@ class _StarterState extends State<Starter> {
       darkTheme: novraTheme(Brightness.dark),
       locale: state.language.isEmpty ? null : Locale(state.language),
       supportedLocales: S.locales,
-      localeResolutionCallback: (system, supported) =>
-          supported.firstWhere((l) => l.languageCode == system?.languageCode, orElse: () => supported.first),
+      localeResolutionCallback: (system, _) => S.resolve(system),
       localizationsDelegates: const [S.delegate, ...GlobalMaterialLocalizations.delegates],
+      builder: typefaceFor,
       home: _error == null
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : Waiting(error: _error!, trying: _trying, onTry: _try),

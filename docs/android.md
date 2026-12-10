@@ -9,7 +9,7 @@ only an Android app can.
 ## How it fits together
 
 ```
- Flutter (app/lib)                      the screens, in Persian and English
+ Flutter (app/lib)                      the screens, in six languages
      │  MethodChannel "novra/control"   call(method, params) → the control API
      │  EventChannel  "novra/events"    the engine's events
  Kotlin (app/android)
@@ -98,6 +98,31 @@ true` on its chain, core v0.29.0) is kept and not tried, and is left out of
 what the profile's tile lists; the dialog keeps at least one on. A way is
 named by what it is: the WARP exit, or how a Novra server is reached ("TLS,
 as a web site", "DNS tunnel"), not by the relay above it.
+
+## Languages, countries and Xray's routing
+
+The screens speak English, Persian, Chinese (simplified), Russian, Turkish
+and Arabic (`strings.dart`, `strings_zh.dart`, `strings_ru.dart`,
+`strings_tr.dart`, `strings_ar.dart`; Persian and Arabic right to left). The
+phone's language is taken if it is one of these, English otherwise; any
+other can be chosen in the settings. Vazirmatn draws Persian, Arabic, Turkish
+and English; Chinese and Russian are drawn whole in the phone's own
+typeface, since Vazirmatn has no letters for them. Dates are in the Solar
+Hijri calendar in Persian, and the Gregorian in the others. The notification
+says its few words in all six.
+
+Novra is not for one country. The settings choose a country whose sites are
+reached directly — thirty where the internet is censored by name (Iran,
+China, Russia, Turkmenistan, Türkiye, Belarus, Myanmar, …), any other by its
+two-letter code, which the engine checks it has a list for (`geo.info`);
+the routing's `direct` gets the code (`ir`, `cn`), in place of the country
+before, and `iran` from before is read as `ir`. "Import an Xray routing"
+takes an Xray configuration, whole or its routing section, pasted in; each
+of its outbounds that goes through a tunnel (not `freedom` or `blackhole`)
+can be sent through one of the user's profiles, or the one connected; the
+engine reads it (`routing.import` with `apply`) and the app says how many
+rules came of it and what Novra does differently from Xray. The rules in use
+are counted in the settings, and can be removed.
 
 ## A Novra server's users
 
