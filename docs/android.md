@@ -90,7 +90,10 @@ resolver tried sees the tunnel's domain, which the dialog says.
 A profile with more than one way has "Order of ways": the ways are put in
 another order and the profile written back whole (`profiles.get`, then
 `profiles.put` with `replace`), so that an older WARP profile can try
-MASQUE first without being made again.
+MASQUE first without being made again. The engine then forgets which way
+connected on each network (since core v0.28.0), so the new order is what
+is tried; until then the way that had connected on a network went first
+there whatever the order.
 
 ## How fast it is, and a faster way
 

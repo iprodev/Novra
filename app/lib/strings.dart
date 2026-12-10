@@ -407,7 +407,7 @@ class SEn extends S {
   String get orderOfWays => 'Order of ways';
   @override
   String get orderBody =>
-      'Novra tries the ways in this order. On a network where one connected before, that one goes first.';
+      'Novra tries the ways in this order. Once one connects on a network, it goes first there the next time; a new order you save starts again from that order.';
   @override
   String get moveUp => 'Move up';
   @override
@@ -701,7 +701,7 @@ class SFa extends S {
   String get orderOfWays => 'ترتیب راه‌ها';
   @override
   String get orderBody =>
-      'Novra راه‌ها را به همین ترتیب امتحان می‌کند. در شبکه‌ای که قبلاً یکی از آن‌ها وصل شده، اول همان امتحان می‌شود.';
+      'Novra راه‌ها را به همین ترتیب امتحان می‌کند. راهی که در یک شبکه وصل شود، دفعه‌ی بعد در همان شبکه اول امتحان می‌شود؛ ترتیب تازه‌ای که ذخیره کنی، دوباره از همان ترتیب شروع می‌کند.';
   @override
   String get moveUp => 'بالاتر';
   @override
