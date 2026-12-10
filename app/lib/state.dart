@@ -208,9 +208,13 @@ class AppState extends ChangeNotifier {
     return _added(result);
   }
 
-  /// Registers a WARP device and stores its profile.
+  /// Registers a WARP device and stores its profile. MASQUE comes first:
+  /// where WireGuard is filtered, as in Iran, a device left on its
+  /// WireGuard key would need the API, which may not be reachable either,
+  /// to move to MASQUE; the other way round only where WireGuard gets
+  /// through.
   Future<ProfileSummary> makeWarp() async {
-    final result = (await control.call('warp.register', const {}) as Map).cast<String, Object?>();
+    final result = (await control.call('warp.register', const {'masque_first': true}) as Map).cast<String, Object?>();
     return _added(result);
   }
 

@@ -79,7 +79,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('«WARP» افزوده شد'), findsOneWidget);
     expect(state.chosen, 'warp');
-    expect(find.textContaining('به ترتیب امتحان می‌کند:\nWARP با WireGuard\nWARP با MASQUE\nWARP با MASQUE (HTTP/2)'), findsOneWidget);
+    // MASQUE first: where WireGuard is filtered, the device is already
+    // on the key that works.
+    expect(control.warpAsked, {'masque_first': true});
+    expect(find.textContaining('به ترتیب امتحان می‌کند:\nWARP با MASQUE\nWARP با MASQUE (HTTP/2)\nWARP با WireGuard'), findsOneWidget);
   });
 
   testWidgets('connecting shows the way that is taken, and disconnecting ends it', (tester) async {

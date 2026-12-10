@@ -26,6 +26,9 @@ class FakeControl implements Control {
   String? opened;
   bool denyVpn = false;
   bool warpDown = false;
+
+  /// What the last warp.register was asked with.
+  Map<String, Object?>? warpAsked;
   // Events are delivered as they are sent, so that a test sees what an
   // event did without waiting for it.
   final _events = StreamController<Map<String, Object?>>.broadcast(sync: true);
@@ -58,10 +61,12 @@ class FakeControl implements Control {
         return _add(link.substring('novra://'.length), 'relay > noise-kcp > dns > dns');
       case 'warp.register':
         if (warpDown) throw ControlError(-32603, 'warp: the API did not answer');
-        final added = _add('warp', 'warp-wg > direct');
-        (profiles.last['chains'] as List)
-          ..add('warp-masque > direct')
-          ..add('warp-masque-h2 > direct');
+        warpAsked = params;
+        final ways = params?['masque_first'] == true
+            ? ['warp-masque > direct', 'warp-masque-h2 > direct', 'warp-wg > direct']
+            : ['warp-wg > direct', 'warp-masque > direct', 'warp-masque-h2 > direct'];
+        final added = _add('warp', ways.first);
+        (profiles.last['chains'] as List).addAll(ways.skip(1));
         profiles.last['name'] = 'WARP';
         return {...added, 'name': 'WARP'};
       case 'profiles.delete':
