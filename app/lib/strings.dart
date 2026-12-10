@@ -6,22 +6,33 @@ import 'jalali.dart';
 import 'models.dart';
 import 'platform.dart';
 import 'strings_ar.dart';
+import 'strings_ckb.dart';
 import 'strings_ru.dart';
 import 'strings_tr.dart';
 import 'strings_zh.dart';
 
 /// The app's words: in Persian, English, Chinese (simplified), Russian,
-/// Turkish and Arabic.
+/// Turkish, Arabic and Central Kurdish (Sorani).
 abstract class S {
   const S();
 
   static S of(BuildContext context) => Localizations.of<S>(context, S)!;
 
   static const delegate = _Delegate();
-  static const locales = [Locale('fa'), Locale('en'), Locale('zh'), Locale('ru'), Locale('tr'), Locale('ar')];
+
+  /// What the app is given for its words: its own, and Flutter's for the
+  /// few of Flutter's a screen shows (copy, paste, a back button's name)
+  /// and the direction a language is written in. Flutter has none for
+  /// Sorani, which gets Persian ones: written right to left, as it is.
+  static final delegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    ...GlobalMaterialLocalizations.delegates,
+    for (final d in GlobalMaterialLocalizations.delegates) _Borrowed(d),
+  ];
+  static const locales = [Locale('fa'), Locale('en'), Locale('zh'), Locale('ru'), Locale('tr'), Locale('ar'), Locale('ckb')];
 
   /// Each language by its own name, in the order the settings list them.
-  static const languageNames = {'en': 'English', 'fa': 'فارسی', 'zh': '中文（简体）', 'ru': 'Русский', 'tr': 'Türkçe', 'ar': 'العربية'};
+  static const languageNames = {'en': 'English', 'fa': 'فارسی', 'zh': '中文（简体）', 'ru': 'Русский', 'tr': 'Türkçe', 'ar': 'العربية', 'ckb': 'کوردی (سۆرانی)'};
 
   /// The locale the app speaks for a phone's: its language if it is one
   /// of the app's, English otherwise.
@@ -272,11 +283,31 @@ class _Delegate extends LocalizationsDelegate<S> {
     'ru' => const SRu(),
     'tr' => const STr(),
     'ar' => const SAr(),
+    'ckb' => const SCkb(),
     _ => const SEn(),
   };
 
   @override
   bool shouldReload(_Delegate old) => false;
+}
+
+/// One of Flutter's delegates, giving Sorani what it gives Persian.
+class _Borrowed extends LocalizationsDelegate<Object?> {
+  const _Borrowed(this.of);
+
+  final LocalizationsDelegate<dynamic> of;
+
+  @override
+  Type get type => of.type;
+
+  @override
+  bool isSupported(Locale locale) => locale.languageCode == 'ckb';
+
+  @override
+  Future<Object?> load(Locale locale) => of.load(const Locale('fa'));
+
+  @override
+  bool shouldReload(_Borrowed old) => false;
 }
 
 const _stagesEn = {
@@ -287,6 +318,9 @@ const _stagesEn = {
   'socks5': 'SOCKS5 server',
   'noise-kcp': 'Encrypted session',
   'tls': 'TLS, as a web site',
+  'reality': 'Reality, as a real web site',
+  'cdn': 'WebSocket through a CDN',
+  'quic': 'QUIC over UDP',
   'dns': 'DNS tunnel',
   'direct': 'This network',
 };
@@ -299,6 +333,9 @@ const _stagesFa = {
   'socks5': 'سرور SOCKS5',
   'noise-kcp': 'نشست رمزشده',
   'tls': 'TLS، مثل یک وب‌سایت',
+  'reality': 'Reality، مثل یک سایت واقعی',
+  'cdn': 'وب‌سوکت از راه CDN',
+  'quic': 'QUIC روی UDP',
   'dns': 'تونل DNS',
   'direct': 'همین شبکه',
 };

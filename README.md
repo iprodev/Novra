@@ -31,7 +31,7 @@ your apps
 ## The Android app
 
 The app is the engine with a screen, in
-English, Persian, Chinese, Russian, Turkish and Arabic: one button to connect, the way the connection takes
+English, Persian, Chinese, Russian, Turkish, Arabic and Kurdish (Sorani): one button to connect, the way the connection takes
 drawn stage by stage (while it connects, the way being tried), profiles
 from a link or a QR code (with the camera, from a picture, or a picture
 shared from another app) or made with WARP in the app, ways put in the

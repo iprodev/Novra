@@ -116,7 +116,7 @@ class _StarterState extends State<Starter> {
       locale: state.language.isEmpty ? null : Locale(state.language),
       supportedLocales: S.locales,
       localeResolutionCallback: (system, _) => S.resolve(system),
-      localizationsDelegates: const [S.delegate, ...GlobalMaterialLocalizations.delegates],
+      localizationsDelegates: S.delegates,
       builder: typefaceFor,
       home: _error == null
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))

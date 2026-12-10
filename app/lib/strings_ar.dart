@@ -12,6 +12,9 @@ const _stages = {
   'socks5': 'خادم SOCKS5',
   'noise-kcp': 'جلسة مشفّرة',
   'tls': 'TLS، كأنه موقع ويب',
+  'reality': 'Reality، كأنه موقع حقيقي',
+  'cdn': 'WebSocket عبر CDN',
+  'quic': 'QUIC عبر UDP',
   'dns': 'نفق DNS',
   'direct': 'هذه الشبكة',
 };

@@ -5,12 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novra/models.dart';
 import 'package:novra/strings.dart';
 import 'package:novra/strings_ar.dart';
+import 'package:novra/strings_ckb.dart';
 import 'package:novra/strings_ru.dart';
 import 'package:novra/strings_tr.dart';
 import 'package:novra/strings_zh.dart';
 
 void main() {
-  const languages = <String, S>{'en': SEn(), 'fa': SFa(), 'zh': SZh(), 'ru': SRu(), 'tr': STr(), 'ar': SAr()};
+  const languages = <String, S>{'en': SEn(), 'fa': SFa(), 'zh': SZh(), 'ru': SRu(), 'tr': STr(), 'ar': SAr(), 'ckb': SCkb()};
 
   test('every language has a name for each country offered, and each stage', () {
     for (final MapEntry(key: code, value: s) in languages.entries) {
@@ -18,7 +19,7 @@ void main() {
         expect(s.countryName(country), isNot(country.toUpperCase()), reason: '$code: $country');
       }
       expect(s.countryName('de'), 'DE', reason: code);
-      for (final stage in ['warp-wg', 'warp-masque', 'warp-masque-h2', 'relay', 'socks5', 'noise-kcp', 'tls', 'dns', 'direct']) {
+      for (final stage in ['warp-wg', 'warp-masque', 'warp-masque-h2', 'relay', 'socks5', 'noise-kcp', 'tls', 'reality', 'cdn', 'quic', 'dns', 'direct']) {
         expect(s.stage(stage), isNot(stage), reason: '$code: $stage');
       }
       expect(s.state(EngineState.idle), isNotEmpty);
@@ -26,10 +27,11 @@ void main() {
   });
 
   test('the languages the app speaks, and English for the others', () {
-    expect(S.locales.map((l) => l.languageCode), ['fa', 'en', 'zh', 'ru', 'tr', 'ar']);
+    expect(S.locales.map((l) => l.languageCode), ['fa', 'en', 'zh', 'ru', 'tr', 'ar', 'ckb']);
     expect(S.languageNames.keys.toSet(), S.locales.map((l) => l.languageCode).toSet());
     expect(S.resolve(const Locale('zh', 'TW')), const Locale('zh'));
     expect(S.resolve(const Locale('ar', 'MA')), const Locale('ar'));
+    expect(S.resolve(const Locale('ckb', 'IQ')), const Locale('ckb'));
     expect(S.resolve(const Locale('de', 'DE')), const Locale('en'));
     expect(S.resolve(null), const Locale('en'));
     expect(
@@ -48,7 +50,10 @@ void main() {
     expect(const SRu().date(day), '10 декабря 2026 г.');
     expect(const STr().date(day), '10 Aralık 2026');
     expect(const SAr().date(day), '10 ديسمبر 2026');
-    // Persian keeps its own calendar and digits.
+    // Sorani has the Arabic-Indic digits, Persian its own calendar and digits.
+    expect(const SCkb().date(day), '١٠ی کانوونی یەکەمی ٢٠٢٦');
+    expect(const SCkb().bytes(1536), '١٫٥ کیلۆبایت');
+    expect(const SCkb().alsoTrying(2), '٢ ڕێگای تریش لە تەنیشتیەوە تاقی دەکرێتەوە.');
     expect(const SFa().date(day), contains('۱۴۰۵'));
     expect(const SRu().bytes(1536), '1,5 КБ');
     expect(const STr().bytes(1536), '1,5 KB');

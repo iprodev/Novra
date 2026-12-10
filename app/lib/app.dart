@@ -29,7 +29,7 @@ class NovraApp extends StatelessWidget {
         locale: state.language.isEmpty ? null : Locale(state.language),
         supportedLocales: S.locales,
         localeResolutionCallback: (phone, _) => S.resolve(phone),
-        localizationsDelegates: const [S.delegate, ...GlobalMaterialLocalizations.delegates],
+        localizationsDelegates: S.delegates,
         builder: typefaceFor,
         home: Shell(state: state),
       ),

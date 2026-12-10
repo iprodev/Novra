@@ -101,15 +101,18 @@ as a web site", "DNS tunnel"), not by the relay above it.
 
 ## Languages, countries and Xray's routing
 
-The screens speak English, Persian, Chinese (simplified), Russian, Turkish
-and Arabic (`strings.dart`, `strings_zh.dart`, `strings_ru.dart`,
-`strings_tr.dart`, `strings_ar.dart`; Persian and Arabic right to left). The
-phone's language is taken if it is one of these, English otherwise; any
-other can be chosen in the settings. Vazirmatn draws Persian, Arabic, Turkish
-and English; Chinese and Russian are drawn whole in the phone's own
+The screens speak English, Persian, Chinese (simplified), Russian, Turkish,
+Arabic and Central Kurdish, Sorani (`strings.dart`, `strings_zh.dart`,
+`strings_ru.dart`, `strings_tr.dart`, `strings_ar.dart`, `strings_ckb.dart`;
+Persian, Arabic and Sorani right to left). The phone's language is taken if
+it is one of these, English otherwise; any other can be chosen in the
+settings. Flutter has no words of its own for Sorani (copy, paste, a back
+button's name), so a Sorani screen has its Persian ones. Vazirmatn draws
+Persian, Arabic, Sorani, Turkish and English; Chinese and Russian are drawn whole in the phone's own
 typeface, since Vazirmatn has no letters for them. Dates are in the Solar
-Hijri calendar in Persian, and the Gregorian in the others. The notification
-says its few words in all six.
+Hijri calendar in Persian, and the Gregorian in the others, with the
+Arabic-Indic digits in Sorani. The notification says its few words in all
+seven.
 
 Novra is not for one country. The settings choose a country whose sites are
 reached directly — thirty where the internet is censored by name (Iran,

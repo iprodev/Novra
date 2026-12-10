@@ -12,6 +12,9 @@ const _stages = {
   'socks5': 'Сервер SOCKS5',
   'noise-kcp': 'Зашифрованный сеанс',
   'tls': 'TLS, как веб-сайт',
+  'reality': 'Reality, как настоящий сайт',
+  'cdn': 'WebSocket через CDN',
+  'quic': 'QUIC поверх UDP',
   'dns': 'DNS-туннель',
   'direct': 'Эта сеть',
 };

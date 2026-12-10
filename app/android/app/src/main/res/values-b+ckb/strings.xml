@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_connection">پەیوەندی</string>
+    <string name="state_connecting">پەیوەست دەبێت</string>
+    <string name="state_connected">پەیوەستە</string>
+    <string name="action_disconnect">بیپچڕێنە</string>
+</resources>

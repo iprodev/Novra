@@ -12,6 +12,9 @@ const _stages = {
   'socks5': 'SOCKS5 服务器',
   'noise-kcp': '加密会话',
   'tls': 'TLS，像一个网站',
+  'reality': 'Reality，像一个真实的网站',
+  'cdn': '经 CDN 的 WebSocket',
+  'quic': '基于 UDP 的 QUIC',
   'dns': 'DNS 隧道',
   'direct': '本网络',
 };

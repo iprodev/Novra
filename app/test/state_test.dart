@@ -62,7 +62,7 @@ void main() {
         expect(s.stage(stage), isNot(stage), reason: 'the stage $stage has no name');
       }
       // A stage this app has not heard of is shown as it is called.
-      expect(s.stage('quic'), 'quic');
+      expect(s.stage('hysteria'), 'hysteria');
     }
   });
 

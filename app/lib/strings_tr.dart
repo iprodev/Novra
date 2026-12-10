@@ -12,6 +12,9 @@ const _stages = {
   'socks5': 'SOCKS5 sunucusu',
   'noise-kcp': 'Şifreli oturum',
   'tls': 'TLS, bir web sitesi gibi',
+  'reality': 'Reality, gerçek bir web sitesi gibi',
+  'cdn': 'CDN üzerinden WebSocket',
+  'quic': 'UDP üzerinden QUIC',
   'dns': 'DNS tüneli',
   'direct': 'Bu ağ',
 };

@@ -804,6 +804,7 @@ void main() {
       (const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant', countryCode: 'TW'), '未连接', TextDirection.ltr),
       (const Locale('ru', 'RU'), 'Не подключено', TextDirection.ltr),
       (const Locale('tr', 'TR'), 'Bağlı değil', TextDirection.ltr),
+      (const Locale('ckb', 'IQ'), 'پەیوەست نییە', TextDirection.rtl),
       (const Locale('ar', 'EG'), 'غير متصل', TextDirection.rtl),
     ]) {
       await start(tester, phone: phone);
@@ -814,6 +815,13 @@ void main() {
     // Chinese and Russian are drawn in the system's typeface, the rest in
     // the app's.
     expect(Theme.of(tester.element(find.text('غير متصل'))).textTheme.bodyMedium?.fontFamily, 'Vazirmatn');
+    // Flutter has no words of its own for Sorani: it is given Persian
+    // ones, and the Persian direction.
+    await start(tester, phone: const Locale('ckb', 'IQ'));
+    await tester.pumpAndSettle();
+    final sorani = tester.element(find.text('پەیوەست نییە'));
+    expect(MaterialLocalizations.of(sorani).copyButtonLabel, 'کپی کردن');
+    expect(Theme.of(sorani).textTheme.bodyMedium?.fontFamily, 'Vazirmatn');
     await start(tester, phone: const Locale('ru', 'RU'));
     await tester.pumpAndSettle();
     expect(Theme.of(tester.element(find.text('Не подключено'))).textTheme.bodyMedium?.fontFamily, isNot('Vazirmatn'));
