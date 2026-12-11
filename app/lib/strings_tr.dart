@@ -15,8 +15,16 @@ const _stages = {
   'reality': 'Reality, gerçek bir web sitesi gibi',
   'cdn': 'CDN üzerinden WebSocket',
   'quic': 'UDP üzerinden QUIC',
+  'xhttp': 'HTTP/2 üzerinden XHTTP',
+  'ssh': 'SSH, uzaktan oturum gibi',
   'dns': 'DNS tüneli',
   'direct': 'Bu ağ',
+};
+
+const _forms = {
+  'whole': 'el sıkışma tek parça',
+  'pieces': 'el sıkışma parça parça',
+  'sni': 'ad küçük parçalarda',
 };
 
 const _countries = {
@@ -91,7 +99,7 @@ class STr extends S {
   @override
   String get engineGone => 'Motor yanıt vermiyor; birkaç saniye sonra yeniden denenecek.';
   @override
-  String stage(String type) => _stages[type] ?? type;
+  String stage(String type) => stageWithForm(type, _stages, _forms);
   @override
   String alsoTrying(int n) => n == 1 ? 'Yanında bir yol daha deneniyor.' : 'Yanında $n yol daha deneniyor.';
   @override

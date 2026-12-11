@@ -15,8 +15,16 @@ const _stages = {
   'reality': 'Reality, как настоящий сайт',
   'cdn': 'WebSocket через CDN',
   'quic': 'QUIC поверх UDP',
+  'xhttp': 'XHTTP поверх HTTP/2',
+  'ssh': 'SSH, как удалённый вход',
   'dns': 'DNS-туннель',
   'direct': 'Эта сеть',
+};
+
+const _forms = {
+  'whole': 'рукопожатие целиком',
+  'pieces': 'рукопожатие по частям',
+  'sni': 'имя мелкими частями',
 };
 
 const _countries = {
@@ -97,7 +105,7 @@ class SRu extends S {
   @override
   String get engineGone => 'Движок не отвечает; через несколько секунд будет новая попытка.';
   @override
-  String stage(String type) => _stages[type] ?? type;
+  String stage(String type) => stageWithForm(type, _stages, _forms);
   @override
   String alsoTrying(int n) =>
       n == 1 ? 'Рядом пробуется ещё один способ.' : 'Рядом пробуется ещё $n ${_plural(n, 'способ', 'способа', 'способов')}.';

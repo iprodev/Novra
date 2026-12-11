@@ -323,6 +323,15 @@ class _Borrowed extends LocalizationsDelegate<Object?> {
   bool shouldReload(_Borrowed old) => false;
 }
 
+/// A stage's name, with the form of its handshake where the chain says it
+/// ("tls:pieces"): sent whole, in pieces, or with the name in tiny pieces.
+String stageWithForm(String type, Map<String, String> stages, Map<String, String> forms) {
+  final at = type.indexOf(':');
+  if (at < 0) return stages[type] ?? type;
+  final kind = type.substring(0, at), form = type.substring(at + 1);
+  return '${stages[kind] ?? kind} (${forms[form] ?? form})';
+}
+
 const _stagesEn = {
   'warp-wg': 'WARP over WireGuard',
   'warp-masque': 'WARP over MASQUE',
@@ -334,8 +343,16 @@ const _stagesEn = {
   'reality': 'Reality, as a real web site',
   'cdn': 'WebSocket through a CDN',
   'quic': 'QUIC over UDP',
+  'xhttp': 'XHTTP over HTTP/2',
+  'ssh': 'SSH, as a remote login',
   'dns': 'DNS tunnel',
   'direct': 'This network',
+};
+
+const _formsEn = {
+  'whole': 'handshake whole',
+  'pieces': 'handshake in pieces',
+  'sni': 'name in tiny pieces',
 };
 
 const _stagesFa = {
@@ -349,8 +366,16 @@ const _stagesFa = {
   'reality': 'Reality، مثل یک سایت واقعی',
   'cdn': 'وب‌سوکت از راه CDN',
   'quic': 'QUIC روی UDP',
+  'xhttp': 'XHTTP روی HTTP/2',
+  'ssh': 'SSH، مثل ورود از راه دور',
   'dns': 'تونل DNS',
   'direct': 'همین شبکه',
+};
+
+const _formsFa = {
+  'whole': 'دست‌دادن یکجا',
+  'pieces': 'دست‌دادن تکه‌تکه',
+  'sni': 'نام در تکه‌های ریز',
 };
 
 const _countriesEn = {
@@ -431,7 +456,7 @@ class SEn extends S {
   @override
   String get engineGone => 'The engine is not answering; it is tried again in a few seconds.';
   @override
-  String stage(String type) => _stagesEn[type] ?? type;
+  String stage(String type) => stageWithForm(type, _stagesEn, _formsEn);
   @override
   String alsoTrying(int n) => n == 1 ? 'One more way is being tried beside it.' : '$n more ways are being tried beside it.';
   @override
@@ -810,7 +835,7 @@ class SFa extends S {
   @override
   String get engineGone => 'موتور جواب نمی‌دهد؛ چند ثانیه‌ی دیگر دوباره امتحان می‌شود.';
   @override
-  String stage(String type) => _stagesFa[type] ?? type;
+  String stage(String type) => stageWithForm(type, _stagesFa, _formsFa);
   @override
   String alsoTrying(int n) => '${number('$n')} راه دیگر هم کنارش امتحان می‌شود.';
   @override

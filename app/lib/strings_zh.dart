@@ -15,8 +15,16 @@ const _stages = {
   'reality': 'Reality，像一个真实的网站',
   'cdn': '经 CDN 的 WebSocket',
   'quic': '基于 UDP 的 QUIC',
+  'xhttp': '基于 HTTP/2 的 XHTTP',
+  'ssh': 'SSH，像远程登录',
   'dns': 'DNS 隧道',
   'direct': '本网络',
+};
+
+const _forms = {
+  'whole': '握手完整发送',
+  'pieces': '握手分段发送',
+  'sni': '域名拆成小段',
 };
 
 const _countries = {
@@ -88,7 +96,7 @@ class SZh extends S {
   @override
   String get engineGone => '引擎没有回应，几秒后会再试。';
   @override
-  String stage(String type) => _stages[type] ?? type;
+  String stage(String type) => stageWithForm(type, _stages, _forms);
   @override
   String alsoTrying(int n) => '旁边还在尝试另外 $n 种方式。';
   @override

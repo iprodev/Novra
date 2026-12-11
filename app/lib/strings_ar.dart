@@ -15,8 +15,16 @@ const _stages = {
   'reality': 'Reality، كأنه موقع حقيقي',
   'cdn': 'WebSocket عبر CDN',
   'quic': 'QUIC عبر UDP',
+  'xhttp': 'XHTTP عبر HTTP/2',
+  'ssh': 'SSH، كأنه دخول عن بُعد',
   'dns': 'نفق DNS',
   'direct': 'هذه الشبكة',
+};
+
+const _forms = {
+  'whole': 'المصافحة دفعة واحدة',
+  'pieces': 'المصافحة على أجزاء',
+  'sni': 'الاسم في أجزاء صغيرة',
 };
 
 const _countries = {
@@ -89,7 +97,7 @@ class SAr extends S {
   @override
   String get engineGone => 'المحرّك لا يجيب؛ ستُعاد المحاولة بعد ثوانٍ.';
   @override
-  String stage(String type) => _stages[type] ?? type;
+  String stage(String type) => stageWithForm(type, _stages, _forms);
   @override
   String alsoTrying(int n) => n == 1 ? 'تُجرَّب طريقة أخرى إلى جانبها.' : 'تُجرَّب إلى جانبها طرق أخرى: $n.';
   @override

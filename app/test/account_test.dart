@@ -51,5 +51,9 @@ void main() {
     expect(wayOf(['warp-masque', 'relay', 'noise-kcp', 'dns', 'dns']), 'warp-masque');
     expect(wayOf(['socks5', 'direct']), 'socks5');
     expect(wayOf([]), '');
+    expect(wayOf(['relay', 'tls:pieces', 'direct']), 'tls:pieces');
+    expect(wayOf(['relay', 'xhttp:sni', 'direct']), 'xhttp:sni');
+    expect(wayOf(['relay', 'ssh', 'direct']), 'ssh');
+    expect(wayOf(['relay', 'reality:whole', 'direct']), 'reality:whole');
   });
 }

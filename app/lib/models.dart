@@ -170,8 +170,10 @@ class ProfileSummary {
 String wayOf(List<String> stages) {
   if (stages.isEmpty) return '';
   if (stages.first.startsWith('warp-')) return stages.first;
-  for (final name in const ['tls', 'dns']) {
-    if (stages.contains(name)) return name;
+  // The way in a server is reached by, with the form of its handshake
+  // where it has one ("tls:pieces").
+  for (final stage in stages) {
+    if (const {'tls', 'reality', 'cdn', 'xhttp', 'ssh', 'quic', 'dns'}.contains(stage.split(':').first)) return stage;
   }
   return stages.first;
 }

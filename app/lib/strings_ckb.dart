@@ -15,8 +15,16 @@ const _stages = {
   'reality': 'Reality، وەک ماڵپەڕێکی ڕاستەقینە',
   'cdn': 'WebSocket لە ڕێگەی CDN',
   'quic': 'QUIC بەسەر UDP',
+  'xhttp': 'XHTTP لەسەر HTTP/2',
+  'ssh': 'SSH، وەک چوونەژوورەوە لە دوورەوە',
   'dns': 'تونێلی DNS',
   'direct': 'ئەم تۆڕە',
+};
+
+const _forms = {
+  'whole': 'تەوقەکردن بە یەکجار',
+  'pieces': 'تەوقەکردن پارچە پارچە',
+  'sni': 'ناو لە پارچەی ورددا',
 };
 
 const _countries = {
@@ -91,7 +99,7 @@ class SCkb extends S {
   @override
   String get engineGone => 'بزوێنەر وەڵام ناداتەوە؛ دوای چەند چرکەیەک دووبارە هەوڵ دەدرێتەوە.';
   @override
-  String stage(String type) => _stages[type] ?? type;
+  String stage(String type) => stageWithForm(type, _stages, _forms);
   @override
   String alsoTrying(int n) => '${number('$n')} ڕێگای تریش لە تەنیشتیەوە تاقی دەکرێتەوە.';
   @override
