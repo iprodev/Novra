@@ -39,8 +39,9 @@ order you choose, resolvers found from your own network for a DNS tunnel,
 sites inside your country reached directly if you choose, the routing of an
 Xray configuration brought over (each of its outbounds through a profile of
 yours), a speed test through the
-tunnel and, for WARP, a look for a faster way while connected, and a tile
-in the quick settings. It is a VPN app: the whole phone goes through the tunnel, or only
+tunnel and, for WARP, a look for a faster way while connected, a
+connection that goes on when the way under it is cut or the phone changes
+network (with a Novra server), and a tile in the quick settings. It is a VPN app: the whole phone goes through the tunnel, or only
 the apps you choose, or all but them, with no root and no Termux.
 
 Take

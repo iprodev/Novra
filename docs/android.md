@@ -170,6 +170,13 @@ the operator the phone is registered with (`mobile 432-11`: country and
 network codes, read with no permission), since a mobile network gives
 another address at each connection.
 
+With a Novra server of core v0.32.0 or later (NovraServer v0.21.0), a
+change of network, or a way cut by a censor, does not end what is open: the
+session goes on over the same way once the phone is back, or over the next
+way the engine finds, and a download, a call or an SSH login carries on
+after a pause. The server keeps a session for 3 minutes without a way, the
+phone 2. WARP profiles and older servers start again as before.
+
 ## What the app keeps, and where
 
 Profiles, settings and the memory of which way connected are files in the
