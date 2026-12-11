@@ -92,6 +92,8 @@ class SZh extends S {
   @override
   String alsoTrying(int n) => '旁边还在尝试另外 $n 种方式。';
   @override
+  String extraWays(int n, {required bool split}) => split ? '同时经由 ${n + 1} 条通道。' : '另有 $n 条通道保持就绪。';
+  @override
   String accountLeft(String left, String quota) => '$quota 中还剩 $left';
   @override
   String accountUsed(String used) => '已用 $used';
@@ -347,6 +349,24 @@ class SZh extends S {
   String get masqueConnections => 'WARP over HTTP/2 的多个连接';
   @override
   String get masqueConnectionsBody => '把 WARP over MASQUE（HTTP/2）的隧道分散到这么多个 TCP 连接上，在限制每个连接速度的网络上可能有帮助。Cloudflare 可能只保留一个；那样就保持一个。下次连接时生效。';
+  @override
+  String get waysHeading => '到 Novra 服务器的通道';
+  @override
+  String get waysBody => '当 Novra 服务器有多个入口（TLS、QUIC、reality…）时，如何承载到它的连接。下次连接时生效。';
+  @override
+  String get waysOne => '单一';
+  @override
+  String get waysStandby => '备用';
+  @override
+  String get waysSplit => '分流';
+  @override
+  String get waysOneBody => '一次只用一条通道。它停止时会另找一条，需要几秒钟。';
+  @override
+  String get waysStandbyBody => '另有一条通道保持就绪，正在使用的通道停止时立即接替。会多用一点流量和电量。';
+  @override
+  String get waysSplitBody => '流量同时走多条通道：在某些网络上更快，一条通道停止时也不会中断。更耗电。';
+  @override
+  String get waysMost => '同时几条通道';
 
   @override
   String get emptyLog => '还没有内容。引擎连接时做的事会显示在这里。';

@@ -76,6 +76,46 @@ class SettingsScreen extends StatelessWidget {
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AppsScreen(state: state))),
             ),
           ],
+          heading(s.waysHeading),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(24, 4, 24, 0),
+            child: Text(s.waysBody, style: theme.textTheme.bodySmall),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            child: SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: 'one', label: Text(s.waysOne)),
+                ButtonSegment(value: 'standby', label: Text(s.waysStandby)),
+                ButtonSegment(value: 'split', label: Text(s.waysSplit)),
+              ],
+              selected: {state.waysMode},
+              onSelectionChanged: (chosen) => state.setWays(chosen.first, state.waysMost),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 4),
+            child: Text(switch (state.waysMode) {
+              'one' => s.waysOneBody,
+              'split' => s.waysSplitBody,
+              _ => s.waysStandbyBody,
+            }, style: theme.textTheme.bodySmall),
+          ),
+          if (state.waysMode != 'one') ...[
+            ListTile(contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 4, 16, 0), title: Text(s.waysMost)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              child: SegmentedButton<int>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final n in const [2, 3, 4]) ButtonSegment(value: n, label: Text(s.number('$n'))),
+                ],
+                selected: {state.waysMost},
+                onSelectionChanged: (chosen) => state.setWays(state.waysMode, chosen.first),
+              ),
+            ),
+          ],
           heading(s.experimental),
           ListTile(
             contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 4, 16, 0),

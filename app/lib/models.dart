@@ -29,6 +29,7 @@ class EngineStatus {
     this.name = '',
     this.chain = '',
     this.trying = const [],
+    this.extra = const [],
     this.error = '',
     this.sent = 0,
     this.received = 0,
@@ -45,6 +46,9 @@ class EngineStatus {
         chain: '${json['chain'] ?? ''}',
         trying: [
           for (final c in (json['trying'] is List ? json['trying'] as List : const [])) '$c',
+        ],
+        extra: [
+          for (final c in (json['extra'] is List ? json['extra'] as List : const [])) '$c',
         ],
         error: '${json['error'] ?? ''}',
         sent: _int(json['bytes_sent']),
@@ -66,6 +70,10 @@ class EngineStatus {
   /// order and in the form of [chain]: the ways that do not get in each
   /// other's way are tried side by side.
   final List<String> trying;
+
+  /// The other chains that carry the session beside [chain], to a Novra
+  /// server that is carried over several ways at once.
+  final List<String> extra;
   final String error;
   final int sent;
   final int received;
@@ -88,6 +96,7 @@ class EngineStatus {
         name: name,
         chain: chain,
         trying: trying,
+        extra: extra,
         error: error,
         sent: other.sent,
         received: other.received,

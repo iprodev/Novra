@@ -41,7 +41,8 @@ Xray configuration brought over (each of its outbounds through a profile of
 yours), a speed test through the
 tunnel and, for WARP, a look for a faster way while connected, a
 connection that goes on when the way under it is cut or the phone changes
-network (with a Novra server), and a tile in the quick settings. It is a VPN app: the whole phone goes through the tunnel, or only
+network (with a Novra server, which can also carry it over a second way kept
+ready, or over several at once), and a tile in the quick settings. It is a VPN app: the whole phone goes through the tunnel, or only
 the apps you choose, or all but them, with no root and no Termux.
 
 Take
@@ -87,8 +88,10 @@ endpoints that work, routing rules, a tunnel device for the whole system.
 
 A DNS tunnel needs a server outside the censored network:
 [NovraServer](https://github.com/iprodev/NovraServer) says how to run one and how to make the `novra://`
-links its users paste into the app. A WARP profile needs no server; the app
-makes one itself.
+links its users paste into the app;
+[NovraPanel](https://github.com/iprodev/NovraPanel) manages the users of
+several such servers from one web page. A WARP profile needs no server; the
+app makes one itself.
 
 ## Documentation
 

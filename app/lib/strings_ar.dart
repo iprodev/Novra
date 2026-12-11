@@ -93,6 +93,12 @@ class SAr extends S {
   @override
   String alsoTrying(int n) => n == 1 ? 'تُجرَّب طريقة أخرى إلى جانبها.' : 'تُجرَّب إلى جانبها طرق أخرى: $n.';
   @override
+  String extraWays(int n, {required bool split}) => split
+      ? 'محمول عبر ${n + 1} طرق معًا.'
+      : n == 1
+          ? 'يُبقى طريق آخر جاهزًا.'
+          : 'تُبقى طرق أخرى جاهزة: $n.';
+  @override
   String accountLeft(String left, String quota) => 'تبقّى $left من $quota';
   @override
   String accountUsed(String used) => 'استُخدم $used';
@@ -362,6 +368,24 @@ class SAr extends S {
   @override
   String get masqueConnectionsBody =>
       'يوزّع نفق WARP عبر MASQUE (HTTP/2) على هذا العدد من اتصالات TCP، وقد يفيد ذلك على شبكة تبطّئ كل اتصال. قد تُبقي Cloudflare اتصالًا واحدًا فقط؛ عندها يبقى على واحد. يسري في الاتصال التالي.';
+  @override
+  String get waysHeading => 'الطرق إلى خادم Novra';
+  @override
+  String get waysBody => 'كيف يُحمل الاتصال بخادم Novra حين تكون له عدة طرق دخول (TLS وQUIC وreality…). يسري في الاتصال التالي.';
+  @override
+  String get waysOne => 'واحد';
+  @override
+  String get waysStandby => 'احتياطي';
+  @override
+  String get waysSplit => 'توزيع';
+  @override
+  String get waysOneBody => 'طريق واحد في كل مرة. إن توقف يُبحث عن غيره، وهذا يستغرق بضع ثوانٍ.';
+  @override
+  String get waysStandbyBody => 'يُبقى طريق آخر جاهزًا ويحلّ محلّ الطريق المستخدم فورًا إن توقف. يستهلك بيانات وبطارية أكثر قليلًا.';
+  @override
+  String get waysSplitBody => 'تمر الحركة عبر عدة طرق معًا: أسرع على بعض الشبكات، ولا يتوقف شيء حين يتوقف طريق. يستهلك بطارية أكثر.';
+  @override
+  String get waysMost => 'كم طريقًا معًا';
 
   @override
   String get emptyLog => 'لا شيء بعد. ما يفعله المحرّك أثناء الاتصال يظهر هنا.';

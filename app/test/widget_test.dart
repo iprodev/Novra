@@ -131,6 +131,13 @@ void main() {
     control.setState('connected', chain: 'warp-masque > direct');
     await tester.pump();
     expect(tester.widget<RouteView>(find.byType(RouteView)).stops[1], 'WARP با MASQUE');
+    expect(find.textContaining('آماده نگه داشته می‌شود'), findsNothing);
+    // A Novra server's session, with a way kept ready beside the one drawn.
+    control.setState('connected', chain: 'relay > tls > direct', extra: ['relay > quic > direct']);
+    await tester.pump();
+    expect(find.text('۱ راه دیگر آماده نگه داشته می‌شود.'), findsOneWidget);
+    control.setState('connected', chain: 'warp-masque > direct');
+    await tester.pump();
 
     await tester.tap(find.widgetWithText(OutlinedButton, 'قطع کن'));
     await tester.pumpAndSettle();
@@ -790,6 +797,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(control.settings.containsKey('experimental'), isFalse);
     expect(state.masqueConnections, 1);
+  });
+
+  testWidgets('the ways to a Novra server are set, and the engine\'s defaults left out', (tester) async {
+    final (control, state) = await start(tester);
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    final settings = find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('تقسیم'), 100, scrollable: settings);
+    await tester.pumpAndSettle();
+    expect(state.waysMode, 'standby');
+    expect(state.waysMost, 2);
+    expect(find.textContaining('همان لحظه جایش را می‌گیرد'), findsOneWidget);
+    await tester.tap(find.text('تقسیم'));
+    await tester.pumpAndSettle();
+    expect(control.settings['ways'], {'mode': 'split'});
+    expect(find.textContaining('هم‌زمان روی چند راه می‌رود'), findsOneWidget);
+    final most = find.descendant(of: find.byType(SegmentedButton<int>).first, matching: find.text('۳'));
+    await tester.scrollUntilVisible(most, 100, scrollable: settings);
+    await tester.tap(most);
+    await tester.pumpAndSettle();
+    expect(control.settings['ways'], {'mode': 'split', 'most': 3});
+    expect(state.waysMost, 3);
+    await tester.scrollUntilVisible(find.text('یکی'), -100, scrollable: settings);
+    await tester.drag(settings, const Offset(0, 150));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('یکی'));
+    await tester.pumpAndSettle();
+    expect(control.settings['ways'], {'mode': 'one'});
+    expect(find.text('چند راه هم‌زمان'), findsNothing);
+    await tester.tap(find.text('آماده'));
+    await tester.pumpAndSettle();
+    expect(control.settings.containsKey('ways'), isFalse);
+    expect(state.waysMode, 'standby');
   });
 
   testWidgets('the app speaks the phone\'s language if it can, and English if it cannot', (tester) async {

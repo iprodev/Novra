@@ -78,6 +78,10 @@ abstract class S {
   /// That n more ways are being tried beside the one drawn.
   String alsoTrying(int n);
 
+  /// That n more ways carry the session too: kept ready, or carrying it
+  /// beside the one drawn.
+  String extraWays(int n, {required bool split});
+
   /// What the server said of the user's account: what is left of the
   /// quota, or what was used where there is none; and until when.
   String accountLeft(String left, String quota);
@@ -217,6 +221,15 @@ abstract class S {
   String get experimental;
   String get masqueConnections;
   String get masqueConnectionsBody;
+  String get waysHeading;
+  String get waysBody;
+  String get waysOne;
+  String get waysStandby;
+  String get waysSplit;
+  String get waysOneBody;
+  String get waysStandbyBody;
+  String get waysSplitBody;
+  String get waysMost;
 
   // Log
   String get emptyLog;
@@ -421,6 +434,12 @@ class SEn extends S {
   String stage(String type) => _stagesEn[type] ?? type;
   @override
   String alsoTrying(int n) => n == 1 ? 'One more way is being tried beside it.' : '$n more ways are being tried beside it.';
+  @override
+  String extraWays(int n, {required bool split}) => split
+      ? 'Carried over ${n + 1} ways at once.'
+      : n == 1
+          ? 'One more way is kept ready.'
+          : '$n more ways are kept ready.';
   @override
   String accountLeft(String left, String quota) => '$left left of $quota';
   @override
@@ -698,6 +717,27 @@ class SEn extends S {
   @override
   String get masqueConnectionsBody =>
       'Spreads the tunnel of WARP over MASQUE (HTTP/2) over this many TCP connections, which can help on a network that slows each connection down. Cloudflare may keep only one; then it stays on one. Takes effect the next time you connect.';
+  @override
+  String get waysHeading => 'Ways to a Novra server';
+  @override
+  String get waysBody =>
+      'How a connection to a Novra server is carried when the server has several ways in (TLS, QUIC, reality…). Takes effect the next time you connect.';
+  @override
+  String get waysOne => 'One';
+  @override
+  String get waysStandby => 'Standby';
+  @override
+  String get waysSplit => 'Split';
+  @override
+  String get waysOneBody => 'One way at a time. If it stops, another is found, which takes a few seconds.';
+  @override
+  String get waysStandbyBody =>
+      'One more way is kept ready and takes over at once if the way in use stops. Uses a little more data and battery.';
+  @override
+  String get waysSplitBody =>
+      'The traffic goes over several ways at once: faster on some networks, and nothing stops when one way does. Uses more battery.';
+  @override
+  String get waysMost => 'How many ways at once';
 
   @override
   String get emptyLog => 'Nothing yet. What the engine does while connecting shows up here.';
@@ -773,6 +813,9 @@ class SFa extends S {
   String stage(String type) => _stagesFa[type] ?? type;
   @override
   String alsoTrying(int n) => '${number('$n')} راه دیگر هم کنارش امتحان می‌شود.';
+  @override
+  String extraWays(int n, {required bool split}) =>
+      split ? 'هم‌زمان روی ${number('${n + 1}')} راه.' : '${number('$n')} راه دیگر آماده نگه داشته می‌شود.';
   @override
   String accountLeft(String left, String quota) => '$left از $quota باقی مانده';
   @override
@@ -1049,6 +1092,26 @@ class SFa extends S {
   @override
   String get masqueConnectionsBody =>
       'تونل WARP با MASQUE (HTTP/2) را روی این تعداد اتصال TCP پخش می‌کند، که در شبکه‌ای که سرعت هر اتصال را پایین می‌آورد می‌تواند کمک کند. ممکن است Cloudflare فقط یک اتصال نگه دارد؛ آن وقت روی یکی می‌ماند. از اتصال بعدی اثر می‌کند.';
+  @override
+  String get waysHeading => 'راه‌ها به سرور نورا';
+  @override
+  String get waysBody => 'وقتی سرور نورا چند راه ورود دارد (TLS، QUIC، reality…)، اتصال به آن چطور برده شود. از اتصال بعدی اثر می‌کند.';
+  @override
+  String get waysOne => 'یکی';
+  @override
+  String get waysStandby => 'آماده';
+  @override
+  String get waysSplit => 'تقسیم';
+  @override
+  String get waysOneBody => 'هر بار یک راه. اگر از کار بیفتد، راه دیگری پیدا می‌شود که چند ثانیه طول می‌کشد.';
+  @override
+  String get waysStandbyBody =>
+      'یک راه دیگر آماده نگه داشته می‌شود و اگر راهِ در کار از کار بیفتد، همان لحظه جایش را می‌گیرد. کمی داده و باتری بیشتر مصرف می‌کند.';
+  @override
+  String get waysSplitBody =>
+      'ترافیک هم‌زمان روی چند راه می‌رود: در بعضی شبکه‌ها سریع‌تر است، و با از کار افتادن یک راه چیزی نمی‌ایستد. باتری بیشتری مصرف می‌کند.';
+  @override
+  String get waysMost => 'چند راه هم‌زمان';
 
   @override
   String get emptyLog => 'هنوز چیزی نیست. کارهایی که موتور هنگام وصل شدن می‌کند این‌جا دیده می‌شود.';

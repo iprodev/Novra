@@ -412,6 +412,35 @@ class AppState extends ChangeNotifier {
     return FasterResult.fromJson((result as Map).cast<String, Object?>());
   }
 
+  /// How a session with a Novra server is carried over its ways: "one",
+  /// "standby" (the engine's default) or "split".
+  String get waysMode {
+    final m = (settings['ways'] as Map?)?['mode'];
+    return m is String && const {'one', 'standby', 'split'}.contains(m) ? m : 'standby';
+  }
+
+  /// How many ways carry a session at once, with standby or split: 2
+  /// unless the settings say more.
+  int get waysMost {
+    final n = (settings['ways'] as Map?)?['most'];
+    return n is num && n >= 2 ? n.toInt().clamp(2, 4) : 2;
+  }
+
+  /// Sets how a session with a Novra server is carried, from the next
+  /// connection. The engine's defaults are left unsaid.
+  Future<void> setWays(String mode, int most) async {
+    final ways = <String, Object?>{};
+    if (mode != 'standby') ways['mode'] = mode;
+    if (mode != 'one' && most > 2) ways['most'] = most.clamp(2, 4);
+    if (ways.isEmpty) {
+      settings.remove('ways');
+    } else {
+      settings['ways'] = ways;
+    }
+    notifyListeners();
+    await _putSettings();
+  }
+
   /// How many connections WARP over MASQUE over HTTP/2 spreads over, as
   /// the settings say: 1 unless they say more.
   int get masqueConnections {

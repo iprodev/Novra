@@ -97,6 +97,11 @@ class HomeScreen extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(s.alsoTrying(trying.length - 1), style: theme.textTheme.bodyMedium),
                 ),
+              if (status.state == EngineState.connected && status.extra.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(s.extraWays(status.extra.length, split: state.waysMode == 'split'), style: theme.textTheme.bodyMedium),
+                ),
               const SizedBox(height: 20),
               Expanded(
                 child: stages.isEmpty

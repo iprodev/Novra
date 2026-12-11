@@ -95,6 +95,12 @@ class STr extends S {
   @override
   String alsoTrying(int n) => n == 1 ? 'Yanında bir yol daha deneniyor.' : 'Yanında $n yol daha deneniyor.';
   @override
+  String extraWays(int n, {required bool split}) => split
+      ? 'Aynı anda ${n + 1} yoldan taşınıyor.'
+      : n == 1
+          ? 'Bir yol daha hazır tutuluyor.'
+          : '$n yol daha hazır tutuluyor.';
+  @override
   String accountLeft(String left, String quota) => '$quota kotadan $left kaldı';
   @override
   String accountUsed(String used) => '$used kullanıldı';
@@ -372,6 +378,27 @@ class STr extends S {
   @override
   String get masqueConnectionsBody =>
       'MASQUE (HTTP/2) ile WARP tünelini bu kadar TCP bağlantısına yayar; bu, her bağlantıyı yavaşlatan bir ağda yardımcı olabilir. Cloudflare yalnızca birini tutabilir; o zaman tek bağlantıda kalır. Bir sonraki bağlantıda geçerli olur.';
+  @override
+  String get waysHeading => 'Novra sunucusuna yollar';
+  @override
+  String get waysBody =>
+      'Birden çok girişi (TLS, QUIC, reality…) olan bir Novra sunucusuna bağlantının nasıl taşınacağı. Bir sonraki bağlantıda geçerli olur.';
+  @override
+  String get waysOne => 'Tek';
+  @override
+  String get waysStandby => 'Yedekli';
+  @override
+  String get waysSplit => 'Bölünmüş';
+  @override
+  String get waysOneBody => 'Bir seferde bir yol. Durursa başka biri bulunur; bu birkaç saniye sürer.';
+  @override
+  String get waysStandbyBody =>
+      'Bir yol daha hazır tutulur ve kullanılan yol durursa hemen yerini alır. Biraz daha fazla veri ve pil kullanır.';
+  @override
+  String get waysSplitBody =>
+      'Trafik aynı anda birkaç yoldan gider: bazı ağlarda daha hızlıdır ve bir yol durduğunda hiçbir şey durmaz. Daha fazla pil kullanır.';
+  @override
+  String get waysMost => 'Aynı anda kaç yol';
 
   @override
   String get emptyLog => 'Henüz bir şey yok. Motorun bağlanırken yaptıkları burada görünür.';

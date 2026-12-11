@@ -102,6 +102,12 @@ class SRu extends S {
   String alsoTrying(int n) =>
       n == 1 ? 'Рядом пробуется ещё один способ.' : 'Рядом пробуется ещё $n ${_plural(n, 'способ', 'способа', 'способов')}.';
   @override
+  String extraWays(int n, {required bool split}) => split
+      ? 'Идёт по ${n + 1} путям сразу.'
+      : n == 1
+          ? 'Ещё один путь держится наготове.'
+          : 'Ещё путей наготове: $n.';
+  @override
   String accountLeft(String left, String quota) => 'Осталось $left из $quota';
   @override
   String accountUsed(String used) => 'Использовано $used';
@@ -382,6 +388,27 @@ class SRu extends S {
   @override
   String get masqueConnectionsBody =>
       'Распределяет туннель WARP через MASQUE (HTTP/2) по стольким TCP-соединениям, что может помочь в сети, которая замедляет каждое соединение. Cloudflare может оставить только одно; тогда оно остаётся одним. Вступает в силу при следующем подключении.';
+  @override
+  String get waysHeading => 'Пути к серверу Novra';
+  @override
+  String get waysBody =>
+      'Как идёт соединение с сервером Novra, у которого несколько входов (TLS, QUIC, reality…). Вступает в силу при следующем подключении.';
+  @override
+  String get waysOne => 'Один';
+  @override
+  String get waysStandby => 'Запасной';
+  @override
+  String get waysSplit => 'Раздельно';
+  @override
+  String get waysOneBody => 'Один путь за раз. Если он перестаёт работать, находится другой; на это уходит несколько секунд.';
+  @override
+  String get waysStandbyBody =>
+      'Ещё один путь держится наготове и сразу заменяет используемый, если тот перестаёт работать. Чуть больше трафика и расхода батареи.';
+  @override
+  String get waysSplitBody =>
+      'Трафик идёт по нескольким путям сразу: в некоторых сетях быстрее, и ничего не останавливается, когда один путь перестаёт работать. Больше расход батареи.';
+  @override
+  String get waysMost => 'Сколько путей сразу';
 
   @override
   String get emptyLog => 'Пока ничего. Здесь появится то, что движок делает при подключении.';

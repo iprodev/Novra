@@ -75,9 +75,15 @@ class FakeControl implements Control {
       {String chain = '',
       String error = '',
       List<String> trying = const [],
+      List<String> extra = const [],
       String refusal = '',
       Map<String, Object?>? account}) {
     status = {...status, 'state': state, 'chain': chain, 'error': error, 'trying': trying, 'refusal': refusal};
+    if (extra.isNotEmpty) {
+      status['extra'] = extra;
+    } else {
+      status.remove('extra');
+    }
     if (account != null) {
       status['account'] = account;
     } else {

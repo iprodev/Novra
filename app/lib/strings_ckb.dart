@@ -95,6 +95,9 @@ class SCkb extends S {
   @override
   String alsoTrying(int n) => '${number('$n')} ڕێگای تریش لە تەنیشتیەوە تاقی دەکرێتەوە.';
   @override
+  String extraWays(int n, {required bool split}) =>
+      split ? 'لە یەک کاتدا بەسەر ${number('${n + 1}')} ڕێگادا.' : '${number('$n')} ڕێگای تر ئامادە ڕادەگیرێت.';
+  @override
   String accountLeft(String left, String quota) => '$left لە $quota ماوە';
   @override
   String accountUsed(String used) => '$used بەکارهاتووە';
@@ -374,6 +377,27 @@ class SCkb extends S {
   @override
   String get masqueConnectionsBody =>
       'تونێلی WARP بە MASQUE (HTTP/2) بەسەر ئەم ژمارەیە پەیوەندی TCPدا دابەش دەکات، کە لە تۆڕێکدا کە خێرایی هەر پەیوەندییەک کەم دەکاتەوە دەتوانێت یارمەتی بدات. لەوانەیە Cloudflare تەنها یەک پەیوەندی بهێڵێتەوە؛ ئەو کاتە لەسەر یەک دەمێنێتەوە. لە پەیوەندی داهاتووەوە کار دەکات.';
+  @override
+  String get waysHeading => 'ڕێگاکان بۆ سێرڤەری Novra';
+  @override
+  String get waysBody =>
+      'پەیوەندی بە سێرڤەری Novra چۆن دەبرێت، کاتێک چەند ڕێگای چوونەژوورەوەی هەیە (TLS، QUIC، reality…). لە پەیوەندی داهاتووەوە کار دەکات.';
+  @override
+  String get waysOne => 'یەک';
+  @override
+  String get waysStandby => 'ئامادە';
+  @override
+  String get waysSplit => 'دابەشکراو';
+  @override
+  String get waysOneBody => 'هەر جارێک یەک ڕێگا. ئەگەر وەستا، ڕێگایەکی تر دەدۆزرێتەوە، کە چەند چرکەیەک دەخایەنێت.';
+  @override
+  String get waysStandbyBody =>
+      'ڕێگایەکی تر ئامادە ڕادەگیرێت و ئەگەر ڕێگای بەکارهاتوو وەستا، یەکسەر جێگەی دەگرێتەوە. کەمێک داتا و پاتری زیاتر بەکاردەهێنێت.';
+  @override
+  String get waysSplitBody =>
+      'هاتوچۆ لە یەک کاتدا بەسەر چەند ڕێگایەکدا دەڕوات: لە هەندێک تۆڕدا خێراترە، و کاتێک ڕێگایەک دەوەستێت هیچ ناوەستێت. پاتری زیاتر بەکاردەهێنێت.';
+  @override
+  String get waysMost => 'چەند ڕێگا لە یەک کاتدا';
 
   @override
   String get emptyLog => 'هێشتا هیچ نییە. ئەوەی بزوێنەر لە کاتی پەیوەستبووندا دەیکات لێرە دەردەکەوێت.';
