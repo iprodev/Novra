@@ -441,6 +441,59 @@ class AppState extends ChangeNotifier {
     await _putSettings();
   }
 
+  /// The settings of every chain over DNS (dns_tunnel).
+  Map<String, Object?> get _dns => ((settings['dns_tunnel'] as Map?) ?? const {}).cast<String, Object?>();
+
+  /// The user's own resolvers.
+  List<String> get dnsResolvers => [for (final r in (_dns['resolvers'] as List? ?? const [])) '$r'];
+
+  /// Whether the user's resolvers are asked beside a link's ("add", the
+  /// engine's default) or in their place ("replace").
+  String get dnsMode => _dns['mode'] == 'replace' && dnsResolvers.isNotEmpty ? 'replace' : 'add';
+
+  /// The type of record answers come in: "auto" (the engine's default),
+  /// "txt", "aaaa" or "a".
+  String get dnsRecord {
+    final r = _dns['record'];
+    return r is String && const {'txt', 'aaaa', 'a'}.contains(r) ? r : 'auto';
+  }
+
+  /// The resolvers left out.
+  List<String> get dnsOff => [for (final r in (_dns['off'] as List? ?? const [])) '$r'];
+
+  /// Changes the settings of every chain over DNS. The resolvers added and
+  /// left out are taken at once by what is connected over DNS; the rest
+  /// from the next connection. The engine's defaults are left unsaid. It
+  /// throws what the engine refuses them with.
+  Future<void> setDns({List<String>? resolvers, String? mode, String? record, List<String>? off}) async {
+    final rs = resolvers ?? dnsResolvers;
+    final m = mode ?? dnsMode;
+    final rec = record ?? dnsRecord;
+    final o = off ?? dnsOff;
+    final dns = <String, Object?>{
+      if (rs.isNotEmpty) 'resolvers': rs,
+      if (m == 'replace' && rs.isNotEmpty) 'mode': 'replace',
+      if (rec != 'auto') 'record': rec,
+      if (o.isNotEmpty) 'off': o,
+    };
+    if (dns.isEmpty) {
+      settings.remove('dns_tunnel');
+    } else {
+      settings['dns_tunnel'] = dns;
+    }
+    notifyListeners();
+    await _putSettings();
+  }
+
+  /// How the resolvers of what is connected over DNS fare; none when
+  /// nothing is.
+  Future<List<ResolverHealth>> resolverHealth() async {
+    final result = ((await control.call('engine.resolvers')) as Map).cast<String, Object?>();
+    return [
+      for (final r in (result['resolvers'] as List? ?? const [])) ResolverHealth.fromJson((r as Map).cast<String, Object?>()),
+    ];
+  }
+
   /// How many connections WARP over MASQUE over HTTP/2 spreads over, as
   /// the settings say: 1 unless they say more.
   int get masqueConnections {

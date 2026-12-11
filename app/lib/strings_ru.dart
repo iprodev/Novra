@@ -419,6 +419,73 @@ class SRu extends S {
   String get waysMost => 'Сколько путей сразу';
 
   @override
+  String get dnsHeading => 'DNS-туннель';
+  @override
+  String get dnsTitle => 'Резолверы и типы записей';
+  @override
+  String dnsSummary(int yours, bool replace, String record) {
+    final whose = switch ((yours, replace)) {
+      (0, _) => 'Резолверы самих профилей',
+      (_, true) => 'Ваших: ${number('$yours')}, вместо резолверов профилей',
+      _ => 'Ваших: ${number('$yours')}, вместе с резолверами профилей',
+    };
+    return '$whose · ${dnsRecordName(record)}';
+  }
+  @override
+  String get dnsAuto => 'Автоматически';
+  @override
+  String get dnsBody =>
+      'Для всех профилей, работающих через DNS. Резолвер передаёт запросы туннеля его серверу; чем больше их отвечает, тем быстрее и устойчивее туннель.';
+  @override
+  String get dnsYours => 'Ваши резолверы';
+  @override
+  String get dnsNoneYet => 'Нет: используются резолверы каждого профиля.';
+  @override
+  String get dnsAdd => 'Добавить резолверы';
+  @override
+  String get dnsAddHint => '8.8.8.8, tls://1.1.1.1 или https://dns.google/dns-query; несколько — через пробел';
+  @override
+  String get dnsModeAdd => 'Вместе с резолверами профиля';
+  @override
+  String get dnsModeReplace => 'Вместо них';
+  @override
+  String get dnsModeAddBody => 'Сначала спрашиваются ваши, а также резолверы каждого профиля.';
+  @override
+  String get dnsModeReplaceBody => 'Спрашиваются только ваши и те, что найдёт поиск.';
+  @override
+  String get dnsRecord => 'Тип записей';
+  @override
+  String dnsRecordBody(String record) => switch (record) {
+        'txt' => 'Больше всего места, и этот тип блокируют первым.',
+        'aaaa' => 'Вдвое меньше места, чем в TXT. Проходит там, где TXT заблокирован.',
+        'a' => 'Впятеро меньше места, чем в TXT. Проходит там, где проходят только адреса. Сервер должен быть обновлён.',
+        _ => 'Каждый резолвер спрашивается в самом вместительном типе, который он пропускает: TXT, затем AAAA, затем A. Что работает, запоминается для каждой сети.',
+      };
+  @override
+  String get dnsLeftOut => 'Исключены';
+  @override
+  String get dnsLetBackIn => 'Снова использовать';
+  @override
+  String get dnsAtOnce => 'Добавленные или исключённые резолверы действуют сразу; остальное — со следующего подключения.';
+  @override
+  String get dnsHealth => 'Как они работают';
+  @override
+  String get dnsHealthNone => 'Подключите профиль, работающий через DNS, чтобы увидеть, как работает каждый резолвер.';
+  @override
+  String dnsLine(String record, int rttMs, int lossPct, int sharePct) => [
+        if (record.isNotEmpty) dnsRecordName(record),
+        if (rttMs > 0) millis(rttMs) else 'ещё не ответил',
+        'без ответа ${percent(lossPct)}',
+        '${percent(sharePct)} запросов',
+      ].join(' · ');
+  @override
+  String get dnsResting => 'Не отвечает; на время отложен';
+  @override
+  String get dnsLastOne => 'Хотя бы один резолвер должен остаться в работе.';
+  @override
+  String percent(int n) => '${number('$n')} %';
+
+  @override
   String get emptyLog => 'Пока ничего. Здесь появится то, что движок делает при подключении.';
   @override
   String get copyAll => 'Копировать всё';

@@ -377,6 +377,70 @@ class SZh extends S {
   String get waysMost => '同时几条通道';
 
   @override
+  String get dnsHeading => 'DNS 隧道';
+  @override
+  String get dnsTitle => '解析器与记录类型';
+  @override
+  String dnsSummary(int yours, bool replace, String record) {
+    final whose = switch ((yours, replace)) {
+      (0, _) => '各配置自己的解析器',
+      (_, true) => '你的 $yours 个解析器，代替配置的',
+      _ => '你的 $yours 个解析器，加在配置的旁边',
+    };
+    return '$whose · ${dnsRecordName(record)}';
+  }
+  @override
+  String get dnsAuto => '自动';
+  @override
+  String get dnsBody => '适用于所有通过 DNS 运行的配置。解析器把隧道的查询转给它的服务器；回答的解析器越多，隧道越快越稳。';
+  @override
+  String get dnsYours => '你的解析器';
+  @override
+  String get dnsNoneYet => '没有：使用各配置自己的解析器。';
+  @override
+  String get dnsAdd => '添加解析器';
+  @override
+  String get dnsAddHint => '8.8.8.8、tls://1.1.1.1 或 https://dns.google/dns-query；多个用空格分开';
+  @override
+  String get dnsModeAdd => '加在配置的旁边';
+  @override
+  String get dnsModeReplace => '代替';
+  @override
+  String get dnsModeAddBody => '先问你的，也问各配置自己的。';
+  @override
+  String get dnsModeReplaceBody => '只问你的，以及搜索找到的。';
+  @override
+  String get dnsRecord => '记录类型';
+  @override
+  String dnsRecordBody(String record) => switch (record) {
+        'txt' => '容量最大，也是最先被封锁的类型。',
+        'aaaa' => '容量是 TXT 的一半。在 TXT 被封锁的地方能通过。',
+        'a' => '容量是 TXT 的五分之一。在只有地址能通过的地方可用。服务器需要是最新的。',
+        _ => '每个解析器都用它放行的最大类型来问：先 TXT，再 AAAA，再 A。可用的会按网络记住。',
+      };
+  @override
+  String get dnsLeftOut => '已排除';
+  @override
+  String get dnsLetBackIn => '重新使用';
+  @override
+  String get dnsAtOnce => '添加或排除的解析器立即生效；其余的从下次连接起生效。';
+  @override
+  String get dnsHealth => '运行情况';
+  @override
+  String get dnsHealthNone => '连接一个通过 DNS 运行的配置，即可查看每个解析器的情况。';
+  @override
+  String dnsLine(String record, int rttMs, int lossPct, int sharePct) => [
+        if (record.isNotEmpty) dnsRecordName(record),
+        if (rttMs > 0) millis(rttMs) else '尚未回答',
+        '${percent(lossPct)} 无回答',
+        '占查询的 ${percent(sharePct)}',
+      ].join(' · ');
+  @override
+  String get dnsResting => '没有回答；暂时搁置';
+  @override
+  String get dnsLastOne => '至少要保留一个解析器在用。';
+
+  @override
   String get emptyLog => '还没有内容。引擎连接时做的事会显示在这里。';
   @override
   String get copyAll => '全部复制';

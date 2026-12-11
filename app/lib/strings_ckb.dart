@@ -408,6 +408,73 @@ class SCkb extends S {
   String get waysMost => 'چەند ڕێگا لە یەک کاتدا';
 
   @override
+  String get dnsHeading => 'تونێلی DNS';
+  @override
+  String get dnsTitle => 'ڕیزۆڵڤەرەکان و جۆری تۆمار';
+  @override
+  String dnsSummary(int yours, bool replace, String record) {
+    final whose = switch ((yours, replace)) {
+      (0, _) => 'ڕیزۆڵڤەرەکانی خودی پرۆفایلەکان',
+      (_, true) => '${number('$yours')} ڕیزۆڵڤەری خۆت، لە جیاتی هی پرۆفایلەکان',
+      _ => '${number('$yours')} ڕیزۆڵڤەری خۆت، لە پاڵ هی پرۆفایلەکان',
+    };
+    return '$whose · ${dnsRecordName(record)}';
+  }
+  @override
+  String get dnsAuto => 'خۆکار';
+  @override
+  String get dnsBody =>
+      'بۆ هەموو ئەو پرۆفایلانەی لەسەر DNS کار دەکەن. ڕیزۆڵڤەر داواکارییەکانی تونێل دەگەیەنێتە سێرڤەرەکەی؛ تا ڕیزۆڵڤەری زیاتر وەڵام بدەنەوە، تونێل خێراتر و جێگیرترە.';
+  @override
+  String get dnsYours => 'ڕیزۆڵڤەرەکانی خۆت';
+  @override
+  String get dnsNoneYet => 'هیچ؛ ڕیزۆڵڤەرەکانی خودی هەر پرۆفایلێک بەکار دێن.';
+  @override
+  String get dnsAdd => 'زیادکردنی ڕیزۆڵڤەر';
+  @override
+  String get dnsAddHint => '8.8.8.8، tls://1.1.1.1 یان https://dns.google/dns-query؛ چەندانێک بە بۆشایی جیا بکەرەوە';
+  @override
+  String get dnsModeAdd => 'لە پاڵ هی پرۆفایل';
+  @override
+  String get dnsModeReplace => 'لە جیاتییان';
+  @override
+  String get dnsModeAddBody => 'سەرەتا لە ڕیزۆڵڤەرەکانی تۆ دەپرسرێت، و لە هی خودی هەر پرۆفایلێکیش.';
+  @override
+  String get dnsModeReplaceBody => 'تەنها لە ڕیزۆڵڤەرەکانی تۆ دەپرسرێت، و لەوانەی گەڕان دەیاندۆزێتەوە.';
+  @override
+  String get dnsRecord => 'جۆری تۆمار';
+  @override
+  String dnsRecordBody(String record) => switch (record) {
+        'txt' => 'زۆرترین جێ، و ئەو جۆرەی پێش هەموو دادەخرێت.',
+        'aaaa' => 'نیوەی جێی TXT. لەو شوێنانە تێدەپەڕێت کە TXT داخراوە.',
+        'a' => 'پێنج یەکی جێی TXT. لەو شوێنانە کار دەکات کە تەنها ناونیشان تێدەپەڕن. سێرڤەر دەبێت نوێ بێت.',
+        _ => 'لە هەر ڕیزۆڵڤەرێک بە بەرینترین جۆر دەپرسرێت کە تێیدەپەڕێنێت: سەرەتا TXT، پاشان AAAA، پاشان A. ئەوەی کار دەکات بۆ هەر تۆڕێک لەبیر دەکرێت.',
+      };
+  @override
+  String get dnsLeftOut => 'وەلانراو';
+  @override
+  String get dnsLetBackIn => 'دیسان بەکاری بهێنە';
+  @override
+  String get dnsAtOnce => 'ڕیزۆڵڤەرە زیادکراو یان وەلانراوەکان یەکسەر کار دەکەن؛ ئەوانی تر لە پەیوەندیی داهاتووەوە.';
+  @override
+  String get dnsHealth => 'باری ڕیزۆڵڤەرەکان';
+  @override
+  String get dnsHealthNone => 'پرۆفایلێک کە لەسەر DNS کار دەکات پەیوەست بکە بۆ ئەوەی باری هەر ڕیزۆڵڤەرێک ببینیت.';
+  @override
+  String dnsLine(String record, int rttMs, int lossPct, int sharePct) => [
+        if (record.isNotEmpty) '${dnsRecordName(record)}\u200F',
+        if (rttMs > 0) millis(rttMs) else 'هێشتا وەڵامی نەداوەتەوە',
+        '${percent(lossPct)} بێ وەڵام',
+        '${percent(sharePct)} ی داواکارییەکان',
+      ].join(' · ');
+  @override
+  String get dnsResting => 'وەڵام ناداتەوە؛ بۆ ماوەیەک وەلانراوە';
+  @override
+  String get dnsLastOne => 'لانیکەم یەک ڕیزۆڵڤەر دەبێت لە کاردا بمێنێت.';
+  @override
+  String percent(int n) => '${number('$n')}٪';
+
+  @override
   String get emptyLog => 'هێشتا هیچ نییە. ئەوەی بزوێنەر لە کاتی پەیوەستبووندا دەیکات لێرە دەردەکەوێت.';
   @override
   String get copyAll => 'کۆپیکردنی هەموو';

@@ -463,3 +463,57 @@ List<String> xrayTunnelTags(String text) {
   }
   return tags.toList();
 }
+
+/// One resolver of a chain over DNS that is connected (engine.resolvers):
+/// how it fares.
+class ResolverHealth {
+  const ResolverHealth({
+    required this.address,
+    this.chain = 0,
+    this.record = '',
+    this.rttMs = 0,
+    this.loss = 0,
+    this.share = 0,
+    this.alive = false,
+    this.off = false,
+    this.answered = 0,
+  });
+
+  factory ResolverHealth.fromJson(Map<String, Object?> json) => ResolverHealth(
+        address: '${json['address'] ?? ''}',
+        chain: _int(json['chain']),
+        record: '${json['record'] ?? ''}',
+        rttMs: _int(json['rtt_ms']),
+        loss: _double(json['loss']),
+        share: _double(json['share']),
+        alive: json['alive'] == true,
+        off: json['off'] == true,
+        answered: _int(json['answered']),
+      );
+
+  /// As the engine writes resolvers: 192.0.2.1:53, tls://dns.example#192.0.2.2.
+  final String address;
+  final int chain;
+
+  /// The type of record it is asked in: txt, aaaa or a; empty where the
+  /// settings fix it.
+  final String record;
+
+  /// Its round trip, smoothed; 0 until it has answered.
+  final int rttMs;
+
+  /// The share of queries it did not answer, and its share of the
+  /// chain's queries, from 0 to 1.
+  final double loss;
+  final double share;
+
+  /// Whether it is asked; one that stops answering is set aside a while.
+  final bool alive;
+
+  /// Whether the user left it out.
+  final bool off;
+  final int answered;
+
+  static int _int(Object? v) => v is num ? v.toInt() : 0;
+  static double _double(Object? v) => v is num ? v.toDouble() : 0;
+}

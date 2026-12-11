@@ -36,6 +36,8 @@ drawn stage by stage (while it connects, the way being tried), profiles
 from a link or a QR code (with the camera, from a picture, or a picture
 shared from another app) or made with WARP in the app, ways put in the
 order you choose, resolvers found from your own network for a DNS tunnel,
+your own resolvers for every DNS tunnel, each resolver asked in TXT, AAAA
+or A records, whichever it lets through, and how each one fares,
 sites inside your country reached directly if you choose, the routing of an
 Xray configuration brought over (each of its outbounds through a profile of
 yours), a speed test through the

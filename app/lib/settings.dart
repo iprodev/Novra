@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'apps.dart';
 import 'control.dart';
+import 'dns.dart';
 import 'models.dart';
 import 'platform.dart';
 import 'state.dart';
@@ -76,6 +77,17 @@ class SettingsScreen extends StatelessWidget {
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AppsScreen(state: state))),
             ),
           ],
+          heading(s.dnsHeading),
+          ListTile(
+            contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 4, 16, 4),
+            title: Text(s.dnsTitle),
+            subtitle: Text(
+              s.dnsSummary(state.dnsResolvers.length, state.dnsMode == 'replace', state.dnsRecord),
+              style: theme.textTheme.bodySmall,
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DnsScreen(state: state))),
+          ),
           heading(s.waysHeading),
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(24, 4, 24, 0),

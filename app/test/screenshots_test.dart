@@ -96,6 +96,28 @@ void main() {
     await shot(tester, 'fa_settings');
   });
 
+  testWidgets('the DNS tunnel\'s settings, connected, in Persian', skip: !_shots, (tester) async {
+    final (control, state) = await start(tester);
+    control.settings['dns_tunnel'] = {
+      'resolvers': ['8.8.8.8', 'tls://1.1.1.1'],
+    };
+    await state.refresh();
+    await state.connect();
+    control.setState('connected', chain: 'relay > noise-kcp > dns > dns');
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    final settings = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('ریزالورها و نوع رکورد'), 100, scrollable: settings);
+    await tester.tap(find.text('ریزالورها و نوع رکورد'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    await shot(tester, 'fa_dns');
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await shot(tester, 'fa_dns_health');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('home, in English and by night', skip: !_shots, (tester) async {
     final (control, state) = await start(tester, language: 'en', light: Brightness.dark);
     await state.connect();

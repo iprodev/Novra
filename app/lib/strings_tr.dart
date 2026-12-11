@@ -409,6 +409,73 @@ class STr extends S {
   String get waysMost => 'Aynı anda kaç yol';
 
   @override
+  String get dnsHeading => 'DNS tüneli';
+  @override
+  String get dnsTitle => 'Çözümleyiciler ve kayıt türleri';
+  @override
+  String dnsSummary(int yours, bool replace, String record) {
+    final whose = switch ((yours, replace)) {
+      (0, _) => 'Profillerin kendi çözümleyicileri',
+      (_, true) => 'Sizin ${number('$yours')} çözümleyiciniz, profillerinkinin yerine',
+      _ => 'Sizin ${number('$yours')} çözümleyiciniz, profillerinkinin yanında',
+    };
+    return '$whose · ${dnsRecordName(record)}';
+  }
+  @override
+  String get dnsAuto => 'Otomatik';
+  @override
+  String get dnsBody =>
+      'DNS üzerinden çalışan her profil için. Çözümleyici, tünelin sorgularını sunucusuna iletir; ne kadar çoğu yanıt verirse tünel o kadar hızlı ve kararlı olur.';
+  @override
+  String get dnsYours => 'Çözümleyicileriniz';
+  @override
+  String get dnsNoneYet => 'Yok: her profilin kendi çözümleyicileri kullanılır.';
+  @override
+  String get dnsAdd => 'Çözümleyici ekle';
+  @override
+  String get dnsAddHint => '8.8.8.8, tls://1.1.1.1 ya da https://dns.google/dns-query; birden çoğu boşlukla ayrılarak';
+  @override
+  String get dnsModeAdd => 'Profilinkinin yanında';
+  @override
+  String get dnsModeReplace => 'Yerine';
+  @override
+  String get dnsModeAddBody => 'Önce sizinkilere sorulur, her profilin kendilerine de.';
+  @override
+  String get dnsModeReplaceBody => 'Yalnızca sizinkilere ve aramanın bulduklarına sorulur.';
+  @override
+  String get dnsRecord => 'Kayıt türü';
+  @override
+  String dnsRecordBody(String record) => switch (record) {
+        'txt' => 'En çok yer; ilk engellenen tür de budur.',
+        'aaaa' => 'TXT\'nin yarısı kadar yer. TXT\'nin engellendiği yerde geçer.',
+        'a' => 'TXT\'nin beşte biri kadar yer. Yalnızca adreslerin geçtiği yerde çalışır. Sunucunun güncel olması gerekir.',
+        _ => 'Her çözümleyiciye geçirdiği en geniş türle sorulur: önce TXT, sonra AAAA, sonra A. Çalışan, her ağ için hatırlanır.',
+      };
+  @override
+  String get dnsLeftOut => 'Dışarıda bırakılanlar';
+  @override
+  String get dnsLetBackIn => 'Yeniden kullan';
+  @override
+  String get dnsAtOnce => 'Eklenen ya da dışarıda bırakılan çözümleyiciler hemen geçerli olur; gerisi bir sonraki bağlantıdan itibaren.';
+  @override
+  String get dnsHealth => 'Nasıl çalışıyorlar';
+  @override
+  String get dnsHealthNone => 'Her çözümleyicinin nasıl çalıştığını görmek için DNS üzerinden çalışan bir profile bağlanın.';
+  @override
+  String dnsLine(String record, int rttMs, int lossPct, int sharePct) => [
+        if (record.isNotEmpty) dnsRecordName(record),
+        if (rttMs > 0) millis(rttMs) else 'henüz yanıt vermedi',
+        '${percent(lossPct)} yanıtsız',
+        'sorgu payı ${percent(sharePct)}',
+      ].join(' · ');
+  @override
+  String get dnsResting => 'Yanıt vermiyor; bir süre kenara alındı';
+  @override
+  String get dnsLastOne => 'En az bir çözümleyici kullanımda kalmalı.';
+  @override
+  String percent(int n) => '%${number('$n')}';
+
+  @override
   String get emptyLog => 'Henüz bir şey yok. Motorun bağlanırken yaptıkları burada görünür.';
   @override
   String get copyAll => 'Tümünü kopyala';

@@ -9,6 +9,7 @@ import 'package:novra/app.dart';
 import 'package:novra/control.dart';
 import 'package:novra/models.dart';
 import 'package:novra/platform.dart';
+import 'package:novra/dns.dart';
 import 'package:novra/route_view.dart';
 import 'package:novra/settings.dart';
 import 'package:novra/state.dart';
@@ -830,6 +831,101 @@ void main() {
     await tester.pumpAndSettle();
     expect(control.settings.containsKey('ways'), isFalse);
     expect(state.waysMode, 'standby');
+  });
+
+  testWidgets('the DNS tunnel\'s resolvers and record type are set, and the engine\'s defaults left out', (tester) async {
+    final (control, state) = await start(tester);
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    final settings = find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('ریزالورها و نوع رکورد'), 100, scrollable: settings);
+    expect(find.text('ریزالورهای خود پروفایل‌ها · خودکار'), findsOneWidget);
+    await tester.tap(find.text('ریزالورها و نوع رکورد'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DnsScreen), findsOneWidget);
+    expect(find.text('هیچ؛ ریزالورهای خود هر پروفایل به کار می‌روند.'), findsOneWidget);
+    expect(find.text('به‌جای آن‌ها'), findsNothing);
+
+    // Two at once, and one of them again, which is not added twice.
+    await tester.tap(find.text('افزودن ریزالور'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '8.8.8.8  tls://1.1.1.1');
+    await tester.tap(find.widgetWithText(FilledButton, 'افزودن'));
+    await tester.pumpAndSettle();
+    expect(control.settings['dns_tunnel'], {
+      'resolvers': ['8.8.8.8', 'tls://1.1.1.1'],
+    });
+    await tester.tap(find.text('افزودن ریزالور'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '8.8.8.8');
+    await tester.tap(find.widgetWithText(FilledButton, 'افزودن'));
+    await tester.pumpAndSettle();
+    expect(state.dnsResolvers, ['8.8.8.8', 'tls://1.1.1.1']);
+
+    await tester.tap(find.text('به‌جای آن‌ها'));
+    await tester.pumpAndSettle();
+    expect((control.settings['dns_tunnel'] as Map)['mode'], 'replace');
+    expect(find.text('فقط از ریزالورهای شما پرسیده می‌شود، و از آن‌هایی که جست‌وجو پیدا می‌کند.'), findsOneWidget);
+    await tester.tap(find.text('A'));
+    await tester.pumpAndSettle();
+    expect((control.settings['dns_tunnel'] as Map)['record'], 'a');
+    expect(find.textContaining('یک‌پنجم جای TXT'), findsOneWidget);
+    await tester.tap(find.text('خودکار'));
+    await tester.pumpAndSettle();
+    expect((control.settings['dns_tunnel'] as Map).containsKey('record'), isFalse);
+
+    // With none of the user's own, nothing is said: replacing goes too.
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('حذف').first);
+      await tester.pumpAndSettle();
+    }
+    expect(control.settings.containsKey('dns_tunnel'), isFalse);
+    expect(state.dnsMode, 'add');
+  });
+
+  testWidgets('how each resolver fares is shown while connected, and one is left out and let back in', (tester) async {
+    final (control, state) = await start(tester);
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    final settings = find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('ریزالورها و نوع رکورد'), 100, scrollable: settings);
+    await tester.tap(find.text('ریزالورها و نوع رکورد'));
+    await tester.pumpAndSettle();
+    final screen = find.descendant(of: find.byType(DnsScreen), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('وضعیت ریزالورها'), 100, scrollable: screen);
+    expect(find.textContaining('وصل کنید تا وضعیت هر ریزالور'), findsOneWidget);
+
+    control.setState('connected', chain: 'relay > noise-kcp > dns > dns');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('192.0.2.54:53'), 100, scrollable: screen);
+    expect(find.text('192.0.2.53:53'), findsOneWidget);
+    // The record type is followed by a right-to-left mark, which keeps it
+    // first in a line read right to left.
+    expect(find.text('TXT\u200F · ۱۲ میلی‌ثانیه · ۲٪ بی‌جواب · ۸۰٪ از درخواست‌ها'), findsOneWidget);
+    expect(find.textContaining('جواب نمی‌دهد؛ مدتی کنار گذاشته شده'), findsOneWidget);
+
+    await tester.ensureVisible(find.widgetWithText(SwitchListTile, '192.0.2.54:53'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.widgetWithText(SwitchListTile, '192.0.2.54:53'), matching: find.byType(Switch)));
+    await tester.pumpAndSettle();
+    expect((control.settings['dns_tunnel'] as Map)['off'], ['192.0.2.54:53']);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.widgetWithText(SwitchListTile, '192.0.2.54:53'), matching: find.text('کنار گذاشته‌شده')), findsOneWidget);
+    // The last one in use stays.
+    await tester.ensureVisible(find.widgetWithText(SwitchListTile, '192.0.2.53:53'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.widgetWithText(SwitchListTile, '192.0.2.53:53'), matching: find.byType(Switch)));
+    await tester.pumpAndSettle();
+    expect(find.text('دست‌کم یک ریزالور باید به کار بماند.'), findsOneWidget);
+    expect((control.settings['dns_tunnel'] as Map)['off'], ['192.0.2.54:53']);
+    // Let back in, from the list of those left out.
+    await tester.scrollUntilVisible(find.byTooltip('دوباره به کار ببر'), -100, scrollable: screen);
+    await tester.tap(find.byTooltip('دوباره به کار ببر'));
+    await tester.pumpAndSettle();
+    expect(control.settings.containsKey('dns_tunnel'), isFalse);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('the app speaks the phone\'s language if it can, and English if it cannot', (tester) async {

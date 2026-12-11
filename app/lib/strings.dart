@@ -231,6 +231,35 @@ abstract class S {
   String get waysSplitBody;
   String get waysMost;
 
+  // The DNS tunnel's settings
+  String get dnsHeading;
+  String get dnsTitle;
+  String dnsSummary(int yours, bool replace, String record);
+  String dnsRecordName(String record) => record == 'auto' ? dnsAuto : record.toUpperCase();
+  String get dnsAuto;
+  String get dnsBody;
+  String get dnsYours;
+  String get dnsNoneYet;
+  String get dnsAdd;
+  String get dnsAddHint;
+  String get dnsModeAdd;
+  String get dnsModeReplace;
+  String get dnsModeAddBody;
+  String get dnsModeReplaceBody;
+  String get dnsRecord;
+  String dnsRecordBody(String record);
+  String get dnsLeftOut;
+  String get dnsLetBackIn;
+  String get dnsAtOnce;
+  String get dnsHealth;
+  String get dnsHealthNone;
+  String dnsLine(String record, int rttMs, int lossPct, int sharePct);
+  String get dnsResting;
+  String get dnsLastOne;
+
+  /// A share in hundredths, as the language writes it.
+  String percent(int n) => '${number('$n')}%';
+
   // Log
   String get emptyLog;
   String get copyAll;
@@ -765,6 +794,73 @@ class SEn extends S {
   String get waysMost => 'How many ways at once';
 
   @override
+  String get dnsHeading => 'DNS tunnel';
+  @override
+  String get dnsTitle => 'Resolvers and record types';
+  @override
+  String dnsSummary(int yours, bool replace, String record) {
+    final whose = switch ((yours, replace)) {
+      (0, _) => 'The profiles\' own resolvers',
+      (1, true) => 'One of your own, in place of the profiles\'',
+      (_, true) => '$yours of your own, in place of the profiles\'',
+      (1, false) => 'One of your own, beside the profiles\'',
+      _ => '$yours of your own, beside the profiles\'',
+    };
+    return '$whose · ${dnsRecordName(record)}';
+  }
+  @override
+  String get dnsAuto => 'Automatic';
+  @override
+  String get dnsBody =>
+      'For every profile that runs over DNS. A resolver passes the tunnel\'s queries on to its server; the more of them answer, the faster and steadier the tunnel.';
+  @override
+  String get dnsYours => 'Your resolvers';
+  @override
+  String get dnsNoneYet => 'None: each profile\'s own are used.';
+  @override
+  String get dnsAdd => 'Add resolvers';
+  @override
+  String get dnsAddHint => '8.8.8.8, tls://1.1.1.1 or https://dns.google/dns-query; several with spaces between';
+  @override
+  String get dnsModeAdd => 'Beside the profile\'s';
+  @override
+  String get dnsModeReplace => 'Instead';
+  @override
+  String get dnsModeAddBody => 'Yours are asked first, and each profile\'s own as well.';
+  @override
+  String get dnsModeReplaceBody => 'Only yours are asked, and those a search finds.';
+  @override
+  String get dnsRecord => 'Record type';
+  @override
+  String dnsRecordBody(String record) => switch (record) {
+        'txt' => 'The most room, and the type that is blocked first.',
+        'aaaa' => 'Half the room of TXT. Gets through where TXT is blocked.',
+        'a' => 'A fifth of the room of TXT. Gets through where only addresses do. The server has to be up to date.',
+        _ => 'Each resolver is asked in the roomiest type it lets through: TXT, then AAAA, then A. What works is remembered for each network.',
+      };
+  @override
+  String get dnsLeftOut => 'Left out';
+  @override
+  String get dnsLetBackIn => 'Use again';
+  @override
+  String get dnsAtOnce => 'Resolvers added or left out are taken at once; the rest from the next connection.';
+  @override
+  String get dnsHealth => 'How they fare';
+  @override
+  String get dnsHealthNone => 'Connect a profile that runs over DNS to see how each resolver fares.';
+  @override
+  String dnsLine(String record, int rttMs, int lossPct, int sharePct) => [
+        if (record.isNotEmpty) dnsRecordName(record),
+        if (rttMs > 0) millis(rttMs) else 'not answered yet',
+        '${percent(lossPct)} unanswered',
+        '${percent(sharePct)} of queries',
+      ].join(' · ');
+  @override
+  String get dnsResting => 'Not answering; set aside for a while';
+  @override
+  String get dnsLastOne => 'At least one resolver has to stay in use.';
+
+  @override
   String get emptyLog => 'Nothing yet. What the engine does while connecting shows up here.';
   @override
   String get copyAll => 'Copy all';
@@ -1137,6 +1233,73 @@ class SFa extends S {
       'ترافیک هم‌زمان روی چند راه می‌رود: در بعضی شبکه‌ها سریع‌تر است، و با از کار افتادن یک راه چیزی نمی‌ایستد. باتری بیشتری مصرف می‌کند.';
   @override
   String get waysMost => 'چند راه هم‌زمان';
+
+  @override
+  String get dnsHeading => 'تونل DNS';
+  @override
+  String get dnsTitle => 'ریزالورها و نوع رکورد';
+  @override
+  String dnsSummary(int yours, bool replace, String record) {
+    final whose = switch ((yours, replace)) {
+      (0, _) => 'ریزالورهای خود پروفایل‌ها',
+      (_, true) => '${number('$yours')} ریزالور شما، به‌جای ریزالورهای پروفایل‌ها',
+      _ => '${number('$yours')} ریزالور شما، کنار ریزالورهای پروفایل‌ها',
+    };
+    return '$whose · ${dnsRecordName(record)}';
+  }
+  @override
+  String get dnsAuto => 'خودکار';
+  @override
+  String get dnsBody =>
+      'برای همه‌ی پروفایل‌هایی که روی DNS کار می‌کنند. ریزالور درخواست‌های تونل را به سرورش می‌رساند؛ هرچه ریزالورهای بیشتری جواب بدهند، تونل سریع‌تر و پایدارتر است.';
+  @override
+  String get dnsYours => 'ریزالورهای شما';
+  @override
+  String get dnsNoneYet => 'هیچ؛ ریزالورهای خود هر پروفایل به کار می‌روند.';
+  @override
+  String get dnsAdd => 'افزودن ریزالور';
+  @override
+  String get dnsAddHint => '8.8.8.8، tls://1.1.1.1 یا https://dns.google/dns-query؛ چندتا را با فاصله جدا کنید';
+  @override
+  String get dnsModeAdd => 'کنار ریزالورهای پروفایل';
+  @override
+  String get dnsModeReplace => 'به‌جای آن‌ها';
+  @override
+  String get dnsModeAddBody => 'اول از ریزالورهای شما پرسیده می‌شود و از ریزالورهای خود هر پروفایل هم.';
+  @override
+  String get dnsModeReplaceBody => 'فقط از ریزالورهای شما پرسیده می‌شود، و از آن‌هایی که جست‌وجو پیدا می‌کند.';
+  @override
+  String get dnsRecord => 'نوع رکورد';
+  @override
+  String dnsRecordBody(String record) => switch (record) {
+        'txt' => 'بیشترین جا را دارد، و اول از همه همین نوع بسته می‌شود.',
+        'aaaa' => 'نصف جای TXT. جایی که TXT بسته است رد می‌شود.',
+        'a' => 'یک‌پنجم جای TXT. جایی که فقط آدرس‌ها رد می‌شوند کار می‌کند. سرور باید به‌روز باشد.',
+        _ => 'از هر ریزالور با جادارترین نوعی پرسیده می‌شود که از آن رد می‌شود: اول TXT، بعد AAAA، بعد A. آنچه کار می‌کند برای هر شبکه به خاطر سپرده می‌شود.',
+      };
+  @override
+  String get dnsLeftOut => 'کنار گذاشته‌شده';
+  @override
+  String get dnsLetBackIn => 'دوباره به کار ببر';
+  @override
+  String get dnsAtOnce => 'ریزالورهایی که اضافه یا کنار گذاشته می‌شوند همان لحظه اثر می‌کنند؛ بقیه از اتصال بعدی.';
+  @override
+  String get dnsHealth => 'وضعیت ریزالورها';
+  @override
+  String get dnsHealthNone => 'پروفایلی را که روی DNS کار می‌کند وصل کنید تا وضعیت هر ریزالور را ببینید.';
+  @override
+  String dnsLine(String record, int rttMs, int lossPct, int sharePct) => [
+        if (record.isNotEmpty) '${dnsRecordName(record)}\u200F',
+        if (rttMs > 0) millis(rttMs) else 'هنوز جواب نداده',
+        '${percent(lossPct)} بی‌جواب',
+        '${percent(sharePct)} از درخواست‌ها',
+      ].join(' · ');
+  @override
+  String get dnsResting => 'جواب نمی‌دهد؛ مدتی کنار گذاشته شده';
+  @override
+  String get dnsLastOne => 'دست‌کم یک ریزالور باید به کار بماند.';
+  @override
+  String percent(int n) => '${number('$n')}٪';
 
   @override
   String get emptyLog => 'هنوز چیزی نیست. کارهایی که موتور هنگام وصل شدن می‌کند این‌جا دیده می‌شود.';

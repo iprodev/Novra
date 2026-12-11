@@ -396,6 +396,73 @@ class SAr extends S {
   String get waysMost => 'كم طريقًا معًا';
 
   @override
+  String get dnsHeading => 'نفق DNS';
+  @override
+  String get dnsTitle => 'المحلّلات ونوع السجلّ';
+  @override
+  String dnsSummary(int yours, bool replace, String record) {
+    final whose = switch ((yours, replace)) {
+      (0, _) => 'محلّلات الملفات نفسها',
+      (_, true) => 'محلّلاتك ($yours)، بدل محلّلات الملفات',
+      _ => 'محلّلاتك ($yours)، إلى جانب محلّلات الملفات',
+    };
+    return '$whose · ${dnsRecordName(record)}';
+  }
+  @override
+  String get dnsAuto => 'تلقائي';
+  @override
+  String get dnsBody =>
+      'لكل ملف يعمل عبر DNS. ينقل المحلّل استعلامات النفق إلى خادمه؛ وكلّما أجاب عدد أكبر منها كان النفق أسرع وأثبت.';
+  @override
+  String get dnsYours => 'محلّلاتك';
+  @override
+  String get dnsNoneYet => 'لا شيء: تُستعمل محلّلات كل ملف.';
+  @override
+  String get dnsAdd => 'أضف محلّلات';
+  @override
+  String get dnsAddHint => '8.8.8.8 أو tls://1.1.1.1 أو https://dns.google/dns-query؛ وعدّة منها تفصل بينها مسافات';
+  @override
+  String get dnsModeAdd => 'إلى جانب محلّلات الملف';
+  @override
+  String get dnsModeReplace => 'بدلًا منها';
+  @override
+  String get dnsModeAddBody => 'تُسأل محلّلاتك أولًا، ومحلّلات كل ملف أيضًا.';
+  @override
+  String get dnsModeReplaceBody => 'تُسأل محلّلاتك وحدها، وما يجده البحث.';
+  @override
+  String get dnsRecord => 'نوع السجلّ';
+  @override
+  String dnsRecordBody(String record) => switch (record) {
+        'txt' => 'أوسعها، وهو النوع الذي يُحجب أولًا.',
+        'aaaa' => 'نصف سعة TXT. يمرّ حيث يُحجب TXT.',
+        'a' => 'خُمس سعة TXT. يمرّ حيث لا تمرّ إلا العناوين. ويحتاج خادمًا محدّثًا.',
+        _ => 'يُسأل كل محلّل بأوسع نوع يمرّره: TXT ثم AAAA ثم A. وما ينجح يُحفظ لكل شبكة.',
+      };
+  @override
+  String get dnsLeftOut => 'مستبعَدة';
+  @override
+  String get dnsLetBackIn => 'استعمله من جديد';
+  @override
+  String get dnsAtOnce => 'ما يُضاف من المحلّلات أو يُستبعد يسري فورًا؛ والباقي من الاتصال التالي.';
+  @override
+  String get dnsHealth => 'حال المحلّلات';
+  @override
+  String get dnsHealthNone => 'اتّصل بملف يعمل عبر DNS لترى حال كل محلّل.';
+  @override
+  String dnsLine(String record, int rttMs, int lossPct, int sharePct) => [
+        if (record.isNotEmpty) '${dnsRecordName(record)}\u200F',
+        if (rttMs > 0) millis(rttMs) else 'لم يُجب بعد',
+        '${percent(lossPct)} بلا جواب',
+        '${percent(sharePct)} من الاستعلامات',
+      ].join(' · ');
+  @override
+  String get dnsResting => 'لا يُجيب؛ مستبعَد لبعض الوقت';
+  @override
+  String get dnsLastOne => 'يجب أن يبقى محلّل واحد على الأقل قيد الاستعمال.';
+  @override
+  String percent(int n) => '${number('$n')}٪';
+
+  @override
   String get emptyLog => 'لا شيء بعد. ما يفعله المحرّك أثناء الاتصال يظهر هنا.';
   @override
   String get copyAll => 'انسخ الكل';

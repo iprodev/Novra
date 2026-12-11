@@ -87,6 +87,22 @@ the profile and remembered for that network. The dialog shows how far it
 got and what it found, and can stop it (going back stops it too). Each
 resolver tried sees the tunnel's domain, which the dialog says.
 
+Settings, "Resolvers and record types" (ریزالورها و نوع رکورد), shapes
+every profile over DNS (`dns_tunnel` in the settings, core v0.35.0): the
+user's own resolvers, asked beside each profile's own or instead of them;
+the type of record the tunnel's answers come in — automatic (each resolver
+in the roomiest of TXT, AAAA and A that it lets through, learned and
+remembered for each network), or TXT, AAAA or A for all; and the resolvers
+left out. While connected over DNS it lists the resolvers in use
+(`engine.resolvers`, asked every 3 s while the screen shows): the record
+type each is asked in, its round trip, its share of unanswered queries and
+of all queries, and whether it is set aside for not answering. A switch
+leaves one out, or lets it back in; the last one in use of a chain stays.
+Resolvers added or left out are taken at once by the connection; the rest
+from the next. A answers need a server of core v0.35.0 or later
+(NovraServer v0.24.0); with an older one, automatic stays with TXT and AAAA
+where it can.
+
 A profile with more than one way has "Ways" (راه‌ها): the ways are put in
 another order, and each can be turned off, and the profile is written back
 whole (`profiles.get`, then `profiles.put` with `replace`), so that an older

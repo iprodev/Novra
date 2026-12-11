@@ -195,6 +195,19 @@ class FakeControl implements Control {
           settings['routing'] = routing;
         }
         return answer;
+      case 'engine.resolvers':
+        // The engine's own answer, with the resolvers the settings leave
+        // out said to be: they are no longer asked.
+        if (status['state'] != 'connected') return {'resolvers': <Object?>[]};
+        final off = [for (final o in ((settings['dns_tunnel'] as Map?)?['off'] as List? ?? const [])) '$o'];
+        final answer = _answer('engine.resolvers');
+        for (final r in (answer['resolvers'] as List).cast<Map>()) {
+          if (off.contains(r['address'])) {
+            r['off'] = true;
+            r['alive'] = false;
+          }
+        }
+        return answer;
       case 'engine.faster':
         if (status['state'] != 'connected') throw ControlError(ControlError.busy, 'engine: not connected');
         if (!fasterWayFor('${status['chain']}')) {
