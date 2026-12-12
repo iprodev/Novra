@@ -344,6 +344,11 @@ class SZh extends S {
   @override
   String get masqueConnectionsBody => '把 WARP over MASQUE（HTTP/2）的隧道分散到这么多个 TCP 连接上，在限制每个连接速度的网络上可能有帮助。Cloudflare 可能只保留一个；那样就保持一个。下次连接时生效。';
   @override
+  String get sendReports => '发送连接报告';
+  @override
+  String get sendReportsBody =>
+      '每次连接时，应用会告诉 Novra 服务器它尝试了哪些通道、每条通道效果如何，以及您所在的移动网络，以便服务器的运营者了解哪些通道在哪里可用。绝不发送您的地址或您访问的内容。';
+  @override
   String get waysHeading => '到 Novra 服务器的通道';
   @override
   String get waysBody => '当 Novra 服务器有多个入口（TLS、QUIC、reality…）时，如何承载到它的连接。下次连接时生效。';

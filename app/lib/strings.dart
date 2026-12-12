@@ -215,6 +215,8 @@ abstract class S {
   String get masqueConnections;
   String get masqueConnectionsBody;
   String get waysHeading;
+  String get sendReports;
+  String get sendReportsBody;
   String get waysBody;
   String get waysOne;
   String get waysStandby;
@@ -843,6 +845,11 @@ class SEn extends S {
   String get masqueConnectionsBody =>
       'Spreads the tunnel of WARP over MASQUE (HTTP/2) over this many TCP connections, which can help on a network that slows each connection down. Cloudflare may keep only one; then it stays on one. Takes effect the next time you connect.';
   @override
+  String get sendReports => 'Send connection reports';
+  @override
+  String get sendReportsBody =>
+      'Each time it connects, the app tells the Novra server which of its ways it tried and how each did, with the mobile network it is on, so that whoever runs the server can see which ways work where. Never your address or what you open.';
+  @override
   String get waysHeading => 'Ways to a Novra server';
   @override
   String get waysBody =>
@@ -1418,6 +1425,11 @@ class SFa extends S {
   @override
   String get masqueConnectionsBody =>
       'تونل WARP با MASQUE (HTTP/2) را روی این تعداد اتصال TCP پخش می‌کند، که در شبکه‌ای که سرعت هر اتصال را پایین می‌آورد می‌تواند کمک کند. ممکن است Cloudflare فقط یک اتصال نگه دارد؛ آن وقت روی یکی می‌ماند. از اتصال بعدی اثر می‌کند.';
+  @override
+  String get sendReports => 'ارسال گزارش اتصال';
+  @override
+  String get sendReportsBody =>
+      'اپ هر بار که وصل می‌شود به سرور نورا می‌گوید کدام راه‌هایش را امتحان کرد و هر کدام چطور بود، با شبکهٔ موبایلی که رویش هستید، تا گردانندهٔ سرور ببیند کدام راه کجا کار می‌کند. هرگز نشانی شما یا آنچه باز می‌کنید را نه.';
   @override
   String get waysHeading => 'راه‌ها به سرور نورا';
   @override

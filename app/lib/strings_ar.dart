@@ -362,6 +362,11 @@ class SAr extends S {
   String get masqueConnectionsBody =>
       'يوزّع نفق WARP عبر MASQUE (HTTP/2) على هذا العدد من اتصالات TCP، وقد يفيد ذلك على شبكة تبطّئ كل اتصال. قد تُبقي Cloudflare اتصالًا واحدًا فقط؛ عندها يبقى على واحد. يسري في الاتصال التالي.';
   @override
+  String get sendReports => 'إرسال تقارير الاتصال';
+  @override
+  String get sendReportsBody =>
+      'في كل مرة يتصل فيها التطبيق، يخبر خادم Novra بالطرق التي جرّبها وكيف كان أداء كلٍّ منها، مع شبكة الجوال التي أنت عليها، ليرى من يدير الخادم أيّ الطرق تعمل وأين. لا يُرسل عنوانك ولا ما تفتحه أبدًا.';
+  @override
   String get waysHeading => 'الطرق إلى خادم Novra';
   @override
   String get waysBody => 'كيف يُحمل الاتصال بخادم Novra حين تكون له عدة طرق دخول (TLS وQUIC وreality…). يسري في الاتصال التالي.';

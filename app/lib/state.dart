@@ -578,6 +578,22 @@ class AppState extends ChangeNotifier {
     ];
   }
 
+  /// Whether the engine tells a Novra server how its ways did each time it
+  /// connects: on unless turned off (no_report).
+  bool get sendsReports => settings['no_report'] != true;
+
+  /// Turns the reports of how the ways did on or off, from the next
+  /// connection.
+  Future<void> setSendsReports(bool on) async {
+    if (on) {
+      settings.remove('no_report');
+    } else {
+      settings['no_report'] = true;
+    }
+    notifyListeners();
+    await _putSettings();
+  }
+
   /// How many connections WARP over MASQUE over HTTP/2 spreads over, as
   /// the settings say: 1 unless they say more.
   int get masqueConnections {

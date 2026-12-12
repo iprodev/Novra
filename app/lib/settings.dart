@@ -56,6 +56,16 @@ class SettingsScreen extends StatelessWidget {
                   },
                   onTap: () => _open(context, WaysScreen(state: state)),
                 ),
+                ListenableBuilder(
+                  listenable: state,
+                  builder: (context, _) => GroupTile(
+                    title: s.sendReports,
+                    subtitle: s.sendReportsBody,
+                    chevron: false,
+                    trailing: Switch(value: state.sendsReports, onChanged: state.setSendsReports),
+                    onTap: () => state.setSendsReports(!state.sendsReports),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 24),

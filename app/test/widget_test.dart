@@ -15,6 +15,7 @@ import 'package:novra/home.dart';
 import 'package:novra/route_view.dart';
 import 'package:novra/state.dart';
 import 'package:novra/strings.dart';
+import 'package:novra/ui.dart';
 
 import 'fake_control.dart';
 
@@ -713,6 +714,8 @@ void main() {
     expect(state.language, 'en');
     expect(find.text('Routing'), findsOneWidget);
     expect(Directionality.of(tester.element(find.text('Settings').first)), TextDirection.ltr);
+    await tester.ensureVisible(find.text('About and updates'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('About and updates'));
     await tester.pumpAndSettle();
     expect(find.textContaining('novra test'), findsOneWidget);
@@ -975,6 +978,23 @@ void main() {
     expect(state.waysMode, 'standby');
   });
 
+  testWidgets('connection reports are on at first, and turned off and on again', (tester) async {
+    final (control, state) = await start(tester);
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    expect(state.sendsReports, isTrue);
+    final on = find.descendant(of: find.widgetWithText(GroupTile, 'ارسال گزارش اتصال'), matching: find.byType(Switch));
+    expect(tester.widget<Switch>(on).value, isTrue);
+    await tester.tap(on);
+    await tester.pumpAndSettle();
+    expect(control.settings['no_report'], isTrue);
+    expect(tester.widget<Switch>(on).value, isFalse);
+    await tester.tap(find.text('ارسال گزارش اتصال'));
+    await tester.pumpAndSettle();
+    expect(control.settings.containsKey('no_report'), isFalse);
+    expect(state.sendsReports, isTrue);
+  });
+
   testWidgets('the DNS tunnel\'s resolvers and record type are set, and the engine\'s defaults left out', (tester) async {
     final (control, state) = await start(tester);
     await tester.tap(find.text('تنظیمات'));
@@ -1124,6 +1144,8 @@ void main() {
   testWidgets('the log shows what the engine said and can be copied', (tester) async {
     final (control, _) = await start(tester);
     await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('گزارش'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('گزارش'));
     await tester.pumpAndSettle();

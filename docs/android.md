@@ -270,14 +270,20 @@ backup and device-to-device transfer. A profile is moved by its link, on
 purpose.
 
 The app has no analytics, no crash reporting and no network calls of its
-own. What it sends is what the engine sends.
+own. What it sends is what the engine sends. Once connected to a Novra
+server, the engine tells that server alone how the server's ways did:
+which it tried, which connected and how soon, why the others did not in a
+word, and the mobile network the phone is on by its codes (`432-11`). The
+server keeps the country it came from, not the address. The settings'
+"Send connection reports" turns it off.
 
 The engine's log is shown on the app's log screen, which keeps the last 500
 lines in memory and nothing on disk. The same lines go to Android's system
 log, where a developer's tools read them. Other apps cannot read that log,
 and it is gone when the phone restarts; a bug report made on the phone
-contains it. The lines name the profile, the chain in use, resolvers and
-endpoints. Keys and tokens are not logged.
+contains it. The lines name the profile and the chain in use; every address
+and name in them is replaced by a tag (`ip-3f2a`, `host-9c01`), the same
+within one run, so that a log can be shared. Keys and tokens are not logged.
 
 ## Building
 
