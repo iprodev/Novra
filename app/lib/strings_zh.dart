@@ -222,7 +222,7 @@ class SZh extends S {
   @override
   String get orderOfWays => '方式';
   @override
-  String get orderBody => 'Novra 按这个顺序尝试已开启的方式。某个方式在一个网络上连接成功后，下次在那里会先试它；你保存的新顺序会从头开始。关闭的方式会保留，但不会尝试。';
+  String get orderBody => '点按一种方式可开启或关闭，按住它的圆点拖动可调整顺序。Novra 按这个顺序尝试已开启的方式；在某个网络上连接成功过的方式，在那里会先试。';
   @override
   String get wayOn => '尝试';
   @override
@@ -231,6 +231,8 @@ class SZh extends S {
   String get moveUp => '上移';
   @override
   String get moveDown => '下移';
+  @override
+  String get dragToOrder => '拖动以调整顺序';
   @override
   String get save => '保存';
 

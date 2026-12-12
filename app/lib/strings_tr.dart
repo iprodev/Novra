@@ -239,7 +239,7 @@ class STr extends S {
   String get orderOfWays => 'Yollar';
   @override
   String get orderBody =>
-      'Novra açık olan yolları bu sırayla dener. Bir yol bir ağda bağlandığında, bir dahaki sefere orada önce o denenir; kaydettiğiniz yeni sıra baştan başlar. Kapatılan yol saklanır, denenmez.';
+      'Bir yolu açıp kapatmak için üzerine dokunun; sırasını değiştirmek için noktalarından tutup sürükleyin. Novra açık yolları bu sırayla dener; bir ağda bağlanmış olan yol orada önce denenir.';
   @override
   String get wayOn => 'Denenir';
   @override
@@ -248,6 +248,8 @@ class STr extends S {
   String get moveUp => 'Yukarı taşı';
   @override
   String get moveDown => 'Aşağı taşı';
+  @override
+  String get dragToOrder => 'Sırayı değiştirmek için sürükleyin';
   @override
   String get save => 'Kaydet';
 

@@ -605,11 +605,11 @@ class _OrderDialogState extends State<_OrderDialog> {
   bool _saving = false;
   String? _error;
 
-  void _swap(int a, int b) => setState(() {
-        final t = _order[a];
-        _order[a] = _order[b];
-        _order[b] = t;
-      });
+  // A way dragged from one place to another.
+  void _move(int from, int to) => setState(() => _order.insert(to, _order.removeAt(from)));
+
+  // A tap on a way turns it on or off.
+  void _toggle(int chain) => setState(() => _off.contains(chain) ? _off.remove(chain) : _off.add(chain));
 
   Future<void> _save() async {
     setState(() {
@@ -638,62 +638,143 @@ class _OrderDialogState extends State<_OrderDialog> {
         _off.length != widget.profile.off.length ||
         !_off.containsAll(widget.profile.off);
     final allOff = _off.length == chains.length;
-    return AlertDialog(
-      scrollable: true,
-      title: Text(s.orderOfWays),
-      content: SizedBox(
-        width: 360,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(s.orderBody, style: theme.textTheme.bodyMedium),
-            const SizedBox(height: 12),
-            for (var k = 0; k < _order.length; k++)
-              Row(
-                key: ValueKey('way-${_order[k]}'),
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${s.number('${k + 1}')}. ${s.stage(wayOf(chains[_order[k]]))}',
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: _off.contains(_order[k]) ? theme.disabledColor : null,
+    // A Dialog of its own: AlertDialog measures its content's width, which a
+    // list that can be reordered cannot be asked.
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 22, 20, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(s.orderOfWays, style: theme.textTheme.headlineSmall),
+              const SizedBox(height: 12),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(s.orderBody, style: theme.textTheme.bodyMedium),
+                      const SizedBox(height: 8),
+                      ReorderableListView(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        buildDefaultDragHandles: false,
+                        onReorderItem: _saving ? (_, _) {} : _move,
+                        children: [
+                          for (var k = 0; k < _order.length; k++)
+                            _WayRow(
+                              key: ValueKey('way-${_order[k]}'),
+                              chain: _order[k],
+                              index: k,
+                              name: '${s.number('${k + 1}')}. ${s.stage(wayOf(chains[_order[k]]))}',
+                              on: !_off.contains(_order[k]),
+                              enabled: !_saving,
+                              onTap: () => _toggle(_order[k]),
+                            ),
+                        ],
                       ),
-                    ),
+                      if (allOff) Text(s.oneWayOn, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)),
+                      if (_error != null) Text(_error!, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)),
+                    ],
                   ),
-                  Tooltip(
-                    message: s.wayOn,
-                    child: Switch(
-                      key: ValueKey('on-${_order[k]}'),
-                      value: !_off.contains(_order[k]),
-                      onChanged: _saving
-                          ? null
-                          : (on) => setState(() => on ? _off.remove(_order[k]) : _off.add(_order[k])),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: s.moveUp,
-                    icon: const Icon(Icons.arrow_upward),
-                    onPressed: k == 0 || _saving ? null : () => _swap(k, k - 1),
-                  ),
-                  IconButton(
-                    tooltip: s.moveDown,
-                    icon: const Icon(Icons.arrow_downward),
-                    onPressed: k == _order.length - 1 || _saving ? null : () => _swap(k, k + 1),
-                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: Text(s.cancel)),
+                  TextButton(onPressed: !changed || allOff || _saving ? null : _save, child: Text(s.save)),
                 ],
               ),
-            if (allOff)
-              Text(s.oneWayOn, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)),
-            if (_error != null)
-              Text(_error!, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)),
-          ],
+            ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: Text(s.cancel)),
-        TextButton(onPressed: !changed || allOff || _saving ? null : _save, child: Text(s.save)),
-      ],
+    );
+  }
+}
+
+/// One way in the order dialog: a tap turns it on or off; dragged by its
+/// handle, it goes elsewhere in the order.
+class _WayRow extends StatelessWidget {
+  const _WayRow({
+    super.key,
+    required this.chain,
+    required this.index,
+    required this.name,
+    required this.on,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final int chain;
+  final int index;
+  final String name;
+  final bool on;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      type: MaterialType.transparency,
+      child: Row(
+        children: [
+          ReorderableDragStartListener(
+            key: ValueKey('drag-$chain'),
+            index: index,
+            enabled: enabled,
+            child: Tooltip(
+              message: s.dragToOrder,
+              child: SizedBox(
+                width: 44,
+                height: 52,
+                child: Icon(Icons.drag_indicator, color: scheme.outline, semanticLabel: s.dragToOrder),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Semantics(
+              toggled: on,
+              button: true,
+              child: InkWell(
+                key: ValueKey('on-$chain'),
+                borderRadius: BorderRadius.circular(12),
+                onTap: enabled ? onTap : null,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(4, 14, 8, 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: on ? null : theme.disabledColor,
+                            decoration: on ? null : TextDecoration.lineThrough,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (on)
+                        Icon(Icons.check_circle, color: scheme.primary, size: 22)
+                      else
+                        Text(s.off, style: theme.textTheme.labelMedium?.copyWith(color: theme.disabledColor)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

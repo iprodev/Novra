@@ -150,6 +150,7 @@ abstract class S {
   String get orderBody;
   String get moveUp;
   String get moveDown;
+  String get dragToOrder;
   String get save;
   String get wayOn;
   String get oneWayOn;
@@ -714,7 +715,7 @@ class SEn extends S {
   String get orderOfWays => 'Ways';
   @override
   String get orderBody =>
-      'Novra tries the ways that are on, in this order. Once one connects on a network, it goes first there the next time; a new order you save starts again from that order. A way turned off is kept, and not tried.';
+      'Tap a way to turn it on or off; drag it by its dots to change the order. Novra tries the ways that are on, in this order, and the one that connected on a network goes first there.';
   @override
   String get wayOn => 'Tried';
   @override
@@ -723,6 +724,8 @@ class SEn extends S {
   String get moveUp => 'Move up';
   @override
   String get moveDown => 'Move down';
+  @override
+  String get dragToOrder => 'Drag to change the order';
   @override
   String get save => 'Save';
 
@@ -1295,7 +1298,7 @@ class SFa extends S {
   String get orderOfWays => 'راه‌ها';
   @override
   String get orderBody =>
-      'Novra راه‌های روشن را به همین ترتیب امتحان می‌کند. راهی که در یک شبکه وصل شود، دفعه‌ی بعد در همان شبکه اول امتحان می‌شود؛ ترتیب تازه‌ای که ذخیره کنی، دوباره از همان ترتیب شروع می‌کند. راه خاموش می‌ماند و امتحان نمی‌شود.';
+      'روی هر راه بزنید تا روشن یا خاموش شود، و با نقطه‌هایش بکشید تا ترتیبش عوض شود. Novra راه‌های روشن را به همین ترتیب امتحان می‌کند، و راهی که در یک شبکه وصل شده، آن‌جا اول می‌آید.';
   @override
   String get wayOn => 'امتحان شود';
   @override
@@ -1304,6 +1307,8 @@ class SFa extends S {
   String get moveUp => 'بالاتر';
   @override
   String get moveDown => 'پایین‌تر';
+  @override
+  String get dragToOrder => 'برای جابه‌جایی بکشید';
   @override
   String get save => 'ذخیره';
 

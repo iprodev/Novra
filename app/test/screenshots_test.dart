@@ -133,6 +133,22 @@ void main() {
     await shot(tester, 'fa_routing_json');
   });
 
+  testWidgets('the ways of a server, in Persian and by night in English', skip: !_shots, (tester) async {
+    for (final (language, light, ways, name) in [('fa', Brightness.light, 'راه‌ها', 'fa_ways'), ('en', Brightness.dark, 'Ways', 'en_ways_dark')]) {
+      await start(tester, language: language, light: light);
+      await tester.tap(find.text(language == 'fa' ? 'سرورها' : 'Servers'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(PopupMenuButton<String>).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(ways));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('on-1')));
+      await tester.pumpAndSettle();
+      await shot(tester, name);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('by night, in Persian', skip: !_shots, (tester) async {
     final (control, state) = await start(tester, light: Brightness.dark);
     await connected(control, state, tester);

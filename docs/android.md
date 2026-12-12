@@ -103,8 +103,9 @@ from the next. A answers need a server of core v0.35.0 or later
 (NovraServer v0.24.0); with an older one, automatic stays with TXT and AAAA
 where it can.
 
-A profile with more than one way has "Ways" (راه‌ها): the ways are put in
-another order, and each can be turned off, and the profile is written back
+A profile with more than one way has "Ways" (راه‌ها): a tap on a way turns
+it on or off, and a way dragged by its handle (the dots beside its name)
+goes elsewhere in the order; then the profile is written back
 whole (`profiles.get`, then `profiles.put` with `replace`), so that an older
 WARP profile can try MASQUE first without being made again. The engine then
 forgets which way connected on each network (since core v0.28.0), so the

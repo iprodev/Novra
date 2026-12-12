@@ -234,7 +234,7 @@ class SAr extends S {
   String get orderOfWays => 'الطرق';
   @override
   String get orderBody =>
-      'يجرّب Novra الطرق المفعّلة بهذا الترتيب. حين تتصل طريقة على شبكة ما، تُجرَّب أولًا هناك في المرة التالية؛ والترتيب الجديد الذي تحفظه يبدأ من جديد. الطريقة المعطّلة تبقى ولا تُجرَّب.';
+      'اضغط على طريقة لتفعيلها أو تعطيلها، واسحبها من نقاطها لتغيير الترتيب. يجرّب Novra الطرق المفعّلة بهذا الترتيب، والطريقة التي اتصلت على شبكة ما تُجرَّب أولًا هناك.';
   @override
   String get wayOn => 'تُجرَّب';
   @override
@@ -243,6 +243,8 @@ class SAr extends S {
   String get moveUp => 'انقل للأعلى';
   @override
   String get moveDown => 'انقل للأسفل';
+  @override
+  String get dragToOrder => 'اسحب لتغيير الترتيب';
   @override
   String get save => 'احفظ';
 

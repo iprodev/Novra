@@ -512,14 +512,20 @@ void main() {
     expect(find.textContaining('۳. '), findsOneWidget);
     // Nothing changed, nothing to save.
     expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'ذخیره')).onPressed, isNull);
-    // WireGuard, last, goes first: down twice for the first, then the
-    // last up once more.
-    await tester.tap(find.byTooltip('پایین‌تر').first);
-    await tester.pump();
-    await tester.tap(find.byTooltip('بالاتر').last);
-    await tester.pump();
-    await tester.tap(find.byTooltip('بالاتر').at(1));
-    await tester.pump();
+    // No arrows and no switches: a tap turns a way on or off, a drag by
+    // its handle moves it.
+    expect(find.byTooltip('بالاتر'), findsNothing);
+    expect(find.byType(Switch), findsNothing);
+    // WireGuard, last, is dragged first; then MASQUE over HTTP/3, now
+    // second, is dragged last.
+    await tester.ensureVisible(find.byKey(const ValueKey('drag-2')));
+    await tester.pumpAndSettle();
+    await tester.timedDrag(find.byKey(const ValueKey('drag-2')), const Offset(0, -120), const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('drag-0')));
+    await tester.pumpAndSettle();
+    await tester.timedDrag(find.byKey(const ValueKey('drag-0')), const Offset(0, 120), const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('ذخیره'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
@@ -536,15 +542,26 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('راه‌ها'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('on-0')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('on-0')));
     await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('on-1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('on-1')));
     await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('on-2')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('on-2')));
     await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('دست‌کم یک راه باید روشن بماند.'), findsOneWidget);
     expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'ذخیره')).onPressed, isNull);
+    await tester.ensureVisible(find.byKey(const ValueKey('on-1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('on-1')));
+    await tester.ensureVisible(find.byKey(const ValueKey('on-2')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('on-2')));
     await tester.pump();
     await tester.tap(find.text('ذخیره'));
