@@ -254,6 +254,13 @@ the operator the phone is registered with (`mobile 432-11`: country and
 network codes, read with no permission), since a mobile network gives
 another address at each connection.
 
+With a Novra server of core v0.41.0 or later (NovraServer v0.29.0), the
+engine also asks the server, once connected, which of its ways worked for
+others on the same network: the same mobile network, the same provider
+(the server finds it in a public list of networks), or the same country.
+On a network where nothing has connected yet, the ways that worked best
+for others are tried first; one that has connected there stays first.
+
 With a Novra server of core v0.32.0 or later (NovraServer v0.21.0), a
 change of network, or a way cut by a censor, does not end what is open: the
 session goes on over the same way once the phone is back, or over the next
