@@ -114,6 +114,7 @@ class SZh extends S {
     'expired' => '这个订阅已经到期。请联系给你链接的人续期。',
     'used_up' => '这个订阅的流量已经用完。请联系给你链接的人增加流量。',
     'disabled' => '这个订阅已被关闭。请联系给你链接的人。',
+    'too_many_devices' => '已连接的设备数已达到这个订阅允许的上限。请断开一台，或向给你链接的人申请更多。',
     _ => '服务器拒绝了这个订阅。',
   };
   @override
@@ -128,7 +129,7 @@ class SZh extends S {
   @override
   String get makeWarp => '创建 WARP 配置';
   @override
-  String get linkHint => 'novra://…';
+  String get linkHint => 'novra://… 或 https://…';
   @override
   String get add => '添加';
   @override
@@ -351,6 +352,22 @@ class SZh extends S {
   String get version => '版本';
   @override
   String get engine => '引擎';
+  @override
+  String get checkUpdate => '检查更新';
+  @override
+  String get details => '详情';
+  @override
+  String get upToDate => '已是最新版本。';
+  @override
+  String newVersion(String version) => '新版本 $version 已发布。';
+  @override
+  String get getUpdate => '下载';
+  @override
+  String get updateFromSubscription => '从订阅更新';
+  @override
+  String get subscriptionChanged => '已更新：新的线路将在下次连接时使用。';
+  @override
+  String get subscriptionSame => '已是最新。';
   @override
   String get experimental => '实验功能';
   @override

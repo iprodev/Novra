@@ -91,52 +91,46 @@ void main() {
     expect(find.textContaining('به ترتیب امتحان می‌کند:\nWARP با MASQUE\nWARP با MASQUE (HTTP/2)\nWARP با WireGuard'), findsOneWidget);
   });
 
-  testWidgets('connecting shows the way that is taken, and disconnecting ends it', (tester) async {
+  testWidgets('the screen says whether it is connected; the way and what it carried are in the details', (tester) async {
     final (control, state) = await start(tester, before: (c) => c.call('warp.register'));
     expect(state.chosen, 'warp');
-    // The way the profile would take is drawn before anything runs on it.
-    expect(tester.widget<RouteView>(find.byType(RouteView)).mode, RouteMode.planned);
-    expect(tester.widget<RouteView>(find.byType(RouteView)).stops, ['اینترنت', 'WARP با WireGuard', 'همین شبکه', 'این گوشی']);
+    // The screen does not draw the way.
+    expect(find.byType(RouteView), findsNothing);
+    expect(find.text('وصل نیست'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'وصل شو'));
     await tester.pumpAndSettle();
     expect(control.calls, contains('connect warp'));
     expect(find.text('وصل است'), findsOneWidget);
+    expect(find.byType(RouteView), findsNothing);
+    expect(find.textContaining('ارسال'), findsNothing);
+
+    // The details: the way, from the internet to the phone, and what was
+    // carried, which shows though the engine says nothing of it by itself.
+    await tester.tap(find.text('جزئیات'));
+    await tester.pumpAndSettle();
     expect(tester.widget<RouteView>(find.byType(RouteView)).mode, RouteMode.open);
-    // Nothing carried yet; then what the engine carries shows, though the
-    // engine says nothing of it by itself.
+    expect(tester.widget<RouteView>(find.byType(RouteView)).stops, ['اینترنت', 'WARP با WireGuard', 'همین شبکه', 'این گوشی']);
     expect(find.text('ارسال ۰ بایت'), findsOneWidget);
-    control.carry(1536, 5 * 1024 * 1024);
+    control.carry(1536, 5 * 1000 * 1000);
     await tester.pump(AppState.countsEvery);
     await tester.pump();
     expect(find.text('ارسال ۱٫۵ کیلوبایت'), findsOneWidget);
     expect(find.text('دریافت ۵٫۰ مگابایت'), findsOneWidget);
-
-    // The engine finds the tunnel gone and connects again by another way.
-    control.setState('reconnecting', error: 'the connection did not answer');
-    await tester.pump();
-    expect(find.text('دوباره وصل می‌شود'), findsOneWidget);
-    expect(find.text('the connection did not answer'), findsOneWidget);
-    expect(tester.widget<RouteView>(find.byType(RouteView)).mode, RouteMode.progress);
-    expect(find.widgetWithText(OutlinedButton, 'انصراف'), findsOneWidget);
-    // What is drawn is the way being tried, not the profile's first.
-    control.setState('reconnecting', error: 'the connection did not answer', trying: ['warp-masque > direct']);
-    await tester.pump();
-    expect(tester.widget<RouteView>(find.byType(RouteView)).stops[1], 'WARP با MASQUE');
-    expect(find.textContaining('کنارش امتحان می‌شود'), findsNothing);
-    control.setState('reconnecting',
-        error: 'the connection did not answer', trying: ['warp-masque-h2 > direct', 'relay > noise-kcp > dns > dns']);
-    await tester.pump();
-    expect(tester.widget<RouteView>(find.byType(RouteView)).stops[1], 'WARP با MASQUE (HTTP/2)');
-    expect(find.text('۱ راه دیگر هم کنارش امتحان می‌شود.'), findsOneWidget);
-    control.setState('connected', chain: 'warp-masque > direct');
-    await tester.pump();
-    expect(tester.widget<RouteView>(find.byType(RouteView)).stops[1], 'WARP با MASQUE');
-    expect(find.textContaining('آماده نگه داشته می‌شود'), findsNothing);
-    // A Novra server's session, with a way kept ready beside the one drawn.
+    // A Novra server's session, with a way kept ready beside the one in use.
     control.setState('connected', chain: 'relay > tls > direct', extra: ['relay > quic > direct']);
     await tester.pump();
     expect(find.text('۱ راه دیگر آماده نگه داشته می‌شود.'), findsOneWidget);
+    await tester.tap(find.text('بستن'));
+    await tester.pumpAndSettle();
+
+    // The engine finds the tunnel gone and connects again.
+    control.setState('reconnecting', error: 'the connection did not answer', trying: ['warp-masque-h2 > direct', 'relay > noise-kcp > dns > dns']);
+    await tester.pump();
+    expect(find.text('دوباره وصل می‌شود'), findsOneWidget);
+    expect(find.text('the connection did not answer'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'انصراف'), findsOneWidget);
+    expect(find.textContaining('کنارش امتحان می‌شود'), findsNothing);
     control.setState('connected', chain: 'warp-masque > direct');
     await tester.pump();
 
@@ -148,7 +142,6 @@ void main() {
     control.setState('failed', error: 'no chain connected');
     await tester.pump();
     expect(find.text('وصل نشد'), findsOneWidget);
-    expect(tester.widget<RouteView>(find.byType(RouteView)).mode, RouteMode.broken);
     expect(find.widgetWithText(FilledButton, 'وصل شو'), findsOneWidget);
   });
 
@@ -237,7 +230,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('چسباندن لینک'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'https://example.com');
+    await tester.enterText(find.byType(TextField), 'example.com');
     await tester.tap(find.text('افزودن'));
     await tester.pumpAndSettle();
     expect(find.text('این یک لینک novra:// خوانا نیست.'), findsOneWidget);
@@ -320,7 +313,7 @@ void main() {
     expect(find.textContaining('اجازه‌ی استفاده از دوربین را ندارد'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-    control.picture = 'https://example.com';
+    control.picture = 'example.com';
     await tester.tap(find.text('از روی عکس'));
     await tester.pumpAndSettle();
     expect(find.text('این کد QR لینک novra:// ندارد.'), findsOneWidget);
@@ -500,7 +493,6 @@ void main() {
     expect(find.text('۴۰٫۰ گیگابایت از ۵۰٫۰ گیگابایت باقی مانده'), findsOneWidget);
     expect(find.textContaining('روز مانده'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    expect(tester.widget<RouteView>(find.byType(RouteView)).stops[2], 'TLS، مثل یک وب‌سایت');
     // With no quota, what was used; with no end, no date.
     control.setState('connected', chain: 'relay > tls > direct', account: {'name': 'hemn', 'up': 1500, 'down': 0});
     await tester.pump();
@@ -511,6 +503,9 @@ void main() {
     await tester.pump();
     expect(find.textContaining('حجم این اشتراک تمام شده است'), findsOneWidget);
     expect(find.text('no chain could connect: the server refused'), findsNothing);
+    control.setState('failed', error: 'no chain could connect: the server refused', refusal: 'too_many_devices');
+    await tester.pump();
+    expect(find.textContaining('به اندازه‌ای که این اشتراک اجازه می‌دهد دستگاه وصل است'), findsOneWidget);
   });
 
   testWidgets('a WARP profile\'s QR code says it is one device; another\'s does not', (tester) async {

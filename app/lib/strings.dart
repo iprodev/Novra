@@ -218,6 +218,14 @@ abstract class S {
   String get aboutBody;
   String get version;
   String get engine;
+  String get checkUpdate;
+  String get details;
+  String get upToDate;
+  String newVersion(String version);
+  String get getUpdate;
+  String get updateFromSubscription;
+  String get subscriptionChanged;
+  String get subscriptionSame;
   String get experimental;
   String get masqueConnections;
   String get masqueConnectionsBody;
@@ -270,12 +278,14 @@ abstract class S {
   /// A number in the digits of the language.
   String number(String latin) => latin;
 
+  /// An amount of data, in powers of 1000 as servers count it, so that it
+  /// reads as the account does.
   String bytes(int n) {
     const units = ['B', 'KB', 'MB', 'GB', 'TB'];
     var value = n.toDouble();
     var unit = 0;
-    while (value >= 1024 && unit < units.length - 1) {
-      value /= 1024;
+    while (value >= 1000 && unit < units.length - 1) {
+      value /= 1000;
       unit++;
     }
     final text = unit == 0 || value >= 100 ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
@@ -507,6 +517,7 @@ class SEn extends S {
         'expired' => 'This subscription\'s time has run out. Ask whoever gave you the link to renew it.',
         'used_up' => 'The traffic of this subscription is used up. Ask whoever gave you the link for more.',
         'disabled' => 'This subscription has been turned off. Ask whoever gave you the link.',
+        'too_many_devices' => 'As many devices as this subscription allows are connected already. Disconnect one, or ask whoever gave you the link for more.',
         _ => 'The server would not let this subscription in.',
       };
   @override
@@ -525,7 +536,7 @@ class SEn extends S {
   @override
   String get makeWarp => 'Make a WARP profile';
   @override
-  String get linkHint => 'novra://…';
+  String get linkHint => 'novra://… or https://…';
   @override
   String get add => 'Add';
   @override
@@ -765,6 +776,22 @@ class SEn extends S {
   @override
   String get engine => 'Engine';
   @override
+  String get checkUpdate => 'Check for update';
+  @override
+  String get details => 'Details';
+  @override
+  String get upToDate => 'This is the newest version.';
+  @override
+  String newVersion(String version) => 'Version $version is out.';
+  @override
+  String get getUpdate => 'Get it';
+  @override
+  String get updateFromSubscription => 'Update from its subscription';
+  @override
+  String get subscriptionChanged => 'Updated: the new ways are taken the next time it connects.';
+  @override
+  String get subscriptionSame => 'Already up to date.';
+  @override
   String get experimental => 'Experimental';
   @override
   String get masqueConnections => 'Several connections for WARP over HTTP/2';
@@ -950,6 +977,7 @@ class SFa extends S {
         'expired' => 'زمان این اشتراک تمام شده است. از کسی که لینک را به تو داده بخواه تمدیدش کند.',
         'used_up' => 'حجم این اشتراک تمام شده است. از کسی که لینک را به تو داده بخواه حجم بیشتری بدهد.',
         'disabled' => 'این اشتراک خاموش شده است. با کسی که لینک را به تو داده تماس بگیر.',
+        'too_many_devices' => 'به اندازه‌ای که این اشتراک اجازه می‌دهد دستگاه وصل است. یکی را قطع کن، یا از کسی که لینک را به تو داده بیشتر بخواه.',
         _ => 'سرور این اشتراک را راه نداد.',
       };
   @override
@@ -968,7 +996,7 @@ class SFa extends S {
   @override
   String get makeWarp => 'ساختن پروفایل WARP';
   @override
-  String get linkHint => 'novra://…';
+  String get linkHint => 'novra://… یا https://…';
   @override
   String get add => 'افزودن';
   @override
@@ -1206,6 +1234,22 @@ class SFa extends S {
   String get version => 'نسخه';
   @override
   String get engine => 'موتور';
+  @override
+  String get checkUpdate => 'بررسی به‌روزرسانی';
+  @override
+  String get details => 'جزئیات';
+  @override
+  String get upToDate => 'این تازه‌ترین نسخه است.';
+  @override
+  String newVersion(String version) => 'نسخه‌ی $version آمده است.';
+  @override
+  String get getUpdate => 'دریافت';
+  @override
+  String get updateFromSubscription => 'به‌روزرسانی از اشتراک';
+  @override
+  String get subscriptionChanged => 'به‌روز شد: راه‌های تازه از اتصال بعدی به کار می‌روند.';
+  @override
+  String get subscriptionSame => 'از قبل به‌روز بود.';
   @override
   String get experimental => 'آزمایشی';
   @override

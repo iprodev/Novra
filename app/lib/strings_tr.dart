@@ -121,6 +121,7 @@ class STr extends S {
     'expired' => 'Bu aboneliğin süresi doldu. Bağlantıyı size veren kişiden yenilemesini isteyin.',
     'used_up' => 'Bu aboneliğin trafiği bitti. Bağlantıyı size veren kişiden daha fazlasını isteyin.',
     'disabled' => 'Bu abonelik kapatıldı. Bağlantıyı size veren kişiye sorun.',
+    'too_many_devices' => 'Bu aboneliğin izin verdiği kadar cihaz zaten bağlı. Birinin bağlantısını kesin ya da bağlantıyı size veren kişiden daha fazlasını isteyin.',
     _ => 'Sunucu bu aboneliği içeri almadı.',
   };
   @override
@@ -139,7 +140,7 @@ class STr extends S {
   @override
   String get makeWarp => 'WARP profili oluştur';
   @override
-  String get linkHint => 'novra://…';
+  String get linkHint => 'novra://… veya https://…';
   @override
   String get add => 'Ekle';
   @override
@@ -379,6 +380,22 @@ class STr extends S {
   String get version => 'Sürüm';
   @override
   String get engine => 'Motor';
+  @override
+  String get checkUpdate => 'Güncellemeyi denetle';
+  @override
+  String get details => 'Ayrıntılar';
+  @override
+  String get upToDate => 'Bu en yeni sürüm.';
+  @override
+  String newVersion(String version) => '$version sürümü çıktı.';
+  @override
+  String get getUpdate => 'İndir';
+  @override
+  String get updateFromSubscription => 'Abonelikten güncelle';
+  @override
+  String get subscriptionChanged => 'Güncellendi: yeni yollar bir sonraki bağlantıda kullanılır.';
+  @override
+  String get subscriptionSame => 'Zaten güncel.';
   @override
   String get experimental => 'Deneysel';
   @override

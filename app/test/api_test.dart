@@ -48,6 +48,10 @@ class _Recorded implements Control {
   @override
   Future<String> appVersion() async => '1.2.3';
   @override
+  Future<String> abi() async => '';
+  @override
+  Future<void> openUrl(String url) async {}
+  @override
   Future<List<PhoneApp>> apps() async => const [];
   @override
   Future<String?> scanQr(String prompt) async => null;

@@ -158,8 +158,12 @@ class SettingsScreen extends StatelessWidget {
             child: Text(s.aboutBody, style: theme.textTheme.bodyMedium),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
             child: Text('${s.version}: ${state.appVersion}\n${s.engine}: ${state.version}', style: theme.textTheme.bodySmall),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+            child: _UpdateCheck(state: state),
           ),
         ],
       ),
@@ -399,6 +403,83 @@ class _XrayScreenState extends State<XrayScreen> {
           FilledButton(onPressed: _busy || _text.text.trim().isEmpty ? null : _import, child: Text(s.importNow)),
         ],
       ),
+    );
+  }
+}
+
+/// Asks whether there is a newer release of the app, and offers it.
+class _UpdateCheck extends StatefulWidget {
+  const _UpdateCheck({required this.state});
+
+  final AppState state;
+
+  @override
+  State<_UpdateCheck> createState() => _UpdateCheckState();
+}
+
+class _UpdateCheckState extends State<_UpdateCheck> {
+  bool _asking = false;
+  bool _asked = false;
+  ({String version, String url})? _newer;
+  String? _error;
+
+  Future<void> _check() async {
+    setState(() {
+      _asking = true;
+      _error = null;
+    });
+    try {
+      final newer = await widget.state.newerApp();
+      if (mounted) {
+        setState(() {
+          _newer = newer;
+          _asked = true;
+        });
+      }
+    } on ControlError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _asking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    final newer = _newer;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (newer != null) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(s.newVersion(newer.version), style: theme.textTheme.bodyLarge),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: () => widget.state.control.openUrl(newer.url),
+            icon: const Icon(Icons.download),
+            label: Text(s.getUpdate),
+          ),
+        ] else ...[
+          TextButton.icon(
+            onPressed: _asking ? null : _check,
+            icon: _asking ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.system_update),
+            label: Text(s.checkUpdate),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(_error!, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error)),
+            )
+          else if (_asked)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(s.upToDate, style: theme.textTheme.bodySmall),
+            ),
+        ],
+      ],
     );
   }
 }

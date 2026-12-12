@@ -154,8 +154,43 @@ or what was used where there is no quota; and the last day the access
 covers, in the Solar Hijri calendar in Persian (`jalali.dart`), with the
 days left. When the server turns the user away on every way, the engine
 stops trying (`refusal` in the status) and the home screen says why in
-words: the time has run out, the traffic is used up, or the subscription is
-turned off, and to ask whoever gave the link.
+words: the time has run out, the traffic is used up, the subscription is
+turned off, or as many of the user's devices are connected as the server
+lets be (core v0.37.0 and later: the engine names the device by a random
+name kept in its store), and to ask whoever gave the link.
+
+Beside whether it is connected and the account, the home screen shows
+nothing of the connection: the way it takes, stage by stage, what it
+carried (in powers of 1000, as servers count quotas), and the ways kept
+ready beside it are in "Details".
+
+## Subscriptions
+
+A panel gives each customer a page of their own; its address, pasted where
+a link is pasted, is a subscription (`profiles.import` with `url`, core
+v0.38.0 and later): the engine fetches the link from it, through the
+tunnel while connected, and again when the page says it is due (every six
+hours from a panel), so that a server added or a way changed reaches the
+app with nothing to send. A panel with a certificate of its own puts the
+certificate's SHA-256 in the address (`#pin=`), which the engine trusts and
+browsers leave alone. A profile that came from a page has "Update from its
+subscription" in its menu (`profiles.refresh`); the ways turned off stay
+off, and a new link is taken the next time the profile connects.
+
+## The fastest way
+
+While connected, the engine measures how long each of the profile's ways to
+a Novra server takes to be built, twenty seconds after connecting and every
+thirty minutes, and keeps the fastest: one to the same server takes the
+session over at once, with nothing open lost, and the fastest is tried
+first on that network the next time.
+
+## A newer version
+
+Settings, under About, has "Check for update": the engine asks GitHub for
+the app's newest release (`releases.latest`), through the tunnel while
+connected, where GitHub may be out of reach otherwise; when it is newer,
+"Get it" opens the APK for the phone's processor in the browser.
 
 ## How fast it is, and a faster way
 

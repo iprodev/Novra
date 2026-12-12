@@ -204,6 +204,18 @@ class SocketControl implements Control {
   @override
   Future<String> appVersion() async => _version;
 
+  @override
+  Future<String> abi() async => '';
+
+  @override
+  Future<void> openUrl(String url) async {
+    try {
+      await Process.run('xdg-open', [url]);
+    } on ProcessException {
+      // No browser to open it with: the page is in the settings to copy.
+    }
+  }
+
   // What only a phone has: the screens that would ask for it are not
   // shown on a computer.
   @override

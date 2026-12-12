@@ -129,6 +129,7 @@ class SRu extends S {
     'expired' => 'Срок этой подписки истёк. Попросите того, кто дал вам ссылку, продлить её.',
     'used_up' => 'Трафик этой подписки исчерпан. Попросите того, кто дал вам ссылку, добавить ещё.',
     'disabled' => 'Эта подписка отключена. Обратитесь к тому, кто дал вам ссылку.',
+    'too_many_devices' => 'Уже подключено столько устройств, сколько позволяет эта подписка. Отключите одно или попросите больше у того, кто дал вам ссылку.',
     _ => 'Сервер не пустил эту подписку.',
   };
   @override
@@ -149,7 +150,7 @@ class SRu extends S {
   @override
   String get makeWarp => 'Создать профиль WARP';
   @override
-  String get linkHint => 'novra://…';
+  String get linkHint => 'novra://… или https://…';
   @override
   String get add => 'Добавить';
   @override
@@ -389,6 +390,22 @@ class SRu extends S {
   String get version => 'Версия';
   @override
   String get engine => 'Движок';
+  @override
+  String get checkUpdate => 'Проверить обновления';
+  @override
+  String get details => 'Подробности';
+  @override
+  String get upToDate => 'Это самая новая версия.';
+  @override
+  String newVersion(String version) => 'Вышла версия $version.';
+  @override
+  String get getUpdate => 'Скачать';
+  @override
+  String get updateFromSubscription => 'Обновить из подписки';
+  @override
+  String get subscriptionChanged => 'Обновлено: новые пути будут использованы при следующем подключении.';
+  @override
+  String get subscriptionSame => 'Уже актуально.';
   @override
   String get experimental => 'Экспериментальное';
   @override

@@ -142,7 +142,7 @@ class Account {
 
 /// A profile as profiles.list returns it: no options, so no keys.
 class ProfileSummary {
-  const ProfileSummary({required this.id, required this.name, this.chains = const [], this.off = const {}});
+  const ProfileSummary({required this.id, required this.name, this.chains = const [], this.off = const {}, this.subscription = ''});
 
   factory ProfileSummary.fromJson(Map<String, Object?> json) => ProfileSummary(
         id: '${json['id'] ?? ''}',
@@ -151,10 +151,14 @@ class ProfileSummary {
           for (final chain in (json['chains'] as List? ?? const [])) stagesOf('$chain'),
         ],
         off: {for (final i in (json['off'] as List? ?? const [])) if (i is num) i.toInt()},
+        subscription: '${(json['subscription'] as Map?)?['url'] ?? ''}',
       );
 
   final String id;
   final String name;
+
+  /// The page the profile is fetched from again, if it came from one.
+  final String subscription;
 
   /// The stage names of each chain, top down. The engine writes a chain
   /// as it writes the one in use: "warp-wg > direct".

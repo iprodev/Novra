@@ -25,6 +25,10 @@ class FakeControl implements Control {
   Map<String, Object?> settings = _answer('settings.get, new');
   Map<String, Object?> status = {..._answer('engine.status, new'), 'version': 'novra test'};
   String? opened;
+  final openedUrls = <String>[];
+
+  /// The newest release releases.latest says there is.
+  String latestRelease = 'v1.2.3';
   bool denyVpn = false;
   bool warpDown = false;
 
@@ -107,6 +111,24 @@ class FakeControl implements Control {
       case 'settings.put':
         settings = (_copy(params!['settings']) as Map).cast<String, Object?>();
         return null;
+      case 'profiles.import' when params?['url'] != null:
+        final url = '${params!['url']}';
+        if (!url.startsWith('https://')) throw ControlError(ControlError.invalid, 'the subscription could not be fetched');
+        final added = _add('novra-c1', 'relay > tls:whole > direct');
+        profiles.last['name'] = 'ali';
+        profiles.last['subscription'] = {'url': url};
+        return {...added, 'name': 'ali'};
+      case 'profiles.refresh':
+        return {'id': params!['id'], 'name': 'ali', 'changed': true};
+      case 'releases.latest':
+        return {
+          'tag': latestRelease,
+          'url': 'https://github.com/iprodev/Novra/releases/tag/$latestRelease',
+          'assets': [
+            {'name': 'Novra-arm64-v8a.apk', 'url': 'https://example.test/Novra-arm64-v8a.apk', 'size': 1},
+            {'name': 'Novra-x86_64.apk', 'url': 'https://example.test/Novra-x86_64.apk', 'size': 1},
+          ],
+        };
       case 'profiles.import':
         final link = '${params!['link']}';
         if (!link.startsWith('novra://')) throw ControlError(ControlError.invalid, 'config: invalid profile: not a link');
@@ -268,6 +290,11 @@ class FakeControl implements Control {
 
   @override
   Future<String> appVersion() async => '1.2.3';
+
+  @override
+  Future<String> abi() async => 'arm64-v8a';
+  @override
+  Future<void> openUrl(String url) async => openedUrls.add(url);
 
   @override
   Future<List<PhoneApp>> apps() async {

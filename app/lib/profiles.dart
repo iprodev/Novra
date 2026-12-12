@@ -140,6 +140,13 @@ class _ProfileTile extends StatelessWidget {
             await showSearchDialog(context, state, profile);
           } else if (action == 'order' && context.mounted) {
             await showOrderDialog(context, state, profile);
+          } else if (action == 'refresh') {
+            try {
+              final changed = await state.refreshSubscription(profile.id);
+              messenger.showSnackBar(SnackBar(content: Text(changed ? s.subscriptionChanged : s.subscriptionSame)));
+            } on ControlError catch (e) {
+              messenger.showSnackBar(SnackBar(content: Text(e.message)));
+            }
           } else if (action == 'delete' && context.mounted) {
             final sure = await showDialog<bool>(
               context: context,
@@ -158,6 +165,7 @@ class _ProfileTile extends StatelessWidget {
           PopupMenuItem(value: 'copy', child: Text(s.copyLink)),
           PopupMenuItem(value: 'qr', child: Text(s.showQr)),
           if (AppState.hasDnsTunnel(profile)) PopupMenuItem(value: 'search', child: Text(s.findResolvers)),
+          if (profile.subscription.isNotEmpty) PopupMenuItem(value: 'refresh', child: Text(s.updateFromSubscription)),
           if (profile.chains.length > 1) PopupMenuItem(value: 'order', child: Text(s.orderOfWays)),
           PopupMenuItem(value: 'delete', enabled: !inUse, child: Text(s.delete)),
         ],
@@ -172,7 +180,7 @@ Future<void> showImportDialog(BuildContext context, AppState state, {String? lin
   var initial = link ?? '';
   if (initial.isEmpty) {
     final clip = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim() ?? '';
-    if (clip.startsWith('novra://')) initial = clip;
+    if (clip.startsWith('novra://') || AppState.isPage(clip)) initial = clip;
   }
   if (!context.mounted) return;
   await showDialog<void>(context: context, builder: (context) => _ImportDialog(state: state, initial: initial));
@@ -214,7 +222,9 @@ class _ImportDialogState extends State<_ImportDialog> {
     } on ControlError catch (e) {
       setState(() {
         _busy = false;
-        _error = e.code == ControlError.invalid ? s.badLink : e.message;
+        // A page that could not be fetched says why; a link, that it is
+        // not one.
+        _error = e.code == ControlError.invalid && !AppState.isPage(_text.text.trim()) ? s.badLink : e.message;
       });
     }
   }
@@ -332,7 +342,7 @@ Future<void> readQr(BuildContext context, AppState state, {required bool camera}
   // Nothing was read: the user went back.
   if (text == null) return;
   text = text.trim();
-  if (!text.startsWith('novra://')) {
+  if (!text.startsWith('novra://') && !AppState.isPage(text)) {
     messenger.showSnackBar(SnackBar(content: Text(s.notANovraQr)));
     return;
   }

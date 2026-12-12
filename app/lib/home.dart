@@ -24,26 +24,8 @@ class HomeScreen extends StatelessWidget {
     final signal = Signal.of(context);
     final status = state.status;
     final profile = state.chosenProfile;
-
-    // The way: the chain in use when there is one; while connecting, the
-    // one being tried; otherwise the first way the chosen profile would
-    // try.
     final connecting = status.state == EngineState.connecting || status.state == EngineState.reconnecting;
-    final trying = connecting ? status.trying : const <String>[];
-    final firstOn = profile == null
-        ? -1
-        : [for (var i = 0; i < profile.chains.length; i++) i].firstWhere((i) => !profile.off.contains(i), orElse: () => -1);
-    final stages = status.chain.isNotEmpty
-        ? stagesOf(status.chain)
-        : trying.isNotEmpty
-            ? stagesOf(trying.first)
-            : (firstOn >= 0 ? profile!.chains[firstOn] : const <String>[]);
-    final mode = switch (status.state) {
-      EngineState.connected => RouteMode.open,
-      EngineState.connecting || EngineState.reconnecting || EngineState.disconnecting => RouteMode.progress,
-      EngineState.failed => RouteMode.broken,
-      EngineState.idle => RouteMode.planned,
-    };
+
     final headline = switch (status.state) {
       EngineState.connected => signal.connected,
       EngineState.failed => signal.failure,
@@ -88,30 +70,29 @@ class HomeScreen extends StatelessWidget {
                   child: Text(s.engineGone, style: theme.textTheme.bodyMedium?.copyWith(color: signal.failure)),
                 ),
               if (status.state == EngineState.connected) ...[
-                _Counters(status: status),
                 if (status.account != null) _AccountView(account: status.account!),
                 _Measure(state: state),
               ],
-              if (trying.length > 1)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(s.alsoTrying(trying.length - 1), style: theme.textTheme.bodyMedium),
-                ),
-              if (status.state == EngineState.connected && status.extra.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(s.extraWays(status.extra.length, split: state.waysMode == 'split'), style: theme.textTheme.bodyMedium),
-                ),
-              const SizedBox(height: 20),
+              // Whether it is connected is all the screen says of the
+              // connection: how, and what it carried, are in its details.
               Expanded(
-                child: stages.isEmpty
-                    ? const SizedBox.shrink()
-                    : SingleChildScrollView(
-                        child: RouteView(
-                          stops: [s.internet, for (final stage in stages) s.stage(stage), s.thisPhone],
-                          mode: mode,
+                child: Center(
+                  child: connecting
+                      ? const SizedBox.square(dimension: 96, child: CircularProgressIndicator(strokeWidth: 6))
+                      : Icon(
+                          switch (status.state) {
+                            EngineState.connected => Icons.verified_user,
+                            EngineState.failed => Icons.gpp_bad_outlined,
+                            _ => Icons.shield_outlined,
+                          },
+                          size: 128,
+                          color: switch (status.state) {
+                            EngineState.connected => signal.connected,
+                            EngineState.failed => signal.failure,
+                            _ => theme.colorScheme.outlineVariant,
+                          },
                         ),
-                      ),
+                ),
               ),
               const SizedBox(height: 12),
               _ProfileRow(name: profile?.name, onTap: onProfiles),
@@ -125,24 +106,61 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _Counters extends StatelessWidget {
-  const _Counters({required this.status});
+/// How the connection goes: the way in use, from the internet to this
+/// device, the ways beside it, and what it carried. Asked for, not shown.
+class DetailsSheet extends StatelessWidget {
+  const DetailsSheet({super.key, required this.state});
 
-  final EngineStatus status;
+  final AppState state;
 
   @override
   Widget build(BuildContext context) {
-    final s = S.of(context);
-    final style = Theme.of(context).textTheme.bodyMedium;
-    final parts = [
-      '${s.sent} ${s.bytes(status.sent)}',
-      '${s.received} ${s.bytes(status.received)}',
-      if (status.direct > 0) s.direct(s.number('${status.direct}')),
-      if (status.blocked > 0) s.blocked(s.number('${status.blocked}')),
-    ];
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Wrap(spacing: 16, runSpacing: 2, children: [for (final part in parts) Text(part, style: style)]),
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final s = S.of(context);
+        final theme = Theme.of(context);
+        final status = state.status;
+        final stages = stagesOf(status.chain);
+        final parts = [
+          '${s.sent} ${s.bytes(status.sent)}',
+          '${s.received} ${s.bytes(status.received)}',
+          if (status.direct > 0) s.direct(s.number('${status.direct}')),
+          if (status.blocked > 0) s.blocked(s.number('${status.blocked}')),
+        ];
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(s.details, style: theme.textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Wrap(spacing: 16, runSpacing: 2, children: [for (final part in parts) Text(part, style: theme.textTheme.bodyMedium)]),
+                if (status.extra.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(s.extraWays(status.extra.length, split: state.waysMode == 'split'), style: theme.textTheme.bodyMedium),
+                  ),
+                if (stages.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: RouteView(
+                        stops: [s.internet, for (final stage in stages) s.stage(stage), s.thisPhone],
+                        mode: status.state == EngineState.connected ? RouteMode.open : RouteMode.progress,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.close)),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -232,6 +250,11 @@ class _Measure extends StatelessWidget {
               icon: const Icon(Icons.alt_route),
               label: Text(s.fasterWay),
             ),
+          TextButton.icon(
+            onPressed: () => open(DetailsSheet(state: state)),
+            icon: const Icon(Icons.info_outline),
+            label: Text(s.details),
+          ),
         ],
       ),
     );

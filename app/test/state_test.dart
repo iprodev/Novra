@@ -3,6 +3,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novra/control.dart';
 import 'package:novra/models.dart';
+import 'package:novra/platform.dart';
 import 'package:novra/state.dart';
 import 'package:novra/strings.dart';
 
@@ -50,8 +51,10 @@ void main() {
     expect(fa.number('1024.5'), '۱۰۲۴٫۵');
     expect(en.bytes(0), '0 B');
     expect(en.bytes(1536), '1.5 KB');
-    expect(en.bytes(5 * 1024 * 1024), '5.0 MB');
-    expect(en.bytes(300 * 1024 * 1024), '300 MB');
+    // In powers of 1000, as servers count quotas.
+    expect(en.bytes(5 * 1000 * 1000), '5.0 MB');
+    expect(en.bytes(5 * 1024 * 1024), '5.2 MB');
+    expect(en.bytes(300 * 1000 * 1000), '300 MB');
     expect(fa.bytes(1536), '۱٫۵ کیلوبایت');
     expect(fa.bytes(12), '۱۲ بایت');
     for (final s in <S>[fa, en]) {
@@ -111,8 +114,33 @@ void main() {
     });
 
     test('a link that cannot be read is said, and nothing is added', () async {
-      await expectLater(state.importLink('https://example.com'), throwsA(isA<ControlError>()));
+      await expectLater(state.importLink('example.com'), throwsA(isA<ControlError>()));
+      await expectLater(state.importLink('http://example.com/sub'), throwsA(isA<ControlError>()));
       expect(state.profiles, isEmpty);
+    });
+
+    test('an address is a subscription: added, and fetched again when asked', () async {
+      final added = await state.importLink('https://panel.example/u/token#pin=ab');
+      expect(added.subscription, 'https://panel.example/u/token#pin=ab');
+      expect(control.calls, contains('profiles.import'));
+      expect(await state.refreshSubscription(added.id), isTrue);
+      expect(control.calls, contains('profiles.refresh'));
+    });
+
+    test('a newer release is offered for the phone\'s processor, and none that is not newer', () async {
+      final was = onDesktop;
+      onDesktop = false;
+      addTearDown(() => onDesktop = was);
+      state.appVersion = '1.2.3';
+      control.latestRelease = 'v1.2.3';
+      expect(await state.newerApp(), isNull);
+      control.latestRelease = 'v1.3.0';
+      final newer = await state.newerApp();
+      expect(newer?.version, '1.3.0');
+      expect(newer?.url, 'https://example.test/Novra-arm64-v8a.apk');
+      expect(AppState.newer('0.34.0', '0.33.1'), isTrue);
+      expect(AppState.newer('0.33.1', '0.34.0'), isFalse);
+      expect(AppState.newer('0.34.0', ''), isTrue);
     });
 
     test('sending a list directly keeps the rest of the settings', () async {

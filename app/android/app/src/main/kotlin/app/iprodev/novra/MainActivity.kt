@@ -100,6 +100,15 @@ class MainActivity : FlutterActivity() {
                 opened = null
             }
             "appVersion" -> result.success(appVersion())
+            "abi" -> result.success(Build.SUPPORTED_ABIS.firstOrNull() ?: "")
+            "openUrl" -> {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url") ?: "")))
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("api", e.message, null)
+                }
+            }
             "apps.list" -> inBackground(result) { Apps.list(applicationContext) }
             "qr.scan" -> scanQr(call.argument<String>("prompt") ?: "", result)
             "qr.picture" -> pickPicture(result)

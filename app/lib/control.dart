@@ -40,6 +40,13 @@ abstract class Control {
   /// core, and says its own version in its status.
   Future<String> appVersion();
 
+  /// The processor the phone's apps are built for first (arm64-v8a, say),
+  /// for the download of a newer app; empty on a computer.
+  Future<String> abi();
+
+  /// Opens a web page, or a file to download, with the device's browser.
+  Future<void> openUrl(String url);
+
   /// The phone's apps, which may be chosen to go through the tunnel or
   /// not. A computer has none to choose: there the tunnel is the system's.
   Future<List<PhoneApp>> apps();
@@ -164,6 +171,12 @@ class PlatformControl implements Control {
 
   @override
   Future<String> appVersion() async => await _invoke<String>('appVersion') ?? '';
+
+  @override
+  Future<String> abi() async => await _invoke<String>('abi') ?? '';
+
+  @override
+  Future<void> openUrl(String url) => _invoke<void>('openUrl', {'url': url});
 
   @override
   Future<List<PhoneApp>> apps() async {

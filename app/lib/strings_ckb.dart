@@ -118,6 +118,7 @@ class SCkb extends S {
     'expired' => 'ماوەی ئەم ئابوونەیە تەواو بووە. داوا لەو کەسە بکە کە بەستەرەکەی پێداویت نوێی بکاتەوە.',
     'used_up' => 'قەبارەی ئەم ئابوونەیە تەواو بووە. داوا لەو کەسە بکە کە بەستەرەکەی پێداویت قەبارەی زیاترت بداتێ.',
     'disabled' => 'ئەم ئابوونەیە ڕاگیراوە. پەیوەندی بەو کەسەوە بکە کە بەستەرەکەی پێداویت.',
+    'too_many_devices' => 'ئەوەندە ئامێر پەیوەستن کە ئەم ئابوونەیە ڕێگەی پێدەدات. یەکێکیان بپچڕێنە، یان داوای زیاتر لەو کەسە بکە کە بەستەرەکەی پێداویت.',
     _ => 'سێرڤەرەکە ئەم ئابوونەیەی ڕەت کردەوە.',
   };
   @override
@@ -139,7 +140,7 @@ class SCkb extends S {
   @override
   String get makeWarp => 'دروستکردنی پرۆفایلی WARP';
   @override
-  String get linkHint => 'novra://…';
+  String get linkHint => 'novra://… یان https://…';
   @override
   String get add => 'زیادکردن';
   @override
@@ -378,6 +379,22 @@ class SCkb extends S {
   String get version => 'وەشان';
   @override
   String get engine => 'بزوێنەر';
+  @override
+  String get checkUpdate => 'پشکنینی نوێکردنەوە';
+  @override
+  String get details => 'وردەکاری';
+  @override
+  String get upToDate => 'ئەمە نوێترین وەشانە.';
+  @override
+  String newVersion(String version) => 'وەشانی $version بڵاوکرایەوە.';
+  @override
+  String get getUpdate => 'داگرتن';
+  @override
+  String get updateFromSubscription => 'نوێکردنەوە لە ئابوونەکە';
+  @override
+  String get subscriptionChanged => 'نوێکرایەوە: ڕێگا نوێیەکان لە پەیوەندیی داهاتوودا بەکاردێن.';
+  @override
+  String get subscriptionSame => 'پێشتر نوێ بوو.';
   @override
   String get experimental => 'تاقیکاری';
   @override

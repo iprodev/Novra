@@ -111,13 +111,18 @@ void main() {
     await tester.pumpAndSettle();
     await state.connect();
     await tester.pumpAndSettle();
+    // The screen says it is connected, and no more; what was carried is
+    // in the details, in powers of 1000 as the account counts.
+    expect(find.textContaining('Sent'), findsNothing);
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('Sent 0 B'), findsOneWidget);
 
     control.carry(1536, 5242880);
     await tester.pump(AppState.countsEvery);
     await tester.pump();
     expect(find.textContaining('Sent 1.5 KB'), findsOneWidget);
-    expect(find.textContaining('Received 5.0 MB'), findsOneWidget);
+    expect(find.textContaining('Received 5.2 MB'), findsOneWidget);
 
     // The screens go, and nothing is left asking: the test would fail
     // here on a timer still running.

@@ -119,6 +119,7 @@ class SAr extends S {
     'expired' => 'انتهت مدة هذا الاشتراك. اطلب من الشخص الذي أعطاك الرابط تجديده.',
     'used_up' => 'نفدت حصة هذا الاشتراك. اطلب من الشخص الذي أعطاك الرابط المزيد.',
     'disabled' => 'أُوقف هذا الاشتراك. راجع الشخص الذي أعطاك الرابط.',
+    'too_many_devices' => 'عدد الأجهزة المتصلة بلغ ما يسمح به هذا الاشتراك. افصل أحدها، أو اطلب المزيد من الشخص الذي أعطاك الرابط.',
     _ => 'رفض الخادم هذا الاشتراك.',
   };
   @override
@@ -136,7 +137,7 @@ class SAr extends S {
   @override
   String get makeWarp => 'أنشئ ملف WARP';
   @override
-  String get linkHint => 'novra://…';
+  String get linkHint => 'novra://… أو https://…';
   @override
   String get add => 'أضف';
   @override
@@ -369,6 +370,22 @@ class SAr extends S {
   String get version => 'الإصدار';
   @override
   String get engine => 'المحرّك';
+  @override
+  String get checkUpdate => 'التحقق من التحديث';
+  @override
+  String get details => 'التفاصيل';
+  @override
+  String get upToDate => 'هذا أحدث إصدار.';
+  @override
+  String newVersion(String version) => 'صدر الإصدار $version.';
+  @override
+  String get getUpdate => 'تنزيل';
+  @override
+  String get updateFromSubscription => 'التحديث من الاشتراك';
+  @override
+  String get subscriptionChanged => 'تم التحديث: تُستخدم الطرق الجديدة عند الاتصال التالي.';
+  @override
+  String get subscriptionSame => 'محدَّث بالفعل.';
   @override
   String get experimental => 'تجريبي';
   @override

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import 'control.dart';
 import 'models.dart';
+import 'platform.dart';
 
 /// What the app knows, and what it can be asked to do. The screens watch
 /// it; it talks to the engine.
@@ -304,8 +305,58 @@ class AppState extends ChangeNotifier {
   /// Stores the profile of a link and returns what it was stored as. The
   /// first profile there is becomes the chosen one.
   Future<ProfileSummary> importLink(String link) async {
-    final result = (await control.call('profiles.import', {'link': link}) as Map).cast<String, Object?>();
+    // An address is a subscription: a page that gives the link, which the
+    // engine fetches again now and then.
+    final page = isPage(link);
+    final result = (await control.call('profiles.import', {page ? 'url' : 'link': link}) as Map).cast<String, Object?>();
     return _added(result);
+  }
+
+  /// Whether text is a page's address, not a link.
+  static bool isPage(String text) => text.startsWith('https://') || text.startsWith('http://');
+
+  /// Fetches a profile's subscription again; whether it gave a new link.
+  Future<bool> refreshSubscription(String id) async {
+    final result = (await control.call('profiles.refresh', {'id': id}) as Map).cast<String, Object?>();
+    await refresh();
+    return result['changed'] == true;
+  }
+
+  /// The newest release of the app, as GitHub has it: its version (no v)
+  /// and where to get it; null where it is not newer than this one.
+  Future<({String version, String url})?> newerApp() async {
+    final r = (await control.call('releases.latest', {'repo': 'iprodev/Novra'}) as Map).cast<String, Object?>();
+    final tag = '${r['tag'] ?? ''}';
+    final latest = tag.startsWith('v') ? tag.substring(1) : tag;
+    if (!newer(latest, appVersion)) return null;
+    var url = '${r['url'] ?? ''}';
+    // On a phone, the APK itself, the one for the phone's processor: the
+    // release has one per processor.
+    if (!onDesktop) {
+      final abi = await control.abi();
+      for (final a in (r['assets'] as List? ?? const [])) {
+        final asset = (a as Map).cast<String, Object?>();
+        final name = '${asset['name']}';
+        if (abi.isNotEmpty && name.endsWith('-$abi.apk')) url = '${asset['url'] ?? url}';
+      }
+    }
+    return (version: latest, url: url);
+  }
+
+  /// Whether version a (1.2.3) is newer than b; an unreadable b is older.
+  static bool newer(String a, String b) {
+    List<int>? parts(String v) {
+      final m = RegExp(r'^(\d+)\.(\d+)\.(\d+)').firstMatch(v.startsWith('v') ? v.substring(1) : v);
+      return m == null ? null : [for (var i = 1; i <= 3; i++) int.parse(m.group(i)!)];
+    }
+
+    final x = parts(a), y = parts(b);
+    if (x == null) return false;
+    if (y == null) return true;
+    for (var i = 0; i < 3; i++) {
+      if (x[i] != y[i]) return x[i] > y[i];
+    }
+    return false;
   }
 
   /// Registers a WARP device and stores its profile. MASQUE comes first:

@@ -44,16 +44,17 @@ void main() {
 
     app.main(const []);
     await until(tester, find.text('Not connected'));
-    // The way the profile takes is drawn, from this computer.
-    expect(find.text('This computer'), findsOneWidget);
     await tester.tap(find.text('Connect'));
     await until(tester, find.text('Connected'));
-    expect(find.text('This computer'), findsOneWidget);
 
     expect(await asked(), 'novra-linux-page', reason: 'connected, the destination is reached through the tunnel');
-    // What was carried shows on the screen, which asks for it while it
-    // is looked at.
+    // The details: the way, from this computer, and what was carried,
+    // which the screen asks for while it is looked at.
+    await tester.tap(find.text('Details'));
+    await until(tester, find.text('This computer'));
     await until(tester, find.textContaining(RegExp(r'Received [1-9]')));
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Disconnect'));
     await until(tester, find.text('Not connected'));
