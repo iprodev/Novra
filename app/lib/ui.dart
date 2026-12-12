@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:material_ui/material_ui.dart';
+
+/// The space between a screen's edge and what is on it.
+const pagePadding = EdgeInsets.symmetric(horizontal: 20);
+
+/// Rows that belong together, on one card, with a few words above them
+/// when they need a name.
+class Group extends StatelessWidget {
+  const Group({super.key, this.heading, required this.children});
+
+  final String? heading;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (heading != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+            child: Text(heading!, style: theme.textTheme.labelLarge),
+          ),
+        Material(
+          color: scheme.surfaceContainerLowest,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: scheme.outlineVariant),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
+                children[i],
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One row of a [Group]: what it is, a line on it, its value, and where a
+/// tap goes.
+class GroupTile extends StatelessWidget {
+  const GroupTile({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.value,
+    this.leading,
+    this.trailing,
+    this.onTap,
+    this.chevron = true,
+    this.titleDirection,
+    this.strong = false,
+  });
+
+  final String title;
+  final String? subtitle;
+  final String? value;
+  final Widget? leading;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool chevron;
+
+  /// The direction of the title where it is not the language's: a name
+  /// written in Latin letters.
+  final TextDirection? titleDirection;
+
+  /// A title that is a name, set heavier.
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: subtitle == null ? 52 : 60),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 8),
+          child: Row(
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 14)],
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      textDirection: titleDirection,
+                      style: strong ? theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700) : theme.textTheme.bodyLarge,
+                    ),
+                    if (subtitle != null) Text(subtitle!, style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              if (value != null)
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 12),
+                    child: Text(
+                      value!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ),
+                ),
+              ?trailing,
+              if (trailing == null && chevron && onTap != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 6),
+                  child: Icon(Icons.chevron_right, size: 20, color: scheme.outline),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A few words in a pill: what a rule does, or that a server is in use.
+class Tag extends StatelessWidget {
+  const Tag({super.key, required this.text, required this.color, required this.background});
+
+  final String text;
+  final Color color;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(10)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color, height: 1.6),
+        ),
+      ),
+    );
+  }
+}
+
+/// A screen of its own under another, with a way back.
+class SubScreen extends StatelessWidget {
+  const SubScreen({super.key, required this.title, required this.children, this.actions});
+
+  final String title;
+  final List<Widget> children;
+  final List<Widget>? actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title), actions: actions),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          children: children,
+        ),
+      ),
+    );
+  }
+}
+
+/// Two or three choices side by side, one of them chosen: the routing's
+/// simple and JSON, for instance.
+class Segments<T> extends StatelessWidget {
+  const Segments({super.key, required this.options, required this.selected, required this.onChanged});
+
+  final List<(T, String)> options;
+  final T selected;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(14)),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          children: [
+            for (final (value, label) in options)
+              Expanded(
+                child: Semantics(
+                  selected: value == selected,
+                  button: true,
+                  child: Material(
+                    color: value == selected ? scheme.surfaceContainerLowest : Colors.transparent,
+                    elevation: value == selected ? 1 : 0,
+                    shadowColor: scheme.shadow.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(11),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(11),
+                      onTap: () => onChanged(value),
+                      child: SizedBox(
+                        height: 40,
+                        child: Center(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: value == selected ? FontWeight.w700 : FontWeight.w500,
+                              color: value == selected ? scheme.primary : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

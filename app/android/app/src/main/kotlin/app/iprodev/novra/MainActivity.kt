@@ -12,6 +12,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.telephony.TelephonyManager
 import com.google.zxing.integration.android.IntentIntegrator
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -101,6 +102,7 @@ class MainActivity : FlutterActivity() {
             }
             "appVersion" -> result.success(appVersion())
             "abi" -> result.success(Build.SUPPORTED_ABIS.firstOrNull() ?: "")
+            "country" -> result.success(country())
             "openUrl" -> {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url") ?: "")))
@@ -135,6 +137,18 @@ class MainActivity : FlutterActivity() {
     private fun appVersion(): String =
         try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+
+    /**
+     * The country the phone is in, as its mobile network says, else its
+     * SIM: a two-letter code, or "" on a phone with neither.
+     */
+    private fun country(): String =
+        try {
+            val phone = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+            phone.networkCountryIso.ifEmpty { phone.simCountryIso }.orEmpty().lowercase()
         } catch (e: Exception) {
             ""
         }

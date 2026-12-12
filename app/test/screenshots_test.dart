@@ -34,22 +34,31 @@ Future<void> _fonts() async {
   }
 }
 
+const _account = {'name': 'hemn', 'up': 1200000000, 'down': 10600000000, 'quota': 50000000000, 'expires': '2027-01-04'};
+
 void main() {
   // The app as it is on a phone; test/desktop_test.dart has it on a computer.
   setUpAll(() => onDesktop = false);
   Future<(FakeControl, AppState)> start(WidgetTester tester, {String language = 'fa', Brightness light = Brightness.light}) async {
     await tester.runAsync(_fonts);
-    tester.view.physicalSize = const Size(780, 1600);
+    tester.view.physicalSize = const Size(780, 1688);
     tester.view.devicePixelRatio = 2;
     tester.platformDispatcher.platformBrightnessTestValue = light;
     tester.platformDispatcher.localesTestValue = [Locale(language)];
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
-    final control = FakeControl();
+    final control = FakeControl()..upFor = const Duration(hours: 1, minutes: 24, seconds: 10);
+    await control.call('profiles.import', {'link': 'novra://main'});
     await control.call('warp.register');
     control.settings['routing'] = {
-      'direct': ['iran'],
+      'direct': ['iran', 'private'],
+      'rules': [
+        {
+          'domain': ['geosite:category-ads-all'],
+          'action': 'block',
+        },
+      ],
     };
     final state = AppState(control);
     await state.load();
@@ -61,6 +70,15 @@ void main() {
   Future<void> shot(WidgetTester tester, String name) =>
       expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/$name.png'));
 
+  Future<void> connected(FakeControl control, AppState state, WidgetTester tester) async {
+    await state.connect();
+    control.setState('connected', chain: 'relay > tls > direct', account: _account);
+    await tester.pump();
+    control.carry(120 * 1000 * 1000, 1400 * 1000 * 1000);
+    await tester.pump(AppState.countsEvery);
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+
   testWidgets('home, in Persian', skip: !_shots, (tester) async {
     final (control, state) = await start(tester);
     await shot(tester, 'fa_home_idle');
@@ -68,63 +86,69 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 900));
     await shot(tester, 'fa_home_connecting');
-    await state.connect();
-    await tester.pump();
-    // Some time connected, with something carried.
-    control.carry(1536, 5 * 1024 * 1024);
-    await tester.pump(AppState.countsEvery);
-    await tester.pump(const Duration(milliseconds: 100));
+    await connected(control, state, tester);
     await shot(tester, 'fa_home_connected');
+    await tester.tap(find.text('جزئیات و سنجش سرعت'));
+    await tester.pumpAndSettle();
+    await shot(tester, 'fa_details');
+    await tester.tap(find.text('بستن'));
+    await tester.pumpAndSettle();
     control.setState('failed', error: 'no chain connected: warp-wg: handshake did not complete after 15s');
     await tester.pump();
     await shot(tester, 'fa_home_failed');
+    await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('profiles and settings, in Persian', skip: !_shots, (tester) async {
-    final (control, _) = await start(tester);
-    await control.call('profiles.import', {'link': 'novra://tunnel'});
-    await tester.tap(find.text('پروفایل‌ها'));
+  testWidgets('servers, settings and routing, in Persian', skip: !_shots, (tester) async {
+    await start(tester);
+    await tester.tap(find.text('سرورها'));
     await tester.pumpAndSettle();
-    await shot(tester, 'fa_profiles');
-    await tester.tap(find.text('ساختن پروفایل WARP'));
+    await shot(tester, 'fa_servers');
+    await tester.tap(find.text('افزودن سرور'));
     await tester.pumpAndSettle();
-    await shot(tester, 'fa_warp_dialog');
-    await tester.tap(find.text('انصراف'));
+    await shot(tester, 'fa_add_server');
+    await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
     await tester.tap(find.text('تنظیمات'));
     await tester.pumpAndSettle();
     await shot(tester, 'fa_settings');
+    await tester.tap(find.text('مسیریابی'));
+    await tester.pumpAndSettle();
+    await shot(tester, 'fa_routing');
+    await tester.enterText(find.byKey(const ValueKey('try')), 'digikala.ir');
+    await tester.tap(find.text('بیازما'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await shot(tester, 'fa_routing_try');
+    await tester.tap(find.text('افزودن قانون'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('sites')), 'telegram.org');
+    await tester.pumpAndSettle();
+    await shot(tester, 'fa_rule');
+    await tester.tap(find.text('انصراف').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('پیشرفته (JSON)'));
+    await tester.pumpAndSettle();
+    await shot(tester, 'fa_routing_json');
   });
 
-  testWidgets('the DNS tunnel\'s settings, connected, in Persian', skip: !_shots, (tester) async {
-    final (control, state) = await start(tester);
-    control.settings['dns_tunnel'] = {
-      'resolvers': ['8.8.8.8', 'tls://1.1.1.1'],
-    };
-    await state.refresh();
-    await state.connect();
-    control.setState('connected', chain: 'relay > noise-kcp > dns > dns');
+  testWidgets('by night, in Persian', skip: !_shots, (tester) async {
+    final (control, state) = await start(tester, light: Brightness.dark);
+    await connected(control, state, tester);
+    await shot(tester, 'fa_home_connected_dark');
     await tester.tap(find.text('تنظیمات'));
     await tester.pumpAndSettle();
-    final settings = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(find.text('ریزالورها و نوع رکورد'), 100, scrollable: settings);
-    await tester.tap(find.text('ریزالورها و نوع رکورد'));
-    await tester.pump(const Duration(seconds: 3));
+    await tester.tap(find.text('مسیریابی'));
     await tester.pumpAndSettle();
-    await shot(tester, 'fa_dns');
-    await tester.drag(find.byType(Scrollable).last, const Offset(0, -600));
-    await tester.pumpAndSettle();
-    await shot(tester, 'fa_dns_health');
+    await shot(tester, 'fa_routing_dark');
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('home, in English and by night', skip: !_shots, (tester) async {
-    final (control, state) = await start(tester, language: 'en', light: Brightness.dark);
-    await state.connect();
-    await tester.pump();
-    control.carry(1536, 5 * 1024 * 1024);
-    await tester.pump(AppState.countsEvery);
-    await tester.pump(const Duration(milliseconds: 100));
-    await shot(tester, 'en_home_connected_dark');
+  testWidgets('home, in English', skip: !_shots, (tester) async {
+    final (control, state) = await start(tester, language: 'en');
+    await connected(control, state, tester);
+    await shot(tester, 'en_home_connected');
+    await tester.pumpWidget(const SizedBox());
   });
 }

@@ -207,6 +207,10 @@ class SocketControl implements Control {
   @override
   Future<String> abi() async => '';
 
+  // A computer has no mobile network to say where it is.
+  @override
+  Future<String> country() async => '';
+
   @override
   Future<void> openUrl(String url) async {
     try {

@@ -1,21 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'control.dart';
+import 'log.dart';
 import 'models.dart';
 import 'route_view.dart';
 import 'state.dart';
 import 'strings.dart';
 import 'theme.dart';
+import 'ui.dart';
 
-/// Whether the device is connected, the way it takes, and the one button.
+/// Whether the device is connected, and the one button that changes it:
+/// the ring. Under it the server, and what is left of its account; the
+/// rest is in the details.
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.state, required this.onProfiles, required this.onLog});
+  const HomeScreen({super.key, required this.state, required this.onServers});
 
   final AppState state;
-  final VoidCallback onProfiles;
-  final VoidCallback onLog;
+  final VoidCallback onServers;
 
   @override
   Widget build(BuildContext context) {
@@ -23,82 +28,200 @@ class HomeScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final signal = Signal.of(context);
     final status = state.status;
-    final profile = state.chosenProfile;
-    final connecting = status.state == EngineState.connecting || status.state == EngineState.reconnecting;
-
-    final headline = switch (status.state) {
-      EngineState.connected => signal.connected,
-      EngineState.failed => signal.failure,
-      _ => theme.colorScheme.onSurface,
-    };
-
+    final connected = status.state == EngineState.connected;
+    // Why it did not connect, in a sentence; what the engine said is in
+    // the log.
+    final why = state.unreachable != null
+        ? s.engineGone
+        : status.state == EngineState.failed
+            ? (status.refusal.isNotEmpty ? s.refusal(status.refusal) : s.failedHere)
+            : null;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Novra'),
-        actions: [
-          IconButton(onPressed: onLog, tooltip: s.log, icon: const Icon(Icons.receipt_long_outlined)),
-        ],
-      ),
+      appBar: AppBar(title: Text('Novra', style: TextStyle(color: theme.colorScheme.primary, fontSize: 20))),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(s.state(status.state), style: theme.textTheme.displaySmall?.copyWith(color: headline)),
-              if (status.state == EngineState.failed && status.refusal.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(s.refusal(status.refusal), style: theme.textTheme.bodyLarge?.copyWith(color: signal.failure)),
-                )
-              else if (status.state == EngineState.failed || status.state == EngineState.reconnecting)
-                if (status.error.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      status.error,
-                      textDirection: TextDirection.ltr,
-                      textAlign: Directionality.of(context) == TextDirection.rtl ? TextAlign.right : TextAlign.left,
-                      style: theme.textTheme.bodySmall,
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, room) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: room.maxHeight),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _Ring(state: state),
+                        const SizedBox(height: 28),
+                        _ServerChip(state: state, onServers: onServers),
+                        if (why != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(32, 14, 32, 0),
+                            child: Column(
+                              children: [
+                                Text(
+                                  why,
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodyMedium?.copyWith(color: signal.failure),
+                                ),
+                                if (state.unreachable == null)
+                                  TextButton(
+                                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogScreen(state: state))),
+                                    child: Text(s.log),
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-              if (state.unreachable != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(s.engineGone, style: theme.textTheme.bodyMedium?.copyWith(color: signal.failure)),
-                ),
-              if (status.state == EngineState.connected) ...[
-                if (status.account != null) _AccountView(account: status.account!),
-                _Measure(state: state),
-              ],
-              // Whether it is connected is all the screen says of the
-              // connection: how, and what it carried, are in its details.
-              Expanded(
-                child: Center(
-                  child: connecting
-                      ? const SizedBox.square(dimension: 96, child: CircularProgressIndicator(strokeWidth: 6))
-                      : Icon(
-                          switch (status.state) {
-                            EngineState.connected => Icons.verified_user,
-                            EngineState.failed => Icons.gpp_bad_outlined,
-                            _ => Icons.shield_outlined,
-                          },
-                          size: 128,
-                          color: switch (status.state) {
-                            EngineState.connected => signal.connected,
-                            EngineState.failed => signal.failure,
-                            _ => theme.colorScheme.outlineVariant,
-                          },
-                        ),
                 ),
               ),
-              const SizedBox(height: 12),
-              _ProfileRow(name: profile?.name, onTap: onProfiles),
-              const SizedBox(height: 12),
-              _Action(state: state),
-            ],
+            ),
+            if (connected)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(32, 0, 32, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (status.account != null) _Usage(account: status.account!),
+                    Center(
+                      child: TextButton(
+                        onPressed: () => showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          builder: (_) => DetailsSheet(state: state),
+                        ),
+                        child: Text(s.detailsAndSpeed),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The one button. Its ring says the state, its face what a tap does.
+class _Ring extends StatefulWidget {
+  const _Ring({required this.state});
+
+  final AppState state;
+
+  @override
+  State<_Ring> createState() => _RingState();
+}
+
+class _RingState extends State<_Ring> {
+  bool _asking = false;
+
+  Future<void> _run(Future<void> Function() action) async {
+    final s = S.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _asking = true);
+    try {
+      await action();
+    } on ControlError catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.code == ControlError.denied ? s.vpnDenied : e.message)));
+    } finally {
+      if (mounted) setState(() => _asking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    final signal = Signal.of(context);
+    final scheme = theme.colorScheme;
+    final state = widget.state;
+    final status = state.status;
+    final none = state.profiles.isEmpty;
+    final working = switch (status.state) {
+      EngineState.connecting || EngineState.reconnecting || EngineState.disconnecting => true,
+      _ => false,
+    };
+    final (ring, ink) = switch (status.state) {
+      EngineState.connected => (signal.connected, signal.connectedText),
+      EngineState.failed => (signal.failure, signal.failure),
+      EngineState.connecting || EngineState.reconnecting || EngineState.disconnecting => (signal.quiet, scheme.onSurface),
+      EngineState.idle => (scheme.outlineVariant, scheme.primary),
+    };
+    // What the ring says in large letters, and under it in small ones.
+    final (big, small) = switch (status.state) {
+      EngineState.idle => (s.connect, s.state(EngineState.idle)),
+      EngineState.failed => (s.state(EngineState.failed), s.tryAgain),
+      EngineState.connected => (s.state(EngineState.connected), null),
+      EngineState.connecting || EngineState.reconnecting => (s.state(status.state), s.cancel),
+      EngineState.disconnecting => (s.state(EngineState.disconnecting), null),
+    };
+    final VoidCallback? tap = none || _asking || status.state == EngineState.disconnecting
+        ? null
+        : switch (status.state) {
+            EngineState.idle || EngineState.failed => () => _run(state.connect),
+            _ => () => _run(state.disconnect),
+          };
+    final label = switch (status.state) {
+      EngineState.idle || EngineState.failed => s.connect,
+      EngineState.connected => s.disconnect,
+      _ => s.cancel,
+    };
+    return SizedBox.square(
+      dimension: 264,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: status.state == EngineState.connected ? signal.halo : Colors.transparent,
+        ),
+        child: Center(
+          child: SizedBox.square(
+            dimension: 220,
+            child: Semantics(
+              button: true,
+              label: label,
+              excludeSemantics: false,
+              child: Material(
+                color: signal.face,
+                shape: CircleBorder(side: BorderSide(color: ring, width: 6)),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: const ValueKey('ring'),
+                  onTap: tap,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (working)
+                        Padding(
+                          padding: const EdgeInsets.all(1),
+                          child: CircularProgressIndicator(strokeWidth: 6, color: signal.progress),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.all(22),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.power_settings_new, size: 40, color: none ? scheme.outline : ink),
+                            const SizedBox(height: 6),
+                            Text(
+                              big,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              style: theme.textTheme.headlineSmall?.copyWith(color: none ? scheme.outline : ink, fontSize: big.length > 10 ? 21 : 26),
+                            ),
+                            if (status.state == EngineState.connected && status.since != null)
+                              _Clock(since: status.since!)
+                            else if (small != null)
+                              Text(small, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -106,69 +229,175 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-/// How the connection goes: the way in use, from the internet to this
-/// device, the ways beside it, and what it carried. Asked for, not shown.
-class DetailsSheet extends StatelessWidget {
-  const DetailsSheet({super.key, required this.state});
+/// How long the connection has been up, to the second.
+class _Clock extends StatefulWidget {
+  const _Clock({required this.since});
 
-  final AppState state;
+  final DateTime since;
+
+  @override
+  State<_Clock> createState() => _ClockState();
+}
+
+class _ClockState extends State<_Clock> {
+  Timer? _ticking;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticking = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _ticking?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: state,
-      builder: (context, _) {
+    final s = S.of(context);
+    var up = DateTime.now().difference(widget.since);
+    if (up.isNegative) up = Duration.zero;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final text = '${two(up.inHours)}:${two(up.inMinutes % 60)}:${two(up.inSeconds % 60)}';
+    return Text(
+      s.number(text),
+      textDirection: TextDirection.ltr,
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+    );
+  }
+}
+
+/// The server the ring connects with, and the way it is connected by; a
+/// tap chooses another.
+class _ServerChip extends StatelessWidget {
+  const _ServerChip({required this.state, required this.onServers});
+
+  final AppState state;
+  final VoidCallback onServers;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final signal = Signal.of(context);
+    final profile = state.chosenProfile;
+    final status = state.status;
+    final connected = status.state == EngineState.connected;
+    final stages = stagesOf(status.chain);
+    return Material(
+      color: scheme.surfaceContainerLowest,
+      shape: StadiumBorder(side: BorderSide(color: scheme.outlineVariant)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: profile == null ? onServers : () => chooseServer(context, state, onServers),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, maxWidth: 320),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(18, 6, 12, 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (profile != null) ...[
+                  DecoratedBox(
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: connected ? signal.connected : scheme.outline),
+                    child: const SizedBox.square(dimension: 8),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Flexible(
+                  child: Text(
+                    profile == null ? s.noProfile : (profile.name.isEmpty ? profile.id : profile.name),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                if (connected && stages.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      // The way's name alone: what it is like is in the
+                      // details.
+                      s.viaWay(s.stage(wayOf(stages)).split(RegExp(r'[،,，]\s')).first),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+                const SizedBox(width: 6),
+                Icon(profile == null ? Icons.add : Icons.expand_more, size: 20, color: scheme.onSurfaceVariant),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The servers, to choose the one the ring connects with: if one is
+/// connected, the chosen one is connected in its place.
+Future<void> chooseServer(BuildContext context, AppState state, VoidCallback onServers) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) {
         final s = S.of(context);
         final theme = Theme.of(context);
-        final status = state.status;
-        final stages = stagesOf(status.chain);
-        final parts = [
-          '${s.sent} ${s.bytes(status.sent)}',
-          '${s.received} ${s.bytes(status.received)}',
-          if (status.direct > 0) s.direct(s.number('${status.direct}')),
-          if (status.blocked > 0) s.blocked(s.number('${status.blocked}')),
-        ];
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(s.details, style: theme.textTheme.titleLarge),
-                const SizedBox(height: 8),
-                Wrap(spacing: 16, runSpacing: 2, children: [for (final part in parts) Text(part, style: theme.textTheme.bodyMedium)]),
-                if (status.extra.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(s.extraWays(status.extra.length, split: state.waysMode == 'split'), style: theme.textTheme.bodyMedium),
-                  ),
-                if (stages.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      child: RouteView(
-                        stops: [s.internet, for (final stage in stages) s.stage(stage), s.thisPhone],
-                        mode: status.state == EngineState.connected ? RouteMode.open : RouteMode.progress,
-                      ),
+                Text(s.chooseServer, style: theme.textTheme.titleLarge),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Group(
+                      children: [
+                        for (final p in state.profiles)
+                          GroupTile(
+                            title: p.name.isEmpty ? p.id : p.name,
+                            leading: Icon(
+                              p.id == state.chosen ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                              color: p.id == state.chosen ? theme.colorScheme.primary : theme.colorScheme.outline,
+                            ),
+                            chevron: false,
+                            onTap: () {
+                              Navigator.of(context).pop();
+                              state.switchTo(p.id);
+                            },
+                          ),
+                      ],
                     ),
                   ),
-                ],
-                const SizedBox(height: 12),
-                TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.close)),
+                ),
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    onServers();
+                  },
+                  child: Text(s.manageServers),
+                ),
               ],
             ),
           ),
         );
       },
     );
-  }
-}
 
 /// What the server says of the user's account: what is left, and until
 /// when.
-class _AccountView extends StatelessWidget {
-  const _AccountView({required this.account});
+class _Usage extends StatelessWidget {
+  const _Usage({required this.account});
 
   final Account account;
 
@@ -193,70 +422,114 @@ class _AccountView extends StatelessWidget {
       }
     }
     final low = left != null && left < account.quota ~/ 10;
-    return Padding(
+    return Column(
       key: const ValueKey('account'),
-      padding: const EdgeInsets.only(top: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            left != null ? s.accountLeft(s.amount(left), s.amount(account.quota)) : s.accountUsed(s.amount(account.used)),
-            style: theme.textTheme.bodyMedium?.copyWith(color: low ? signal.failure : null),
-          ),
-          if (left != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          left != null ? s.accountLeft(s.amount(left), s.amount(account.quota)) : s.accountUsed(s.amount(account.used)),
+          style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: low ? signal.failure : null),
+        ),
+        if (left != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(3),
               child: LinearProgressIndicator(
+                minHeight: 6,
                 value: account.quota == 0 ? 0 : (left / account.quota).clamp(0.0, 1.0),
-                color: low ? signal.failure : signal.connected,
+                color: low ? signal.failure : theme.colorScheme.primary,
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
               ),
             ),
-          if (until != null) Text(until, style: theme.textTheme.bodySmall),
-        ],
-      ),
+          ),
+        if (until != null) Text(until, style: theme.textTheme.bodySmall),
+      ],
     );
   }
 }
 
-/// What can be asked of a connection: how fast it is, and, for WARP over
-/// MASQUE, a faster way.
-class _Measure extends StatelessWidget {
-  const _Measure({required this.state});
+/// How the connection goes: the way in use, from the internet to this
+/// device, the ways beside it, and what it carried; and what can be asked
+/// of it: how fast it is, and, for WARP over MASQUE, a faster way.
+class DetailsSheet extends StatelessWidget {
+  const DetailsSheet({super.key, required this.state});
 
   final AppState state;
 
   @override
   Widget build(BuildContext context) {
-    final s = S.of(context);
-    void open(Widget sheet) => showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          showDragHandle: true,
-          builder: (_) => sheet,
-        );
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Wrap(
-        spacing: 8,
-        children: [
-          TextButton.icon(
-            onPressed: () => open(SpeedSheet(state: state)),
-            icon: const Icon(Icons.speed),
-            label: Text(s.speedTest),
-          ),
-          if (fasterWayFor(state.status.chain))
-            TextButton.icon(
-              onPressed: () => open(FasterSheet(state: state)),
-              icon: const Icon(Icons.alt_route),
-              label: Text(s.fasterWay),
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final s = S.of(context);
+        final theme = Theme.of(context);
+        final status = state.status;
+        final stages = stagesOf(status.chain);
+        final parts = [
+          '${s.sent} ${s.bytes(status.sent)}',
+          '${s.received} ${s.bytes(status.received)}',
+          if (status.direct > 0) s.direct(s.number('${status.direct}')),
+          if (status.blocked > 0) s.blocked(s.number('${status.blocked}')),
+        ];
+        void open(Widget sheet) {
+          Navigator.of(context).pop();
+          showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => sheet);
+        }
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(s.details, style: theme.textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Wrap(spacing: 16, runSpacing: 2, children: [for (final part in parts) Text(part, style: theme.textTheme.bodyMedium)]),
+                if (status.extra.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(s.extraWays(status.extra.length, split: state.waysMode == 'split'), style: theme.textTheme.bodyMedium),
+                  ),
+                if (stages.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: RouteView(
+                        stops: [s.internet, for (final stage in stages) s.stage(stage), s.thisPhone],
+                        mode: status.state == EngineState.connected ? RouteMode.open : RouteMode.progress,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                if (status.state == EngineState.connected)
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                        onPressed: () => open(SpeedSheet(state: state)),
+                        icon: const Icon(Icons.speed),
+                        label: Text(s.speedTest),
+                      ),
+                      if (fasterWayFor(status.chain))
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                          onPressed: () => open(FasterSheet(state: state)),
+                          icon: const Icon(Icons.alt_route),
+                          label: Text(s.fasterWay),
+                        ),
+                    ],
+                  ),
+                const SizedBox(height: 4),
+                TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.close)),
+              ],
             ),
-          TextButton.icon(
-            onPressed: () => open(DetailsSheet(state: state)),
-            icon: const Icon(Icons.info_outline),
-            label: Text(s.details),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -426,101 +699,5 @@ class _FasterSheetState extends _AskSheetState<FasterResult, FasterSheet> {
         Text(s.compareAgain, style: theme.textTheme.bodySmall),
       ],
     ];
-  }
-}
-
-class _ProfileRow extends StatelessWidget {
-  const _ProfileRow({required this.name, required this.onTap});
-
-  final String? name;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.surfaceContainer,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 12, 14),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  name ?? s.noProfile,
-                  style: theme.textTheme.titleMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Icon(Icons.unfold_more, color: theme.colorScheme.outline),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The one button: what it says is what it does.
-class _Action extends StatefulWidget {
-  const _Action({required this.state});
-
-  final AppState state;
-
-  @override
-  State<_Action> createState() => _ActionState();
-}
-
-class _ActionState extends State<_Action> {
-  bool _asking = false;
-
-  Future<void> _run(Future<void> Function() action) async {
-    final s = S.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _asking = true);
-    try {
-      await action();
-    } on ControlError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.code == ControlError.denied ? s.vpnDenied : e.message)));
-    } finally {
-      if (mounted) setState(() => _asking = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final state = widget.state;
-    final big = OutlinedButton.styleFrom(
-      minimumSize: const Size.fromHeight(56),
-      textStyle: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 17, fontWeight: FontWeight.w700),
-    );
-    if (state.profiles.isEmpty) {
-      return FilledButton(onPressed: null, child: Text(s.connect));
-    }
-    return switch (state.status.state) {
-      EngineState.idle || EngineState.failed => FilledButton(
-          onPressed: _asking ? null : () => _run(state.connect),
-          child: Text(s.connect),
-        ),
-      // Connected is the state to stay in: the way out of it is there,
-      // and quiet.
-      EngineState.connected => OutlinedButton(
-          style: big,
-          onPressed: _asking ? null : () => _run(state.disconnect),
-          child: Text(s.disconnect),
-        ),
-      EngineState.connecting || EngineState.reconnecting => OutlinedButton(
-          style: big,
-          onPressed: _asking ? null : () => _run(state.disconnect),
-          child: Text(s.cancel),
-        ),
-      EngineState.disconnecting => OutlinedButton(style: big, onPressed: null, child: Text(s.disconnect)),
-    };
   }
 }

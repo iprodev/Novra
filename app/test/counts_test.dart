@@ -114,7 +114,7 @@ void main() {
     // The screen says it is connected, and no more; what was carried is
     // in the details, in powers of 1000 as the account counts.
     expect(find.textContaining('Sent'), findsNothing);
-    await tester.tap(find.text('Details'));
+    await tester.tap(find.text('Details and speed test'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Sent 0 B'), findsOneWidget);
 

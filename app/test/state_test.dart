@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novra/control.dart';
 import 'package:novra/models.dart';
 import 'package:novra/platform.dart';
+import 'package:novra/rules.dart';
 import 'package:novra/state.dart';
 import 'package:novra/strings.dart';
 
@@ -143,17 +144,73 @@ void main() {
       expect(AppState.newer('0.34.0', ''), isTrue);
     });
 
-    test('sending a list directly keeps the rest of the settings', () async {
-      await state.setDirect('iran', true);
-      await state.setDirect('private', true);
-      expect((control.settings['routing'] as Map)['direct'], ['iran', 'private']);
-      expect(state.directs('iran'), isTrue);
-      await state.setDirect('iran', false);
-      expect((control.settings['routing'] as Map)['direct'], ['private']);
-      expect(state.directs('iran'), isFalse);
+    test('the rules are put whole, and keep the rest of the settings', () async {
+      await state.setRules([
+        const RouteRule(kind: RuleKind.home, action: RuleAction.direct),
+        const RouteRule(kind: RuleKind.site, values: ['example.com'], action: RuleAction.block),
+      ], otherwise: RuleAction.direct);
+      expect(control.settings['routing'], {
+        'rules': [
+          {
+            'list': ['private'],
+            'action': 'direct',
+          },
+          {
+            'domain_suffix': ['example.com'],
+            'action': 'block',
+          },
+        ],
+        'default': 'direct',
+      });
+      expect(state.rules.map((r) => r.kind), [RuleKind.home, RuleKind.site]);
+      expect(state.otherwise, RuleAction.direct);
+      await state.setRules(state.rules, otherwise: RuleAction.tunnel);
+      expect((control.settings['routing'] as Map).containsKey('default'), isFalse);
       // What this app does not show is still there.
       expect((control.settings['tun'] as Map)['dns'], ['https://1.1.1.1/dns-query', 'https://8.8.8.8/dns-query']);
       expect((control.settings['health'] as Map)['interval_s'], 60);
+    });
+
+    test('a new install starts with the home network and the phone\'s country, directly, once', () async {
+      final control = FakeControl()..phoneCountry = 'CN';
+      final fresh = AppState(control);
+      await fresh.load();
+      expect(fresh.rules.map((r) => '${r.kind.name} ${r.values.join(',')}'), ['home ', 'country cn']);
+      expect(fresh.rules.every((r) => r.action == RuleAction.direct), isTrue);
+      // Taken away, they do not come back.
+      await fresh.setRules(const []);
+      await AppState(control).load();
+      expect(fresh.rules, isEmpty);
+
+      // A country the engine has no list for, or none, gives the home
+      // network alone; an install with servers already is left as it is.
+      final nowhere = FakeControl()..phoneCountry = 'zz';
+      final none = AppState(nowhere);
+      await none.load();
+      expect(none.rules.map((r) => r.kind), [RuleKind.home]);
+      final used = FakeControl()..phoneCountry = 'ir';
+      await used.call('warp.register');
+      final kept = AppState(used);
+      await kept.load();
+      expect(kept.rules, isEmpty);
+    });
+
+    test('a site is checked against the rules, or against rules not saved', () async {
+      await state.setRules([const RouteRule(kind: RuleKind.site, values: ['example.com'], action: RuleAction.block)]);
+      final saved = await state.check('www.example.com');
+      expect(saved.action, RuleAction.block);
+      expect(saved.rule, 1);
+      final other = await state.check('example.org');
+      expect(other.action, RuleAction.tunnel);
+      expect(other.rule, isNull);
+      expect(
+        () => state.check('example.com', routing: {
+          'rules': [
+            {'nonsense': true},
+          ],
+        }),
+        throwsA(isA<ControlError>()),
+      );
     });
 
     test('follows the engine\'s events', () async {

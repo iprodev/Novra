@@ -9,8 +9,9 @@ import 'models.dart';
 import 'platform.dart';
 import 'state.dart';
 import 'strings.dart';
+import 'ui.dart';
 
-/// The profiles: which one is used, and how to get one.
+/// The servers: which one the ring connects with, and how to add one.
 class ProfilesScreen extends StatelessWidget {
   const ProfilesScreen({super.key, required this.state});
 
@@ -22,9 +23,10 @@ class ProfilesScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final empty = state.profiles.isEmpty;
     return Scaffold(
-      appBar: AppBar(title: Text(s.profiles)),
+      appBar: AppBar(title: Text(s.servers)),
       body: SafeArea(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
               child: empty
@@ -34,57 +36,29 @@ class ProfilesScreen extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(s.noProfilesTitle, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+                          Text(s.noProfilesTitle, style: theme.textTheme.headlineSmall),
                           const SizedBox(height: 8),
                           Text(s.noProfilesBody, style: theme.textTheme.bodyMedium),
                         ],
                       ),
                     )
-                  : ListView.separated(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: state.profiles.length,
-                      separatorBuilder: (_, _) => const Divider(indent: 24, endIndent: 24),
-                      itemBuilder: (context, i) => _ProfileTile(state: state, profile: state.profiles[i]),
-                    ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-              child: Column(
-                children: [
-                  FilledButton.tonal(
-                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                    onPressed: () => showImportDialog(context, state),
-                    child: Text(s.pasteLink),
-                  ),
-                  // A QR code is read with the camera, or in a picture:
-                  // what a phone has.
-                  if (!onDesktop) ...[
-                    const SizedBox(height: 10),
-                    Row(
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                       children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            style: _narrow,
-                            icon: const Icon(Icons.qr_code_scanner),
-                            onPressed: () => readQr(context, state, camera: true),
-                            label: Text(s.scanQr),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            style: _narrow,
-                            icon: const Icon(Icons.image_outlined),
-                            onPressed: () => readQr(context, state, camera: false),
-                            label: Text(s.qrFromPicture),
-                          ),
+                        Group(children: [for (final p in state.profiles) _ProfileTile(state: state, profile: p)]),
+                        Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(8, 12, 8, 0),
+                          child: Text(s.serversHint, style: theme.textTheme.bodySmall),
                         ),
                       ],
                     ),
-                  ],
-                  const SizedBox(height: 10),
-                  OutlinedButton(onPressed: () => showWarpDialog(context, state), child: Text(s.makeWarp)),
-                ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: FilledButton.icon(
+                onPressed: () => showAddSheet(context, state),
+                icon: const Icon(Icons.add),
+                label: Text(s.addServer),
               ),
             ),
           ],
@@ -94,8 +68,61 @@ class ProfilesScreen extends StatelessWidget {
   }
 }
 
-/// Two buttons side by side, on a narrow phone too.
-final _narrow = OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12));
+/// The ways to add a server: its link, its QR code by the camera or in a
+/// picture, or a WARP of one's own.
+Future<void> showAddSheet(BuildContext context, AppState state) => showModalBottomSheet<void>(
+      context: context,
+      builder: (sheet) {
+        final s = S.of(sheet);
+        final theme = Theme.of(sheet);
+        void then(Future<void> Function() action) {
+          Navigator.of(sheet).pop();
+          action();
+        }
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(s.addServer, style: theme.textTheme.titleLarge),
+                const SizedBox(height: 12),
+                Group(
+                  children: [
+                    GroupTile(
+                      leading: Icon(Icons.content_paste, color: theme.colorScheme.primary),
+                      title: s.pasteLink,
+                      onTap: () => then(() => showImportDialog(context, state)),
+                    ),
+                    // A QR code is read with the camera, or in a picture:
+                    // what a phone has.
+                    if (!onDesktop) ...[
+                      GroupTile(
+                        leading: Icon(Icons.qr_code_scanner, color: theme.colorScheme.primary),
+                        title: s.scanQr,
+                        onTap: () => then(() => readQr(context, state, camera: true)),
+                      ),
+                      GroupTile(
+                        leading: Icon(Icons.image_outlined, color: theme.colorScheme.primary),
+                        title: s.qrFromPicture,
+                        onTap: () => then(() => readQr(context, state, camera: false)),
+                      ),
+                    ],
+                    GroupTile(
+                      leading: Icon(Icons.cloud_outlined, color: theme.colorScheme.primary),
+                      title: s.makeWarp,
+                      onTap: () => then(() => showWarpDialog(context, state)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
 
 class _ProfileTile extends StatelessWidget {
   const _ProfileTile({required this.state, required this.profile});
@@ -107,27 +134,20 @@ class _ProfileTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final chosen = state.chosen == profile.id;
     final inUse = state.status.state.busy && state.status.profile == profile.id;
-    // What a profile tries: each of its ways that is on, in order.
-    final tries = [
+    final ways = [
       for (var i = 0; i < profile.chains.length; i++)
-        if (profile.chains[i].isNotEmpty && !profile.off.contains(i)) s.stage(wayOf(profile.chains[i])),
-    ];
-    return ListTile(
-      contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 6, 8, 6),
-      leading: Icon(
-        chosen ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-        color: chosen ? theme.colorScheme.primary : theme.colorScheme.outline,
-      ),
-      title: Text(profile.name.isEmpty ? profile.id : profile.name, style: theme.textTheme.titleMedium),
-      // The ways are tried in this order, so they are listed in it.
-      subtitle: Text(
-        [if (inUse) s.used, if (tries.length > 1) '${s.tries}:', ...tries].join('\n'),
-        style: theme.textTheme.bodySmall,
-      ),
-      onTap: () => state.choose(profile.id),
-      trailing: PopupMenuButton<String>(
+        if (profile.chains[i].isNotEmpty && !profile.off.contains(i)) i,
+    ].length;
+    final account = inUse ? state.status.account : null;
+    final left = account?.left;
+    final line = [
+      s.waysCount(ways),
+      if (left != null) s.leftShort(s.amount(left)),
+    ].join(s.listSeparator);
+    final menu = PopupMenuButton<String>(
         onSelected: (action) async {
           final messenger = ScaffoldMessenger.of(context);
           if (action == 'copy') {
@@ -169,7 +189,22 @@ class _ProfileTile extends StatelessWidget {
           if (profile.chains.length > 1) PopupMenuItem(value: 'order', child: Text(s.orderOfWays)),
           PopupMenuItem(value: 'delete', enabled: !inUse, child: Text(s.delete)),
         ],
-      ),
+    );
+    return GroupTile(
+      title: profile.name.isEmpty ? profile.id : profile.name,
+      strong: true,
+      subtitle: line,
+      leading: chosen
+          ? DecoratedBox(
+              decoration: BoxDecoration(shape: BoxShape.circle, color: scheme.primary),
+              child: SizedBox.square(dimension: 24, child: Icon(Icons.check, size: 16, color: scheme.onPrimary)),
+            )
+          : DecoratedBox(
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: scheme.outline, width: 2)),
+              child: const SizedBox.square(dimension: 24),
+            ),
+      trailing: menu,
+      onTap: () => state.switchTo(profile.id),
     );
   }
 }

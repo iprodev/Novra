@@ -115,7 +115,7 @@ what the profile's tile lists; the dialog keeps at least one on. A way is
 named by what it is: the WARP exit, or how a Novra server is reached ("TLS,
 as a web site", "DNS tunnel"), not by the relay above it.
 
-## Languages, countries and Xray's routing
+## Languages, and the routing
 
 The screens speak English, Persian, Chinese (simplified), Russian, Turkish,
 Arabic and Central Kurdish, Sorani (`strings.dart`, `strings_zh.dart`,
@@ -130,18 +130,40 @@ Hijri calendar in Persian, and the Gregorian in the others, with the
 Arabic-Indic digits in Sorani. The notification says its few words in all
 seven.
 
-Novra is not for one country. The settings choose a country whose sites are
-reached directly — thirty where the internet is censored by name (Iran,
-China, Russia, Turkmenistan, Türkiye, Belarus, Myanmar, …), any other by its
-two-letter code, which the engine checks it has a list for (`geo.info`);
-the routing's `direct` gets the code (`ir`, `cn`), in place of the country
-before, and `iran` from before is read as `ir`. "Import an Xray routing"
-takes an Xray configuration, whole or its routing section, pasted in; each
-of its outbounds that goes through a tunnel (not `freedom` or `blackhole`)
-can be sent through one of the user's profiles, or the one connected; the
-engine reads it (`routing.import` with `apply`) and the app says how many
-rules came of it and what Novra does differently from Xray. The rules in use
-are counted in the settings, and can be removed.
+Novra is not for one country, and its routing is one list (Settings,
+Routing; `routing.dart`, `rules.dart`). The rules are looked at in order and
+the first that fits decides; the last row, "Everything else", is the
+routing's `default`. The simple routing shows each rule as what it is about
+and what it does: a site and its subdomains (`domain_suffix`), a country
+(`list` with its two-letter code: thirty where the internet is censored by
+name, any other by its code, which the engine checks it has a list for with
+`geo.info`), a ready list (`domain` with `geosite:`: ads, adult sites,
+Telegram, WhatsApp, Instagram, YouTube, Google, X, Facebook, TikTok, Discord,
+Signal, GitHub, ChatGPT, Netflix, Spotify), addresses (`ip`), the home
+network (`list: private`) or torrents (`protocol: bittorrent`); and through
+the tunnel, directly, blocked, or through another server (`outbound`, whose
+chain the engine builds when a rule first needs it). Rules are added and
+changed in a sheet, put in order by dragging, and a site written in is
+checked against them (`routing.check`), which says the rule that decides.
+A rule the simple routing cannot show (several kinds of thing at once, a
+port, `keyword:` or `regexp:` names) is kept whole and edited in the
+advanced routing: the routing section itself, as JSON, which the engine
+checks (`routing.check` with the routing given) before it is saved. An Xray
+or v2rayNG configuration, whole or its routing section, is brought into the
+JSON there: each of its outbounds that goes through a tunnel (not `freedom`
+or `blackhole`) can be sent through one of the user's servers, or the one
+connected; the engine turns it into rules (`routing.import`, without
+`apply`) and nothing is kept until it is saved. The apps that go through
+the tunnel are chosen on the same page.
+
+The app wrote the countries it sent directly, and the home network, in the
+routing's `direct` before (up to 0.34.0); the engine looks at `direct` after
+the rules, so on its first start the app puts them at the end of the rules
+as rules of their own, and nothing is reached otherwise than before. A new
+install, with no server yet and no routing, starts with two rules: the home
+network and the sites of the country the phone's mobile network (else its
+SIM) says it is in, directly, if the engine has a list for it; that is done
+once.
 
 ## A Novra server's users
 
@@ -159,10 +181,21 @@ turned off, or as many of the user's devices are connected as the server
 lets be (core v0.37.0 and later: the engine names the device by a random
 name kept in its store), and to ask whoever gave the link.
 
-Beside whether it is connected and the account, the home screen shows
-nothing of the connection: the way it takes, stage by stage, what it
-carried (in powers of 1000, as servers count quotas), and the ways kept
-ready beside it are in "Details".
+The home screen is a ring: it says the state (and, connected, for how
+long), and it is the button that changes it. Under it is the server, with
+the way it is connected by, which a tap changes (a server chosen while one
+is connected is connected in its place), and what the account has left.
+Nothing else of the connection is on it: the way it takes, stage by stage,
+what it carried (in powers of 1000, as servers count quotas), the ways kept
+ready beside it, the speed test and the faster way are in "Details and
+speed test". Why a connection failed is said in a sentence, with the log a
+tap away; what the engine said is in the log. The servers are one line
+each, with one button to add one (a link, a QR code by the camera or in a
+picture, or a free WARP). The settings are in three groups: the language
+and the routing; the ways kept to a Novra server; and the advanced (the DNS
+tunnel's resolvers, the experiments), the log, and the version and its
+update. The look is light by day and the night's blue by night, as the
+phone is set.
 
 ## Subscriptions
 
@@ -194,7 +227,7 @@ connected, where GitHub may be out of reach otherwise; when it is newer,
 
 ## How fast it is, and a faster way
 
-Connected, the home screen offers "Speed test": it says first that it
+Connected, the details offer "Speed test": it says first that it
 takes about twenty seconds and up to 90 MB, then asks the engine to
 measure (`engine.speed`): the latency of small requests and a download and
 an upload, through the tunnel to Cloudflare's speed test, with the data

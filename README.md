@@ -31,10 +31,11 @@ your apps
 ## The Android app
 
 The app is the engine with a screen, in
-English, Persian, Chinese, Russian, Turkish, Arabic and Kurdish (Sorani): one button to connect, and a screen that says
-whether it is connected, with what the server says is left of the account
-(the way the connection takes, stage by stage, and what it carried, are in
-its details), profiles
+English, Persian, Chinese, Russian, Turkish, Arabic and Kurdish (Sorani): one ring that says
+whether it is connected and is the button that changes it, with the server
+under it and what the server says is left of the account (the way the
+connection takes, stage by stage, and what it carried, are in its details),
+servers
 from a link, a subscription address (a panel's page for a customer, fetched
 again on its own, through the tunnel) or a QR code (with the camera, from a picture, or a picture
 shared from another app) or made with WARP in the app, the fastest of a
@@ -43,9 +44,11 @@ time), ways put in the
 order you choose, resolvers found from your own network for a DNS tunnel,
 your own resolvers for every DNS tunnel, each resolver asked in TXT, AAAA
 or A records, whichever it lets through, and how each one fares,
-sites inside your country reached directly if you choose, the routing of an
-Xray configuration brought over (each of its outbounds through a profile of
-yours), a speed test through the
+one routing, as a list of rules made with a few taps (a site, a
+country, a ready list such as ads or Telegram, addresses, torrents; through
+the tunnel, directly, blocked or through another server) or written as
+JSON, with a check of where any site goes and the routing of a v2rayNG or
+Xray configuration brought over, a light and a dark look, a speed test through the
 tunnel and, for WARP, a look for a faster way while connected, a
 connection that goes on when the way under it is cut or the phone changes
 network (with a Novra server, which can also carry it over a second way kept
@@ -56,17 +59,18 @@ Take
 [`Novra-arm64-v8a.apk`](https://github.com/iprodev/Novra/releases/latest/download/Novra-arm64-v8a.apk)
 from the latest release and open it; Android asks once whether your browser
 may install apps. In the app, paste a `novra://` link, scan its QR code, or
-paste the subscription address you were given, or make a WARP profile, and connect. Old 32-bit phones take `Novra-armeabi-v7a.apk`. Every
+paste the subscription address you were given, or make a free WARP, and connect. Old 32-bit phones take `Novra-armeabi-v7a.apk`. Every
 release is signed with the project's key;
 [Novra for Android](docs/android.md#signing) says how to check an APK.
 
 <p>
-  <img src="docs/img/app-home.png" width="230" alt="">
-  <img src="docs/img/app-profiles.png" width="230" alt="">
-  <img src="docs/img/app-settings.png" width="230" alt="">
+  <img src="docs/img/app-home.png" width="200" alt="">
+  <img src="docs/img/app-servers.png" width="200" alt="">
+  <img src="docs/img/app-routing.png" width="200" alt="">
+  <img src="docs/img/app-settings.png" width="200" alt="">
 </p>
 
-The app: connected; the profiles; the settings.
+The app: connected; the servers; the routing; the settings.
 
 ## Novra for Linux
 

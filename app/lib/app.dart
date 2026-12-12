@@ -3,7 +3,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'home.dart';
-import 'log.dart';
 import 'profiles.dart';
 import 'settings.dart';
 import 'state.dart';
@@ -102,27 +101,27 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final state = widget.state;
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       body: IndexedStack(
         index: _place,
         children: [
-          HomeScreen(
-            state: state,
-            onProfiles: () => setState(() => _place = 1),
-            onLog: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogScreen(state: state))),
-          ),
+          HomeScreen(state: state, onServers: () => setState(() => _place = 1)),
           ProfilesScreen(state: state),
           SettingsScreen(state: state),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _place,
-        onDestinationSelected: (i) => setState(() => _place = i),
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.route_outlined), selectedIcon: const Icon(Icons.route), label: s.home),
-          NavigationDestination(icon: const Icon(Icons.vpn_key_outlined), selectedIcon: const Icon(Icons.vpn_key), label: s.profiles),
-          NavigationDestination(icon: const Icon(Icons.tune_outlined), selectedIcon: const Icon(Icons.tune), label: s.settings),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: scheme.outlineVariant))),
+        child: NavigationBar(
+          selectedIndex: _place,
+          onDestinationSelected: (i) => setState(() => _place = i),
+          destinations: [
+            NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: s.home),
+            NavigationDestination(icon: const Icon(Icons.dns_outlined), selectedIcon: const Icon(Icons.dns), label: s.servers),
+            NavigationDestination(icon: const Icon(Icons.tune_outlined), selectedIcon: const Icon(Icons.tune), label: s.settings),
+          ],
+        ),
       ),
     );
   }

@@ -37,6 +37,7 @@ class EngineStatus {
     this.blocked = 0,
     this.refusal = '',
     this.account,
+    this.since,
   });
 
   factory EngineStatus.fromJson(Map<String, Object?> json) => EngineStatus(
@@ -57,6 +58,7 @@ class EngineStatus {
         blocked: _int(json['blocked']),
         refusal: '${json['refusal'] ?? ''}',
         account: json['account'] is Map ? Account.fromJson((json['account'] as Map).cast<String, Object?>()) : null,
+        since: DateTime.tryParse('${json['since'] ?? ''}'),
       );
 
   final EngineState state;
@@ -84,6 +86,10 @@ class EngineStatus {
   /// failed for that: "expired", "used_up", "disabled" (or "refused").
   final String refusal;
 
+  /// When the engine came into its state: for a connection, since when it
+  /// has been up.
+  final DateTime? since;
+
   /// What the server says of the user's account, for servers that keep
   /// accounts.
   final Account? account;
@@ -104,6 +110,7 @@ class EngineStatus {
         blocked: other.blocked,
         refusal: refusal,
         account: account,
+        since: since,
       );
 
   bool sameCountsAs(EngineStatus other) =>
@@ -417,17 +424,21 @@ bool fasterWayFor(String chain) {
 /// What reading an Xray routing came to: how many rules, and what Novra
 /// does differently from Xray.
 class XrayImport {
-  const XrayImport({required this.rules, this.warnings = const []});
+  const XrayImport({required this.rules, this.routing = const {}, this.warnings = const []});
 
   factory XrayImport.fromJson(Map<String, Object?> json) {
-    final routing = (json['routing'] as Map?) ?? const {};
+    final routing = ((json['routing'] as Map?) ?? const {}).cast<String, Object?>();
     return XrayImport(
       rules: (routing['rules'] as List?)?.length ?? 0,
+      routing: routing,
       warnings: [for (final w in (json['warnings'] as List? ?? const [])) '$w'],
     );
   }
 
   final int rules;
+
+  /// The routing section the Xray routing makes.
+  final Map<String, Object?> routing;
   final List<String> warnings;
 }
 

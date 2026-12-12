@@ -50,13 +50,14 @@ void main() {
     expect(await asked(), 'novra-linux-page', reason: 'connected, the destination is reached through the tunnel');
     // The details: the way, from this computer, and what was carried,
     // which the screen asks for while it is looked at.
-    await tester.tap(find.text('Details'));
+    await tester.tap(find.text('Details and speed test'));
     await until(tester, find.text('This computer'));
     await until(tester, find.textContaining(RegExp(r'Received [1-9]')));
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Disconnect'));
+    // The ring that says it is connected is the button that disconnects.
+    await tester.tap(find.text('Connected'));
     await until(tester, find.text('Not connected'));
     expect(await asked(), isEmpty, reason: 'disconnected, the destination is out of reach again');
   });

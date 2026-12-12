@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'jalali.dart';
 import 'models.dart';
 import 'platform.dart';
+import 'rules.dart';
 import 'strings_ar.dart';
 import 'strings_ckb.dart';
 import 'strings_ru.dart';
@@ -45,7 +46,6 @@ abstract class S {
 
   // Navigation
   String get home;
-  String get profiles;
   String get settings;
   String get log;
 
@@ -54,8 +54,6 @@ abstract class S {
   String get connect;
   String get disconnect;
   String get cancel;
-  String get noProfile;
-  String get chooseProfile;
   String get thisPhone;
   String get internet;
   String get sent;
@@ -97,10 +95,7 @@ abstract class S {
   String date(DateTime day);
 
   // Profiles
-  String get noProfilesTitle;
-  String get noProfilesBody;
   String get pasteLink;
-  String get makeWarp;
   String get linkHint;
   String get add;
   String get badLink;
@@ -115,7 +110,6 @@ abstract class S {
   String deleteQuestion(String name);
   String get used;
   String added(String name);
-  String get tries;
 
   // QR codes
   String get showQr;
@@ -188,9 +182,6 @@ abstract class S {
   String get compareAgain;
 
   // Settings
-  String get routing;
-  String get countryDirect;
-  String get countryDirectBody;
   String get off;
   String get otherCountry;
   String get countryCodeHint;
@@ -198,19 +189,13 @@ abstract class S {
 
   /// A country's name, for the codes of [countries]; its code for others.
   String countryName(String code);
-  String get importXray;
-  String get importXrayBody;
   String get xrayHint;
   String xrayOutbound(String tag);
   String get connectedProfile;
   String get importNow;
   String rulesImported(int n);
   String get differently;
-  String rulesInUse(int n);
-  String get removeRules;
   String get notXray;
-  String get localDirect;
-  String get localDirectBody;
   String get nextConnection;
   String get language;
   String get systemLanguage;
@@ -274,6 +259,100 @@ abstract class S {
   String get logCopied;
 
   String get somethingWrong;
+
+  // Servers, and the ring on the home screen
+  String get servers;
+  String viaWay(String way);
+  String get failedHere;
+  String get detailsAndSpeed;
+  String get chooseServer;
+  String get manageServers;
+  String get serversHint;
+  String waysCount(int n);
+  String get addServer;
+  String leftShort(String amount);
+
+  // Settings, in groups
+  String get connection;
+  String get more;
+  String get advanced;
+  String get advancedSummary;
+  String get routingSummary;
+  String rulesCount(int n);
+  String get aboutAndUpdate;
+
+  // Routing: one list of rules, simple or as JSON
+  String get simple;
+  String get advancedJson;
+  String get rulesHeading;
+  String get rulesOrder;
+  String get everythingElse;
+  String get addRule;
+  String get newRule;
+  String get editRule;
+  String get whatQuestion;
+  String get whatHappens;
+  String kindName(RuleKind kind);
+  String get homeDetail;
+  String countrySites(String country);
+  String get countryDetail;
+  String get siteDetail;
+  String andMore(int n);
+  String get listDetail;
+  String get listAds;
+  String get listAdult;
+
+  /// A ready list's name: a service's own, or the language's.
+  String listName(String tag) =>
+      listBrands[tag] ??
+      switch (tag) {
+        'category-ads-all' => listAds,
+        'category-porn' => listAdult,
+        _ => tag,
+      };
+  String get ipDetail;
+  String get torrentDetail;
+  String get advancedDetail;
+  String get sitesLabel;
+  String get sitesHelp;
+  String get ipsLabel;
+  String get ipsHelp;
+  String get torrentHelp;
+  String get homeHelp;
+  String get countryLabel;
+  String actionName(RuleAction action, {String server = ''});
+  String actionBody(RuleAction action);
+  String get badSites;
+  String get badAddresses;
+  String get chooseOne;
+  String get noOtherServer;
+  String get tryLabel;
+  String get tryIt;
+  String byRule(int n, String title);
+  String get byOtherwise;
+  String decided(String action, String by);
+  String get routingHelpTitle;
+  String get routingHelpBody;
+  String get jsonNote;
+  String jsonOk(int n);
+  String jsonBad(String why);
+  String get notRouting;
+  String get formatHelp;
+  String get formatHelpBody;
+  String importedToSave(int n);
+  String get discardQuestion;
+  String get discard;
+  String get saved;
+  String get routing;
+  String get noProfilesTitle;
+  String get noProfilesBody;
+  String get makeWarp;
+  String get importXray;
+  String get importXrayBody;
+  String get noProfile;
+
+  /// What goes between the items of a short list on one line.
+  String get listSeparator => ', ';
 
   /// A number in the digits of the language.
   String number(String latin) => latin;
@@ -441,8 +520,6 @@ class SEn extends S {
   @override
   String get home => 'Home';
   @override
-  String get profiles => 'Profiles';
-  @override
   String get settings => 'Settings';
   @override
   String get log => 'Log';
@@ -462,10 +539,6 @@ class SEn extends S {
   String get disconnect => 'Disconnect';
   @override
   String get cancel => 'Cancel';
-  @override
-  String get noProfile => 'No profile yet';
-  @override
-  String get chooseProfile => 'Add a profile';
   @override
   String get thisPhone => onDesktop ? 'This computer' : 'This phone';
   @override
@@ -527,14 +600,7 @@ class SEn extends S {
   }
 
   @override
-  String get noProfilesTitle => 'No way out yet';
-  @override
-  String get noProfilesBody =>
-      'A profile is a way to reach the internet. Paste a novra:// link you were given, or make a free WARP profile.';
-  @override
   String get pasteLink => 'Paste a link';
-  @override
-  String get makeWarp => 'Make a WARP profile';
   @override
   String get linkHint => 'novra://… or https://…';
   @override
@@ -564,8 +630,6 @@ class SEn extends S {
   String get used => 'In use';
   @override
   String added(String name) => 'Added “$name”';
-  @override
-  String get tries => 'Tries, in order';
 
   @override
   String get showQr => 'Show QR code';
@@ -717,13 +781,6 @@ class SEn extends S {
   String get compareAgain => 'Run the speed test again to compare.';
 
   @override
-  String get routing => 'What goes through the tunnel';
-  @override
-  String get countryDirect => 'Reach sites inside a country directly';
-  @override
-  String get countryDirectBody =>
-      'Banks and public services often refuse visitors from abroad. Destinations inside the country chosen do not go through the tunnel.';
-  @override
   String get off => 'Off';
   @override
   String get otherCountry => 'Another country';
@@ -733,11 +790,6 @@ class SEn extends S {
   String get noSuchCountry => 'There is no list for this code.';
   @override
   String countryName(String code) => _countriesEn[code] ?? code.toUpperCase();
-  @override
-  String get importXray => 'Import an Xray routing';
-  @override
-  String get importXrayBody =>
-      'Paste an Xray configuration, whole or only its routing. Its rules take the place of the rules here, and what Novra cannot do as Xray would is said.';
   @override
   String get xrayHint => '{"routing": {"rules": [ … ]}}';
   @override
@@ -751,15 +803,7 @@ class SEn extends S {
   @override
   String get differently => 'What Novra does differently:';
   @override
-  String rulesInUse(int n) => n == 1 ? 'One rule in use' : '$n rules in use';
-  @override
-  String get removeRules => 'Remove the rules';
-  @override
   String get notXray => 'This is not an Xray configuration that can be read.';
-  @override
-  String get localDirect => 'Reach the local network directly';
-  @override
-  String get localDirectBody => 'Printers, routers and other devices on your own Wi-Fi.';
   @override
   String get nextConnection => 'Takes effect the next time you connect.';
   @override
@@ -896,6 +940,158 @@ class SEn extends S {
 
   @override
   String get somethingWrong => 'That did not work';
+  @override
+  String get servers => 'Servers';
+  @override
+  String viaWay(String way) => 'via $way';
+  @override
+  String get failedHere => "None of this server's ways answered on this network.";
+  @override
+  String get detailsAndSpeed => 'Details and speed test';
+  @override
+  String get chooseServer => 'Choose a server';
+  @override
+  String get manageServers => 'Manage servers';
+  @override
+  String get serversHint => 'Tap a server to connect with it from now on. Its ways and the rest are in its menu.';
+  @override
+  String waysCount(int n) => n == 1 ? '1 way' : '$n ways';
+  @override
+  String get addServer => 'Add a server';
+  @override
+  String leftShort(String amount) => '$amount left';
+  @override
+  String get connection => 'Connection';
+  @override
+  String get more => 'More';
+  @override
+  String get advanced => 'Advanced';
+  @override
+  String get advancedSummary => 'Resolvers and record type, experimental';
+  @override
+  String get routingSummary => 'What goes through the tunnel, and what directly';
+  @override
+  String rulesCount(int n) => n == 1 ? '1 rule' : '$n rules';
+  @override
+  String get aboutAndUpdate => 'About and updates';
+  @override
+  String get simple => 'Simple';
+  @override
+  String get advancedJson => 'Advanced (JSON)';
+  @override
+  String get rulesHeading => 'Rules';
+  @override
+  String get rulesOrder => 'In order: the first rule that fits decides.';
+  @override
+  String get everythingElse => 'Everything else';
+  @override
+  String get addRule => 'Add a rule';
+  @override
+  String get newRule => 'New rule';
+  @override
+  String get editRule => 'Edit rule';
+  @override
+  String get whatQuestion => 'What?';
+  @override
+  String get whatHappens => 'What happens?';
+  @override
+  String kindName(RuleKind kind) => switch (kind) { RuleKind.site => 'Site or domain', RuleKind.country => 'A country', RuleKind.list => 'Ready list', RuleKind.ip => 'IP address', RuleKind.home => 'Home network', RuleKind.torrent => 'Torrent', RuleKind.advanced => 'Advanced rule' };
+  @override
+  String get homeDetail => 'Printer, modem and Wi-Fi devices';
+  @override
+  String countrySites(String country) => 'Sites of $country';
+  @override
+  String get countryDetail => "The country's sites and addresses";
+  @override
+  String get siteDetail => 'and its subdomains';
+  @override
+  String andMore(int n) => 'and $n more';
+  @override
+  String get listDetail => 'Ready list';
+  @override
+  String get listAds => 'Ads';
+  @override
+  String get listAdult => 'Adult sites';
+  @override
+  String get ipDetail => 'Addresses';
+  @override
+  String get torrentDetail => 'Torrent apps';
+  @override
+  String get advancedDetail => 'Edited as JSON';
+  @override
+  String get sitesLabel => 'Sites';
+  @override
+  String get sitesHelp => 'Subdomains count too. Separate several sites with spaces.';
+  @override
+  String get ipsLabel => 'Addresses';
+  @override
+  String get ipsHelp => 'Like 1.2.3.4 or 10.0.0.0/8; separate several with spaces.';
+  @override
+  String get torrentHelp => 'Torrent is told by the first bytes of each connection.';
+  @override
+  String get homeHelp => 'The local network: the modem, printers and the devices at home or work.';
+  @override
+  String get countryLabel => 'Country';
+  @override
+  String actionName(RuleAction action, {String server = ''}) => switch (action) { RuleAction.tunnel => 'Through the tunnel', RuleAction.direct => 'Directly', RuleAction.block => 'Blocked', RuleAction.server => server.isEmpty ? 'Through another server' : 'Through $server' };
+  @override
+  String actionBody(RuleAction action) => switch (action) { RuleAction.tunnel => 'Through the server that is connected', RuleAction.direct => onDesktop ? "Without the tunnel, over the computer's own internet" : "Without the tunnel, over the phone's own internet", RuleAction.block => 'It does not open at all', RuleAction.server => 'Connects to it by itself when needed' };
+  @override
+  String get badSites => "Write a site's name, like example.com.";
+  @override
+  String get badAddresses => 'Write an address or a block, like 1.2.3.0/24.';
+  @override
+  String get chooseOne => 'Choose one.';
+  @override
+  String get noOtherServer => 'There is no other server: add one first.';
+  @override
+  String get tryLabel => 'Where does this site go?';
+  @override
+  String get tryIt => 'Try';
+  @override
+  String byRule(int n, String title) => 'by rule $n ($title)';
+  @override
+  String get byOtherwise => 'by "Everything else"';
+  @override
+  String decided(String action, String by) => '$action, $by';
+  @override
+  String get routingHelpTitle => 'How rules work';
+  @override
+  String get routingHelpBody => 'Each time an app opens somewhere, the rules are looked at from the top, and the first that fits decides: through the tunnel, directly, blocked, or through another server. If none fits, "Everything else" decides.\n\nChange the order by dragging the handle beside a rule. Tap a rule to edit or delete it.\n\nFor example, a country\'s sites "Directly" opens its banks and its own sites without the tunnel, and "Ads, Blocked" keeps ads from opening.\n\nTo see where a site goes, write it under "Where does this site go?".';
+  @override
+  String get jsonNote => 'The same rules as the simple routing, as JSON. A change here shows there too.';
+  @override
+  String jsonOk(int n) => n == 1 ? 'Good: 1 rule' : 'Good: $n rules';
+  @override
+  String jsonBad(String why) => 'Not right: $why';
+  @override
+  String get notRouting => 'It has to be a JSON object, like { "rules": [ … ] }.';
+  @override
+  String get formatHelp => 'Format guide';
+  @override
+  String get formatHelpBody => 'Each rule is an object with one or more of these, and an "action" (tunnel, direct or block) or an "outbound" (another server\'s id):\n\n"domain_suffix": sites and their subdomains\n"domain": names, with full:, domain:, keyword:, regexp: or geosite:\n"ip": addresses, blocks, or geoip:\n"list": lists, like "ir" or "private"\n"port", "network" and "protocol"\n\n"default" says what happens to everything else.';
+  @override
+  String importedToSave(int n) => n == 1 ? '1 rule imported. Save to keep it.' : '$n rules imported. Save to keep them.';
+  @override
+  String get discardQuestion => 'Leave without saving the changes?';
+  @override
+  String get discard => 'Discard';
+  @override
+  String get saved => 'Saved';
+  @override
+  String get routing => 'Routing';
+  @override
+  String get noProfilesTitle => 'No server yet';
+  @override
+  String get noProfilesBody => 'A server is a way to reach the internet. Add the novra:// link or QR code you were given, or make a free WARP one.';
+  @override
+  String get makeWarp => 'Make a free WARP';
+  @override
+  String get importXray => 'Import from v2rayNG or Xray';
+  @override
+  String get importXrayBody => 'Paste an Xray or v2rayNG configuration, whole or its routing section. Its rules take the place of these in the editor; nothing changes until you save.';
+  @override
+  String get noProfile => 'No server yet';
 }
 
 class SFa extends S {
@@ -903,8 +1099,6 @@ class SFa extends S {
 
   @override
   String get home => 'خانه';
-  @override
-  String get profiles => 'پروفایل‌ها';
   @override
   String get settings => 'تنظیمات';
   @override
@@ -925,10 +1119,6 @@ class SFa extends S {
   String get disconnect => 'قطع کن';
   @override
   String get cancel => 'انصراف';
-  @override
-  String get noProfile => 'هنوز پروفایلی نیست';
-  @override
-  String get chooseProfile => 'افزودن پروفایل';
   @override
   String get thisPhone => onDesktop ? 'این کامپیوتر' : 'این گوشی';
   @override
@@ -987,14 +1177,7 @@ class SFa extends S {
   }
 
   @override
-  String get noProfilesTitle => 'هنوز راهی نداری';
-  @override
-  String get noProfilesBody =>
-      'پروفایل یعنی یک راه برای رسیدن به اینترنت. لینک novra:// را که به تو داده‌اند بچسبان، یا یک پروفایل رایگان WARP بساز.';
-  @override
   String get pasteLink => 'چسباندن لینک';
-  @override
-  String get makeWarp => 'ساختن پروفایل WARP';
   @override
   String get linkHint => 'novra://… یا https://…';
   @override
@@ -1024,8 +1207,6 @@ class SFa extends S {
   String get used => 'در حال استفاده';
   @override
   String added(String name) => '«$name» افزوده شد';
-  @override
-  String get tries => 'به ترتیب امتحان می‌کند';
 
   @override
   String get showQr => 'نمایش کد QR';
@@ -1176,13 +1357,6 @@ class SFa extends S {
   String get compareAgain => 'برای مقایسه، سرعت را دوباره بسنج.';
 
   @override
-  String get routing => 'چه چیزی از تونل برود';
-  @override
-  String get countryDirect => 'سایت‌های داخل یک کشور مستقیم باز شوند';
-  @override
-  String get countryDirectBody =>
-      'بانک‌ها و سرویس‌های دولتی اغلب به بازدیدکننده‌ی خارجی جواب نمی‌دهند. مقصدهای داخل کشوری که انتخاب شده از تونل نمی‌روند.';
-  @override
   String get off => 'خاموش';
   @override
   String get otherCountry => 'کشوری دیگر';
@@ -1192,11 +1366,6 @@ class SFa extends S {
   String get noSuchCountry => 'برای این کد فهرستی نیست.';
   @override
   String countryName(String code) => _countriesFa[code] ?? code.toUpperCase();
-  @override
-  String get importXray => 'وارد کردن مسیریابی Xray';
-  @override
-  String get importXrayBody =>
-      'پیکربندی Xray را بچسبان، کامل یا فقط بخش مسیریابی‌اش را. قاعده‌هایش جای قاعده‌های این‌جا را می‌گیرند، و هر چه Novra نتواند مثل Xray انجام دهد گفته می‌شود.';
   @override
   String get xrayHint => '{"routing": {"rules": [ … ]}}';
   @override
@@ -1210,15 +1379,7 @@ class SFa extends S {
   @override
   String get differently => 'آنچه Novra جور دیگری انجام می‌دهد:';
   @override
-  String rulesInUse(int n) => '${number('$n')} قاعده در کار است';
-  @override
-  String get removeRules => 'برداشتن قاعده‌ها';
-  @override
   String get notXray => 'این پیکربندی Xray نیست، یا خوانده نمی‌شود.';
-  @override
-  String get localDirect => 'شبکه‌ی محلی مستقیم باشد';
-  @override
-  String get localDirectBody => 'چاپگر، مودم و دستگاه‌های دیگرِ وای‌فای خودت.';
   @override
   String get nextConnection => 'از اتصال بعدی اثر می‌کند.';
   @override
@@ -1380,4 +1541,158 @@ class SFa extends S {
         'GB' => 'گیگابایت',
         _ => 'ترابایت',
       };
+  @override
+  String get servers => 'سرورها';
+  @override
+  String viaWay(String way) => 'از راه $way';
+  @override
+  String get failedHere => 'هیچ‌کدام از راه‌های این سرور روی این شبکه جواب نداد.';
+  @override
+  String get detailsAndSpeed => 'جزئیات و سنجش سرعت';
+  @override
+  String get chooseServer => 'انتخاب سرور';
+  @override
+  String get manageServers => 'مدیریت سرورها';
+  @override
+  String get serversHint => 'روی هر سرور بزنید تا از این به بعد با آن وصل شوید. راه‌ها و کارهای دیگر هر سرور در منوی خودش است.';
+  @override
+  String waysCount(int n) => '${number('$n')} راه';
+  @override
+  String get addServer => 'افزودن سرور';
+  @override
+  String leftShort(String amount) => '$amount مانده';
+  @override
+  String get connection => 'اتصال';
+  @override
+  String get more => 'بیشتر';
+  @override
+  String get advanced => 'پیشرفته';
+  @override
+  String get advancedSummary => 'ریزالورها و نوع رکورد، آزمایشی';
+  @override
+  String get routingSummary => 'چه چیزی از تونل برود و چه چیزی مستقیم';
+  @override
+  String rulesCount(int n) => '${number('$n')} قانون';
+  @override
+  String get aboutAndUpdate => 'درباره و به‌روزرسانی';
+  @override
+  String get simple => 'ساده';
+  @override
+  String get advancedJson => 'پیشرفته (JSON)';
+  @override
+  String get rulesHeading => 'قانون‌ها';
+  @override
+  String get rulesOrder => 'به ترتیب؛ اولین قانونی که بخورد، تصمیم می‌گیرد.';
+  @override
+  String get everythingElse => 'هر چیز دیگر';
+  @override
+  String get addRule => 'افزودن قانون';
+  @override
+  String get newRule => 'قانون تازه';
+  @override
+  String get editRule => 'ویرایش قانون';
+  @override
+  String get whatQuestion => 'چه چیزی؟';
+  @override
+  String get whatHappens => 'چه شود؟';
+  @override
+  String kindName(RuleKind kind) => switch (kind) { RuleKind.site => 'سایت یا دامنه', RuleKind.country => 'یک کشور', RuleKind.list => 'فهرست آماده', RuleKind.ip => 'نشانی IP', RuleKind.home => 'شبکه‌ی خانه', RuleKind.torrent => 'تورنت', RuleKind.advanced => 'قانون پیشرفته' };
+  @override
+  String get homeDetail => 'چاپگر، مودم و دستگاه‌های وای‌فای';
+  @override
+  String countrySites(String country) => 'سایت‌های $country';
+  @override
+  String get countryDetail => 'سایت‌ها و نشانی‌های این کشور';
+  @override
+  String get siteDetail => 'و زیردامنه‌هایش';
+  @override
+  String andMore(int n) => 'و ${number('$n')} سایت دیگر';
+  @override
+  String get listDetail => 'فهرست آماده';
+  @override
+  String get listAds => 'تبلیغات';
+  @override
+  String get listAdult => 'سایت‌های بزرگسالان';
+  @override
+  String get ipDetail => 'نشانی‌ها';
+  @override
+  String get torrentDetail => 'برنامه‌های تورنت';
+  @override
+  String get advancedDetail => 'در حالت پیشرفته ویرایش می‌شود';
+  @override
+  String get sitesLabel => 'سایت‌ها';
+  @override
+  String get sitesHelp => 'زیردامنه‌ها هم حساب می‌شوند. چند سایت را با فاصله جدا کنید.';
+  @override
+  String get ipsLabel => 'نشانی‌ها';
+  @override
+  String get ipsHelp => 'مثل 1.2.3.4 یا 10.0.0.0/8؛ چندتا را با فاصله جدا کنید.';
+  @override
+  String get torrentHelp => 'تورنت از بایت‌های اول هر اتصال شناخته می‌شود.';
+  @override
+  String get homeHelp => 'شبکه‌ی محلی: مودم، چاپگر و دستگاه‌های خانه یا محل کار.';
+  @override
+  String get countryLabel => 'کشور';
+  @override
+  String actionName(RuleAction action, {String server = ''}) => switch (action) { RuleAction.tunnel => 'از تونل', RuleAction.direct => 'مستقیم', RuleAction.block => 'مسدود', RuleAction.server => server.isEmpty ? 'از سروری دیگر' : 'از $server' };
+  @override
+  String actionBody(RuleAction action) => switch (action) { RuleAction.tunnel => 'از سروری که وصل است', RuleAction.direct => onDesktop ? 'بی‌تونل، با اینترنت خود کامپیوتر' : 'بی‌تونل، با اینترنت خود گوشی', RuleAction.block => 'اصلاً باز نمی‌شود', RuleAction.server => 'هر وقت لازم شد، خودش وصل می‌شود' };
+  @override
+  String get badSites => 'نام سایت را درست بنویسید، مثل example.com.';
+  @override
+  String get badAddresses => 'نشانی یا محدوده را درست بنویسید، مثل 1.2.3.0/24.';
+  @override
+  String get chooseOne => 'یکی را انتخاب کنید.';
+  @override
+  String get noOtherServer => 'سرور دیگری نیست؛ اول یکی اضافه کنید.';
+  @override
+  String get tryLabel => 'این سایت از کجا می‌رود؟';
+  @override
+  String get tryIt => 'بیازما';
+  @override
+  String byRule(int n, String title) => 'با قانون ${number('$n')} ($title)';
+  @override
+  String get byOtherwise => 'با «هر چیز دیگر»';
+  @override
+  String decided(String action, String by) => '$action، $by';
+  @override
+  String get routingHelpTitle => 'قانون‌ها چطور کار می‌کنند؟';
+  @override
+  String get routingHelpBody => 'هر بار که برنامه‌ای جایی را باز می‌کند، قانون‌ها از بالا به پایین نگاه می‌شوند و اولین قانونی که بخورد تصمیم می‌گیرد: از تونل، مستقیم، مسدود، یا از سروری دیگر. اگر هیچ قانونی نخورد، «هر چیز دیگر» تصمیم می‌گیرد.\n\nترتیب را با کشیدن دستگیره‌ی کنار هر قانون عوض کنید. برای ویرایش یا حذف، روی قانون بزنید.\n\nمثلاً «سایت‌های ایران، مستقیم» بانک‌ها و سایت‌های داخلی را بی‌تونل باز می‌کند و «تبلیغات، مسدود» جلوی تبلیغ‌ها را می‌گیرد.\n\nبرای دیدن این‌که یک سایت از کجا می‌رود، آن را در «این سایت از کجا می‌رود؟» بنویسید.';
+  @override
+  String get jsonNote => 'همان قانون‌های حالت ساده، به شکل JSON. هر تغییری این‌جا، در حالت ساده هم دیده می‌شود.';
+  @override
+  String jsonOk(int n) => 'درست است: ${number('$n')} قانون';
+  @override
+  String jsonBad(String why) => 'درست نیست: $why';
+  @override
+  String get notRouting => 'باید یک شیء JSON باشد، مثل { "rules": [ … ] }.';
+  @override
+  String get formatHelp => 'راهنمای قالب';
+  @override
+  String get formatHelpBody => 'هر قانون یک شیء است با یکی یا چندتا از این‌ها، و "action" (tunnel، direct یا block) یا "outbound" (شناسه‌ی سروری دیگر):\n\n"domain_suffix": سایت‌ها و زیردامنه‌هایشان\n"domain": نام‌ها، با full:، domain:، keyword:، regexp: یا geosite:\n"ip": نشانی‌ها، محدوده‌ها یا geoip:\n"list": فهرست‌ها، مثل "ir" یا "private"\n"port"، "network" و "protocol"\n\n"default" می‌گوید با هر چیز دیگر چه شود.';
+  @override
+  String importedToSave(int n) => '${number('$n')} قانون وارد شد. برای نگه داشتن، ذخیره کنید.';
+  @override
+  String get discardQuestion => 'تغییرهای ذخیره‌نشده کنار گذاشته شوند؟';
+  @override
+  String get discard => 'کنار بگذار';
+  @override
+  String get saved => 'ذخیره شد';
+  @override
+  String get routing => 'مسیریابی';
+  @override
+  String get noProfilesTitle => 'هنوز سروری نداری';
+  @override
+  String get noProfilesBody => 'سرور راهی است برای رسیدن به اینترنت. لینک novra:// یا کد QR که به تو داده‌اند را اضافه کن، یا یک WARP رایگان بساز.';
+  @override
+  String get makeWarp => 'ساختن WARP رایگان';
+  @override
+  String get importXray => 'وارد کردن از v2rayNG یا Xray';
+  @override
+  String get importXrayBody => 'پیکربندی Xray یا v2rayNG را بچسبانید، کامل یا فقط بخش مسیریابی‌اش. قانون‌هایش در ویرایشگر جای این قانون‌ها می‌نشینند و تا ذخیره نکنید چیزی عوض نمی‌شود.';
+  @override
+  String get noProfile => 'هنوز سروری نیست';
+  @override
+  String get listSeparator => '، ';
 }

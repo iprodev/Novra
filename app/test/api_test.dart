@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novra/control.dart';
 import 'package:novra/models.dart';
+import 'package:novra/rules.dart';
 import 'package:novra/state.dart';
 
 import 'fake_control.dart';
@@ -50,6 +51,8 @@ class _Recorded implements Control {
   @override
   Future<String> abi() async => '';
   @override
+  Future<String> country() async => 'ir';
+  @override
   Future<void> openUrl(String url) async {}
   @override
   Future<List<PhoneApp>> apps() async => const [];
@@ -61,17 +64,30 @@ class _Recorded implements Control {
 
 void main() {
   test('a new engine is read: no profiles, the app\'s own settings', () async {
-    final state = AppState(_Recorded({
+    final control = _Recorded({
       'engine.status': 'engine.status, new',
       'profiles.list': 'profiles.list, none',
       'settings.get': 'settings.get, new',
-    }));
+    });
+    final state = AppState(control);
     await state.load();
     expect(state.status.state, EngineState.idle);
     expect(state.version, 'novra v0.0.0');
     expect(state.profiles, isEmpty);
     expect(state.chosen, '');
-    expect(state.directs('iran'), isFalse);
+    // A new install starts with the usual rules: the home network and the
+    // phone's country, directly; Iran's list is one the engine has.
+    final put = (control.sent['settings.put']!['settings'] as Map).cast<String, Object?>();
+    expect((put['routing'] as Map)['rules'], [
+      {
+        'list': ['private'],
+        'action': 'direct',
+      },
+      {
+        'list': ['ir'],
+        'action': 'direct',
+      },
+    ]);
   });
 
   test('an engine with a profile is read, and what it tells without being asked', () async {
@@ -85,8 +101,16 @@ void main() {
       ['fake', 'direct'],
     ]);
     expect(state.chosen, 'home');
-    expect(state.directs('iran'), isTrue);
-    expect(state.directs('private'), isFalse);
+    // The direct list the app wrote before is a rule now, at the end.
+    final folded = (control.sent['settings.put']!['settings'] as Map).cast<String, Object?>();
+    expect(folded['routing'], {
+      'rules': [
+        {
+          'list': ['ir'],
+          'action': 'direct',
+        },
+      ],
+    });
 
     control.emit('event, connected');
     expect(state.status.state, EngineState.connected);
@@ -103,9 +127,14 @@ void main() {
     expect(state.log.single.text, contains('tun=novra0'));
 
     // What the screen changes goes back whole, in the shape it came in.
-    await state.setDirect('private', true);
+    await state.setRules([const RouteRule(kind: RuleKind.home, action: RuleAction.direct)]);
     final put = (control.sent['settings.put']!['settings'] as Map).cast<String, Object?>();
-    expect((put['routing'] as Map)['direct'], ['iran', 'private']);
+    expect((put['routing'] as Map)['rules'], [
+      {
+        'list': ['private'],
+        'action': 'direct',
+      },
+    ]);
     final before = (engineAnswers['settings.get'] as Map).cast<String, Object?>();
     expect(put.keys.toSet(), before.keys.toSet());
     expect(put['tun'], before['tun']);

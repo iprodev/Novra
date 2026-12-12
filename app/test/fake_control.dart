@@ -75,6 +75,9 @@ class FakeControl implements Control {
 
   void emit(Map<String, Object?> event) => _events.add(event);
 
+  /// How long a connection has been up when it is said to be connected.
+  Duration upFor = Duration.zero;
+
   void setState(String state,
       {String chain = '',
       String error = '',
@@ -83,6 +86,11 @@ class FakeControl implements Control {
       String refusal = '',
       Map<String, Object?>? account}) {
     status = {...status, 'state': state, 'chain': chain, 'error': error, 'trying': trying, 'refusal': refusal};
+    if (state == 'connected') {
+      status['since'] = DateTime.now().subtract(upFor).toIso8601String();
+    } else {
+      status.remove('since');
+    }
     if (extra.isNotEmpty) {
       status['extra'] = extra;
     } else {
@@ -200,6 +208,8 @@ class FakeControl implements Control {
         return _answer('engine.speed');
       case 'geo.info':
         return _answer('geo.info');
+      case 'routing.check':
+        return _check(params!);
       case 'routing.import':
         final text = '${params!['xray']}';
         try {
@@ -254,6 +264,45 @@ class FakeControl implements Control {
     return {'id': free, 'name': free};
   }
 
+  /// What the rules make of destinations, as the engine's would for the
+  /// few things these tests route by: sites, .ir names, home addresses.
+  Map<String, Object?> _check(Map<String, Object?> params) {
+    final routing = ((params['routing'] ?? settings['routing']) as Map?)?.cast<String, Object?>() ?? const {};
+    final rules = routing['rules'] as List? ?? const [];
+    const known = {'domain', 'domain_suffix', 'ip', 'list', 'port', 'network', 'protocol', 'action', 'outbound'};
+    for (final (i, r) in rules.indexed) {
+      for (final k in (r as Map).keys) {
+        if (!known.contains(k)) throw ControlError(-32602, 'routing: rule ${i + 1}: unknown field "$k"');
+      }
+    }
+    return {
+      'decisions': [
+        for (final d in params['destinations'] as List)
+          () {
+            final host = '$d'.split(':').first;
+            for (final (i, r) in rules.indexed) {
+              final m = (r as Map).cast<String, Object?>();
+              final fits = [for (final x in m['domain_suffix'] as List? ?? const []) host == x || host.endsWith('.$x')].contains(true) ||
+                  [
+                    for (final l in m['list'] as List? ?? const [])
+                      (l == 'ir' && host.endsWith('.ir')) || (l == 'private' && (host.startsWith('192.168.') || host.startsWith('10.')))
+                  ].contains(true);
+              if (fits) {
+                return {
+                  'destination': '$d',
+                  'network': 'tcp',
+                  'action': m['action'] ?? 'tunnel',
+                  'outbound': ?m['outbound'],
+                  'why': 'rule ${i + 1}',
+                };
+              }
+            }
+            return {'destination': '$d', 'network': 'tcp', 'action': routing['default'] ?? 'tunnel', 'why': 'default'};
+          }(),
+      ],
+    };
+  }
+
   @override
   Stream<Map<String, Object?>> get events => _events.stream;
 
@@ -293,6 +342,12 @@ class FakeControl implements Control {
 
   @override
   Future<String> abi() async => 'arm64-v8a';
+
+  /// The country the phone says it is in.
+  String phoneCountry = '';
+
+  @override
+  Future<String> country() async => phoneCountry;
   @override
   Future<void> openUrl(String url) async => openedUrls.add(url);
 

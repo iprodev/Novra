@@ -44,6 +44,10 @@ abstract class Control {
   /// for the download of a newer app; empty on a computer.
   Future<String> abi();
 
+  /// The country the phone is in, by its two-letter code, as its mobile
+  /// network or SIM says; "" where there is none to ask.
+  Future<String> country();
+
   /// Opens a web page, or a file to download, with the device's browser.
   Future<void> openUrl(String url);
 
@@ -174,6 +178,9 @@ class PlatformControl implements Control {
 
   @override
   Future<String> abi() async => await _invoke<String>('abi') ?? '';
+
+  @override
+  Future<String> country() async => await _invoke<String>('country') ?? '';
 
   @override
   Future<void> openUrl(String url) => _invoke<void>('openUrl', {'url': url});

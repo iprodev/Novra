@@ -2,6 +2,7 @@
 
 import 'models.dart';
 import 'platform.dart';
+import 'rules.dart';
 import 'strings.dart';
 
 const _stages = {
@@ -44,8 +45,6 @@ class SZh extends S {
   @override
   String get home => '首页';
   @override
-  String get profiles => '配置';
-  @override
   String get settings => '设置';
   @override
   String get log => '日志';
@@ -65,10 +64,6 @@ class SZh extends S {
   String get disconnect => '断开';
   @override
   String get cancel => '取消';
-  @override
-  String get noProfile => '还没有配置';
-  @override
-  String get chooseProfile => '添加配置';
   @override
   String get thisPhone => '这台$_device';
   @override
@@ -121,13 +116,7 @@ class SZh extends S {
   String date(DateTime day) => '${day.year}年${day.month}月${day.day}日';
 
   @override
-  String get noProfilesTitle => '还没有出路';
-  @override
-  String get noProfilesBody => '配置是通往互联网的一条路。粘贴别人给你的 novra:// 链接，或者创建一个免费的 WARP 配置。';
-  @override
   String get pasteLink => '粘贴链接';
-  @override
-  String get makeWarp => '创建 WARP 配置';
   @override
   String get linkHint => 'novra://… 或 https://…';
   @override
@@ -156,8 +145,6 @@ class SZh extends S {
   String get used => '使用中';
   @override
   String added(String name) => '已添加“$name”';
-  @override
-  String get tries => '按顺序尝试';
 
   @override
   String get showQr => '显示二维码';
@@ -297,12 +284,6 @@ class SZh extends S {
   String get compareAgain => '再测一次速度来比较。';
 
   @override
-  String get routing => '哪些流量走隧道';
-  @override
-  String get countryDirect => '直接访问某个国家境内的网站';
-  @override
-  String get countryDirectBody => '银行和公共服务常常拒绝境外访问。所选国家境内的目的地不走隧道。';
-  @override
   String get off => '关闭';
   @override
   String get otherCountry => '其他国家';
@@ -312,10 +293,6 @@ class SZh extends S {
   String get noSuchCountry => '这个代码没有对应的列表。';
   @override
   String countryName(String code) => _countries[code] ?? code.toUpperCase();
-  @override
-  String get importXray => '导入 Xray 路由';
-  @override
-  String get importXrayBody => '粘贴 Xray 配置，完整的或只有路由部分。它的规则会取代这里的规则，Novra 无法像 Xray 那样处理的地方会说明。';
   @override
   String get xrayHint => '{"routing": {"rules": [ … ]}}';
   @override
@@ -329,15 +306,7 @@ class SZh extends S {
   @override
   String get differently => 'Novra 的不同处理：';
   @override
-  String rulesInUse(int n) => '正在使用 $n 条规则';
-  @override
-  String get removeRules => '移除规则';
-  @override
   String get notXray => '这不是可以读取的 Xray 配置。';
-  @override
-  String get localDirect => '直接访问本地网络';
-  @override
-  String get localDirectBody => '打印机、路由器和你自己 Wi-Fi 上的其他设备。';
   @override
   String get nextConnection => '下次连接时生效。';
   @override
@@ -466,4 +435,158 @@ class SZh extends S {
 
   @override
   String get somethingWrong => '没有成功';
+  @override
+  String get servers => '服务器';
+  @override
+  String viaWay(String way) => '经由 $way';
+  @override
+  String get failedHere => '此服务器的所有方式在这个网络上都没有回应。';
+  @override
+  String get detailsAndSpeed => '详情和测速';
+  @override
+  String get chooseServer => '选择服务器';
+  @override
+  String get manageServers => '管理服务器';
+  @override
+  String get serversHint => '点按一个服务器，以后就用它连接。它的方式和其他操作在它的菜单里。';
+  @override
+  String waysCount(int n) => '$n 种方式';
+  @override
+  String get addServer => '添加服务器';
+  @override
+  String leftShort(String amount) => '剩余 $amount';
+  @override
+  String get connection => '连接';
+  @override
+  String get more => '更多';
+  @override
+  String get advanced => '高级';
+  @override
+  String get advancedSummary => '解析器和记录类型、实验功能';
+  @override
+  String get routingSummary => '哪些走隧道，哪些直连';
+  @override
+  String rulesCount(int n) => '$n 条规则';
+  @override
+  String get aboutAndUpdate => '关于和更新';
+  @override
+  String get simple => '简单';
+  @override
+  String get advancedJson => '高级（JSON）';
+  @override
+  String get rulesHeading => '规则';
+  @override
+  String get rulesOrder => '按顺序：第一条匹配的规则决定。';
+  @override
+  String get everythingElse => '其他所有';
+  @override
+  String get addRule => '添加规则';
+  @override
+  String get newRule => '新规则';
+  @override
+  String get editRule => '编辑规则';
+  @override
+  String get whatQuestion => '什么？';
+  @override
+  String get whatHappens => '怎么处理？';
+  @override
+  String kindName(RuleKind kind) => switch (kind) { RuleKind.site => '网站或域名', RuleKind.country => '一个国家', RuleKind.list => '现成列表', RuleKind.ip => 'IP 地址', RuleKind.home => '家庭网络', RuleKind.torrent => 'BT 下载', RuleKind.advanced => '高级规则' };
+  @override
+  String get homeDetail => '打印机、调制解调器和 Wi-Fi 设备';
+  @override
+  String countrySites(String country) => '$country的网站';
+  @override
+  String get countryDetail => '这个国家的网站和地址';
+  @override
+  String get siteDetail => '及其子域名';
+  @override
+  String andMore(int n) => '还有 $n 个';
+  @override
+  String get listDetail => '现成列表';
+  @override
+  String get listAds => '广告';
+  @override
+  String get listAdult => '成人网站';
+  @override
+  String get ipDetail => '地址';
+  @override
+  String get torrentDetail => 'BT 下载应用';
+  @override
+  String get advancedDetail => '在高级模式中编辑';
+  @override
+  String get sitesLabel => '网站';
+  @override
+  String get sitesHelp => '子域名也算在内。多个网站用空格分开。';
+  @override
+  String get ipsLabel => '地址';
+  @override
+  String get ipsHelp => '例如 1.2.3.4 或 10.0.0.0/8；多个用空格分开。';
+  @override
+  String get torrentHelp => 'BT 流量通过每个连接的前几个字节识别。';
+  @override
+  String get homeHelp => '局域网：调制解调器、打印机以及家里或单位的设备。';
+  @override
+  String get countryLabel => '国家';
+  @override
+  String actionName(RuleAction action, {String server = ''}) => switch (action) { RuleAction.tunnel => '走隧道', RuleAction.direct => '直连', RuleAction.block => '屏蔽', RuleAction.server => server.isEmpty ? '经由另一服务器' : '经由 $server' };
+  @override
+  String actionBody(RuleAction action) => switch (action) { RuleAction.tunnel => '经由当前连接的服务器', RuleAction.direct => onDesktop ? '不走隧道，用电脑自己的网络' : '不走隧道，用手机自己的网络', RuleAction.block => '完全打不开', RuleAction.server => '需要时自动连接' };
+  @override
+  String get badSites => '请正确填写网站名，例如 example.com。';
+  @override
+  String get badAddresses => '请正确填写地址或地址段，例如 1.2.3.0/24。';
+  @override
+  String get chooseOne => '请选择一个。';
+  @override
+  String get noOtherServer => '没有其他服务器：请先添加一个。';
+  @override
+  String get tryLabel => '这个网站怎么走？';
+  @override
+  String get tryIt => '试一下';
+  @override
+  String byRule(int n, String title) => '按第 $n 条规则（$title）';
+  @override
+  String get byOtherwise => '按“其他所有”';
+  @override
+  String decided(String action, String by) => '$action，$by';
+  @override
+  String get routingHelpTitle => '规则是怎么工作的？';
+  @override
+  String get routingHelpBody => '每当应用要访问某处时，会从上往下查看规则，第一条匹配的规则决定怎么走：走隧道、直连、屏蔽，或经由另一服务器。如果都不匹配，就由“其他所有”决定。\n\n拖动规则旁的把手可以调整顺序。点按规则可以编辑或删除。\n\n想知道某个网站怎么走，把它写在“这个网站怎么走？”里。';
+  @override
+  String get jsonNote => '与简单模式相同的规则，以 JSON 表示。在这里的修改在那边也能看到。';
+  @override
+  String jsonOk(int n) => '正确：$n 条规则';
+  @override
+  String jsonBad(String why) => '不正确：$why';
+  @override
+  String get notRouting => '必须是一个 JSON 对象，例如 { "rules": [ … ] }。';
+  @override
+  String get formatHelp => '格式说明';
+  @override
+  String get formatHelpBody => '每条规则是一个对象，包含以下一项或多项，以及 "action"（tunnel、direct 或 block）或 "outbound"（另一服务器的 id）：\n\n"domain_suffix"：网站及其子域名\n"domain"：名称，可带 full:、domain:、keyword:、regexp: 或 geosite:\n"ip"：地址、地址段或 geoip:\n"list"：列表，例如 "ir" 或 "private"\n"port"、"network" 和 "protocol"\n\n"default" 决定其他所有流量怎么处理。';
+  @override
+  String importedToSave(int n) => '已导入 $n 条规则。保存后才会保留。';
+  @override
+  String get discardQuestion => '不保存更改就离开吗？';
+  @override
+  String get discard => '放弃';
+  @override
+  String get saved => '已保存';
+  @override
+  String get routing => '路由';
+  @override
+  String get noProfilesTitle => '还没有服务器';
+  @override
+  String get noProfilesBody => '服务器是通往互联网的一条路。添加别人给你的 novra:// 链接或二维码，或者创建一个免费的 WARP。';
+  @override
+  String get makeWarp => '创建免费 WARP';
+  @override
+  String get importXray => '从 v2rayNG 或 Xray 导入';
+  @override
+  String get importXrayBody => '粘贴 Xray 或 v2rayNG 配置，完整的或只有路由部分。它的规则会在编辑器中替换这些规则；在你保存之前不会有任何改变。';
+  @override
+  String get noProfile => '还没有服务器';
+  @override
+  String get listSeparator => '，';
 }

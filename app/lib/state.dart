@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'control.dart';
 import 'models.dart';
 import 'platform.dart';
+import 'rules.dart';
 
 /// What the app knows, and what it can be asked to do. The screens watch
 /// it; it talks to the engine.
@@ -83,28 +84,17 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  List<String> get _direct => [
-        for (final name in ((settings['routing'] as Map?)?['direct'] as List? ?? const [])) '$name',
+  /// The routing section of the settings, as a copy to change.
+  Map<String, Object?> get routing => Map<String, Object?>.from(((settings['routing'] as Map?) ?? const {}).cast<String, Object?>());
+
+  /// The routing's rules, in the order they are looked at.
+  List<RouteRule> get rules => [
+        for (final r in (routing['rules'] is List ? routing['rules'] as List : const []))
+          if (r is Map) RouteRule.fromJson(r.cast<String, Object?>()),
       ];
 
-  bool directs(String list) => _direct.contains(list);
-
-  /// The country whose destinations are reached directly, by its code, or
-  /// "": the first country in the routing's direct lists. "iran", the old
-  /// name, is "ir".
-  String get directCountry {
-    for (final name in _direct) {
-      final code = name == 'iran' ? 'ir' : name;
-      if (_isCountry(code)) return code;
-    }
-    return '';
-  }
-
-  static bool _isCountry(String name) => RegExp(r'^[a-z]{2}$').hasMatch(name);
-
-  /// The routing's own rules, as many as there are: those an Xray routing
-  /// brought, for instance.
-  int get ruleCount => (((settings['routing'] as Map?)?['rules']) as List?)?.length ?? 0;
+  /// What happens to what no rule fits.
+  RuleAction get otherwise => RuleAction.parse(routing['default']);
 
   /// The codes of the countries the engine has a list for; empty until
   /// asked for with [loadCountries].
@@ -116,6 +106,7 @@ class AppState extends ChangeNotifier {
     appsMode = AppsMode.parse(await control.pref(_appsMode));
     appsChosen = _chosenOf(await control.pref(_appsList));
     await refresh();
+    await _settleRouting();
     pendingLink = await control.initialLink();
     appVersion = await control.appVersion();
     loaded = true;
@@ -223,6 +214,17 @@ class AppState extends ChangeNotifier {
 
   Future<void> disconnect() => control.disconnect();
 
+  /// Makes a profile the one that is connected, and, if one is connected
+  /// or connecting, connects it in its place.
+  Future<void> switchTo(String id) async {
+    final busy = status.state.busy;
+    if (id == chosen && busy) return;
+    await choose(id);
+    if (!busy) return;
+    await disconnect();
+    await connect();
+  }
+
   /// Makes a profile the one that is connected.
   Future<void> choose(String id) async {
     settings['connect_on_start'] = id;
@@ -240,30 +242,73 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Sends the destinations of a list directly, or through the tunnel
-  /// again.
-  Future<void> setDirect(String list, bool on) async {
-    final routing = Map<String, Object?>.from((settings['routing'] as Map?) ?? const {});
-    final direct = _direct..remove(list);
-    if (on) direct.add(list);
-    routing['direct'] = direct;
+  /// Puts the routing's rules, and what happens to what none fits, in
+  /// place of those before. The rest of the routing stays.
+  Future<void> setRules(List<RouteRule> rules, {RuleAction? otherwise}) async {
+    final r = routing..remove('direct');
+    r['rules'] = [for (final rule in rules) rule.toJson()];
+    final to = otherwise ?? this.otherwise;
+    if (to == RuleAction.tunnel) {
+      r.remove('default');
+    } else {
+      r['default'] = to.engineName;
+    }
+    settings['routing'] = r;
+    notifyListeners();
+    await _putSettings();
+  }
+
+  /// Puts a whole routing section in place of the one before, as the
+  /// advanced routing writes it.
+  Future<void> setRouting(Map<String, Object?> routing) async {
     settings['routing'] = routing;
     notifyListeners();
     await _putSettings();
   }
 
-  /// Reaches the destinations of a country directly, by its code, in
-  /// place of any country before; "" for none. The other direct lists
-  /// stay as they are.
-  Future<void> setDirectCountry(String code) async {
-    final routing = Map<String, Object?>.from((settings['routing'] as Map?) ?? const {});
-    final direct = _direct..removeWhere((name) => name == 'iran' || _isCountry(name));
-    if (code.isNotEmpty) direct.insert(0, code);
-    routing['direct'] = direct;
-    settings['routing'] = routing;
-    notifyListeners();
-    await _putSettings();
+  /// What the routing (or, given, another) makes of a destination, without
+  /// connecting anything. The engine refuses a routing it cannot use, and
+  /// says why.
+  Future<Decision> check(String destination, {Map<String, Object?>? routing}) async {
+    final answer = ((await control.call('routing.check', {
+      'destinations': [destination],
+      'routing': ?routing,
+    })) as Map).cast<String, Object?>();
+    final decisions = answer['decisions'] as List? ?? const [];
+    if (decisions.isEmpty) return const Decision(action: RuleAction.tunnel, why: 'default');
+    return Decision.fromJson((decisions.first as Map).cast<String, Object?>());
   }
+
+  /// The direct lists the app wrote before become rules at the end of the
+  /// rules, so that the routing is one list; and a new install, with no
+  /// server yet and no routing, starts with the usual rules: the home
+  /// network and the sites of the phone's country, directly.
+  Future<void> _settleRouting() async {
+    try {
+      final r = routing;
+      if (r['direct'] is List && (r['direct'] as List).isNotEmpty) {
+        await setRouting(foldDirect(r));
+      }
+      if (await control.pref(_routingStarted) != null) return;
+      await control.setPref(_routingStarted, '1');
+      if (profiles.isNotEmpty || rules.isNotEmpty || routing['default'] != null) return;
+      final country = (await control.country()).toLowerCase();
+      var known = false;
+      if (RegExp(r'^[a-z]{2}$').hasMatch(country)) {
+        await loadCountries();
+        known = engineCountries.contains(country);
+      }
+      await setRules([
+        const RouteRule(kind: RuleKind.home, action: RuleAction.direct),
+        if (known) RouteRule(kind: RuleKind.country, values: [country], action: RuleAction.direct),
+      ]);
+    } catch (_) {
+      // The routing is as the engine has it; nothing here is needed to
+      // connect.
+    }
+  }
+
+  static const _routingStarted = 'routing.started';
 
   /// Asks the engine which countries it has a list for, once.
   Future<void> loadCountries() async {
@@ -288,18 +333,6 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     }
     return XrayImport.fromJson(result);
-  }
-
-  /// Takes the routing's own rules away, and with them how names are
-  /// looked up for them; the direct lists stay.
-  Future<void> removeRules() async {
-    final routing = Map<String, Object?>.from((settings['routing'] as Map?) ?? const {});
-    routing.remove('rules');
-    routing.remove('domain_strategy');
-    routing.remove('default');
-    settings['routing'] = routing;
-    notifyListeners();
-    await _putSettings();
   }
 
   /// Stores the profile of a link and returns what it was stored as. The

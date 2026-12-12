@@ -2,6 +2,7 @@
 
 import 'models.dart';
 import 'platform.dart';
+import 'rules.dart';
 import 'strings.dart';
 
 const _stages = {
@@ -45,8 +46,6 @@ class SCkb extends S {
   @override
   String get home => 'سەرەکی';
   @override
-  String get profiles => 'پرۆفایلەکان';
-  @override
   String get settings => 'ڕێکخستنەکان';
   @override
   String get log => 'تۆمار';
@@ -66,10 +65,6 @@ class SCkb extends S {
   String get disconnect => 'بیپچڕێنە';
   @override
   String get cancel => 'هەڵوەشاندنەوە';
-  @override
-  String get noProfile => 'هێشتا هیچ پرۆفایلێک نییە';
-  @override
-  String get chooseProfile => 'زیادکردنی پرۆفایل';
   @override
   String get thisPhone => 'ئەم $_device';
   @override
@@ -131,14 +126,7 @@ class SCkb extends S {
   }
 
   @override
-  String get noProfilesTitle => 'هێشتا هیچ ڕێگایەکت نییە';
-  @override
-  String get noProfilesBody =>
-      'پرۆفایل واتە ڕێگایەک بۆ گەیشتن بە ئینتەرنێت. ئەو بەستەرە novra://ـیە بلکێنە کە پێیان داویت، یان پرۆفایلێکی بەخۆڕایی WARP دروست بکە.';
-  @override
   String get pasteLink => 'لکاندنی بەستەر';
-  @override
-  String get makeWarp => 'دروستکردنی پرۆفایلی WARP';
   @override
   String get linkHint => 'novra://… یان https://…';
   @override
@@ -168,8 +156,6 @@ class SCkb extends S {
   String get used => 'لە بەکارهێناندایە';
   @override
   String added(String name) => '«$name» زیاد کرا';
-  @override
-  String get tries => 'بە ڕیز تاقی دەکاتەوە';
 
   @override
   String get showQr => 'پیشاندانی کۆدی QR';
@@ -321,13 +307,6 @@ class SCkb extends S {
   String get compareAgain => 'بۆ بەراوردکردن، خێرایی دووبارە بپێوە.';
 
   @override
-  String get routing => 'چی بە تونێلدا بڕوات';
-  @override
-  String get countryDirect => 'ماڵپەڕەکانی ناو وڵاتێک ڕاستەوخۆ بکرێنەوە';
-  @override
-  String get countryDirectBody =>
-      'بانک و خزمەتگوزارییە حکومییەکان زۆرجار وەڵامی سەردانکەری دەرەوە نادەنەوە. ئەو شوێنانەی لەناو وڵاتی هەڵبژێردراودان بە تونێلدا ناڕۆن.';
-  @override
   String get off => 'کوژاوە';
   @override
   String get otherCountry => 'وڵاتێکی تر';
@@ -337,11 +316,6 @@ class SCkb extends S {
   String get noSuchCountry => 'بۆ ئەم کۆدە هیچ لیستێک نییە.';
   @override
   String countryName(String code) => _countries[code] ?? code.toUpperCase();
-  @override
-  String get importXray => 'هێنانی ڕێڕەوکردنی Xray';
-  @override
-  String get importXrayBody =>
-      'ڕێکخستنی Xray بلکێنە، تەواوی یان تەنها بەشی ڕێڕەوکردنەکەی. ڕێساکانی جێگای ڕێساکانی ئێرە دەگرنەوە، و هەرچییەک Novra نەتوانێت وەک Xray بیکات دەوترێت.';
   @override
   String get xrayHint => '{"routing": {"rules": [ … ]}}';
   @override
@@ -355,15 +329,7 @@ class SCkb extends S {
   @override
   String get differently => 'ئەوەی Novra بە شێوەیەکی تر دەیکات:';
   @override
-  String rulesInUse(int n) => '${number('$n')} ڕێسا لە کاردایە';
-  @override
-  String get removeRules => 'لابردنی ڕێساکان';
-  @override
   String get notXray => 'ئەمە ڕێکخستنی Xray نییە، یان ناخوێندرێتەوە.';
-  @override
-  String get localDirect => 'تۆڕی ناوخۆیی ڕاستەوخۆ بێت';
-  @override
-  String get localDirectBody => 'چاپکەر، ڕاوتەر و ئامێرەکانی تری وایفایەکەی خۆت.';
   @override
   String get nextConnection => 'لە پەیوەندی داهاتووەوە کار دەکات.';
   @override
@@ -527,4 +493,158 @@ class SCkb extends S {
     'GB' => 'گیگابایت',
     _ => 'تێرابایت',
   };
+  @override
+  String get servers => 'ڕاژەکارەکان';
+  @override
+  String viaWay(String way) => 'لە ڕێگەی $way';
+  @override
+  String get failedHere => 'هیچ کام لە ڕێگاکانی ئەم ڕاژەکارە لەسەر ئەم تۆڕە وەڵامیان نەدایەوە.';
+  @override
+  String get detailsAndSpeed => 'وردەکاری و پێوانی خێرایی';
+  @override
+  String get chooseServer => 'هەڵبژاردنی ڕاژەکار';
+  @override
+  String get manageServers => 'بەڕێوەبردنی ڕاژەکارەکان';
+  @override
+  String get serversHint => 'لە هەر ڕاژەکارێک بدە بۆ ئەوەی لەمەودوا پێی پەیوەست ببیت. ڕێگاکان و کارەکانی تری هەر ڕاژەکارێک لە لیستەکەی خۆیدایە.';
+  @override
+  String waysCount(int n) => '${number('$n')} ڕێگا';
+  @override
+  String get addServer => 'زیادکردنی ڕاژەکار';
+  @override
+  String leftShort(String amount) => '$amount ماوە';
+  @override
+  String get connection => 'پەیوەندی';
+  @override
+  String get more => 'زیاتر';
+  @override
+  String get advanced => 'پێشکەوتوو';
+  @override
+  String get advancedSummary => 'ڕیزۆڵڤەرەکان و جۆری تۆمار، تاقیکاری';
+  @override
+  String get routingSummary => 'چی بە تونێلدا بڕوات و چی ڕاستەوخۆ';
+  @override
+  String rulesCount(int n) => '${number('$n')} یاسا';
+  @override
+  String get aboutAndUpdate => 'دەربارە و نوێکردنەوە';
+  @override
+  String get simple => 'سادە';
+  @override
+  String get advancedJson => 'پێشکەوتوو (JSON)';
+  @override
+  String get rulesHeading => 'یاساکان';
+  @override
+  String get rulesOrder => 'بە ڕیز؛ یەکەم یاسا کە بگونجێت بڕیار دەدات.';
+  @override
+  String get everythingElse => 'هەموو شتێکی تر';
+  @override
+  String get addRule => 'زیادکردنی یاسا';
+  @override
+  String get newRule => 'یاسای نوێ';
+  @override
+  String get editRule => 'دەستکاریکردنی یاسا';
+  @override
+  String get whatQuestion => 'چی؟';
+  @override
+  String get whatHappens => 'چی ڕوو بدات؟';
+  @override
+  String kindName(RuleKind kind) => switch (kind) { RuleKind.site => 'ماڵپەڕ یان دۆمەین', RuleKind.country => 'وڵاتێک', RuleKind.list => 'لیستی ئامادە', RuleKind.ip => 'ناونیشانی IP', RuleKind.home => 'تۆڕی ماڵ', RuleKind.torrent => 'تۆرێنت', RuleKind.advanced => 'یاسای پێشکەوتوو' };
+  @override
+  String get homeDetail => 'پرینتەر، مۆدێم و ئامێرەکانی وای‌فای';
+  @override
+  String countrySites(String country) => 'ماڵپەڕەکانی $country';
+  @override
+  String get countryDetail => 'ماڵپەڕ و ناونیشانەکانی ئەم وڵاتە';
+  @override
+  String get siteDetail => 'و ژێردۆمەینەکانی';
+  @override
+  String andMore(int n) => 'و ${number('$n')} ماڵپەڕی تر';
+  @override
+  String get listDetail => 'لیستی ئامادە';
+  @override
+  String get listAds => 'ڕیکلام';
+  @override
+  String get listAdult => 'ماڵپەڕی گەورەساڵان';
+  @override
+  String get ipDetail => 'ناونیشانەکان';
+  @override
+  String get torrentDetail => 'بەرنامەکانی تۆرێنت';
+  @override
+  String get advancedDetail => 'لە دۆخی پێشکەوتوودا دەستکاری دەکرێت';
+  @override
+  String get sitesLabel => 'ماڵپەڕەکان';
+  @override
+  String get sitesHelp => 'ژێردۆمەینەکانیش دەژمێردرێن. چەند ماڵپەڕ بە بۆشایی لێک جیا بکەرەوە.';
+  @override
+  String get ipsLabel => 'ناونیشانەکان';
+  @override
+  String get ipsHelp => 'وەک 1.2.3.4 یان 10.0.0.0/8؛ چەندان بە بۆشایی جیا بکەرەوە.';
+  @override
+  String get torrentHelp => 'تۆرێنت لە یەکەم بایتەکانی هەر پەیوەندییەک دەناسرێتەوە.';
+  @override
+  String get homeHelp => 'تۆڕی ناوخۆیی: مۆدێم، پرینتەر و ئامێرەکانی ماڵ یان شوێنی کار.';
+  @override
+  String get countryLabel => 'وڵات';
+  @override
+  String actionName(RuleAction action, {String server = ''}) => switch (action) { RuleAction.tunnel => 'بە تونێلدا', RuleAction.direct => 'ڕاستەوخۆ', RuleAction.block => 'داخراو', RuleAction.server => server.isEmpty ? 'لە ڕێگەی ڕاژەکارێکی ترەوە' : 'لە ڕێگەی $server' };
+  @override
+  String actionBody(RuleAction action) => switch (action) { RuleAction.tunnel => 'لە ڕێگەی ئەو ڕاژەکارەی کە پەیوەستە', RuleAction.direct => onDesktop ? 'بێ تونێل، بە ئینتەرنێتی خودی کۆمپیوتەر' : 'بێ تونێل، بە ئینتەرنێتی خودی مۆبایل', RuleAction.block => 'هەرگیز ناکرێتەوە', RuleAction.server => 'هەر کاتێک پێویست بوو خۆی پەیوەست دەبێت' };
+  @override
+  String get badSites => 'ناوی ماڵپەڕ بە دروستی بنووسە، وەک example.com.';
+  @override
+  String get badAddresses => 'ناونیشان یان مەودا بە دروستی بنووسە، وەک 1.2.3.0/24.';
+  @override
+  String get chooseOne => 'یەکێک هەڵبژێرە.';
+  @override
+  String get noOtherServer => 'ڕاژەکارێکی تر نییە؛ سەرەتا یەکێک زیاد بکە.';
+  @override
+  String get tryLabel => 'ئەم ماڵپەڕە بە کوێدا دەڕوات؟';
+  @override
+  String get tryIt => 'تاقی بکەرەوە';
+  @override
+  String byRule(int n, String title) => 'بە یاسای ${number('$n')} ($title)';
+  @override
+  String get byOtherwise => 'بە «هەموو شتێکی تر»';
+  @override
+  String decided(String action, String by) => '$action، $by';
+  @override
+  String get routingHelpTitle => 'یاساکان چۆن کار دەکەن؟';
+  @override
+  String get routingHelpBody => 'هەر جارێک بەرنامەیەک شوێنێک دەکاتەوە، یاساکان لە سەرەوە بۆ خوارەوە سەیر دەکرێن و یەکەم یاسا کە بگونجێت بڕیار دەدات: بە تونێلدا، ڕاستەوخۆ، داخراو، یان لە ڕێگەی ڕاژەکارێکی ترەوە. ئەگەر هیچ یاسایەک نەگونجا، «هەموو شتێکی تر» بڕیار دەدات.\n\nبۆ گۆڕینی ڕیز، دەستەکەی تەنیشت یاساکە ڕابکێشە. بۆ دەستکاری یان سڕینەوە، لە یاساکە بدە.\n\nبۆ بینینی ئەوەی ماڵپەڕێک بە کوێدا دەڕوات، لە «ئەم ماڵپەڕە بە کوێدا دەڕوات؟» بینووسە.';
+  @override
+  String get jsonNote => 'هەمان یاساکانی دۆخی سادە، بە شێوەی JSON. هەر گۆڕانکارییەک لێرە، لە دۆخی سادەشدا دەبینرێت.';
+  @override
+  String jsonOk(int n) => 'دروستە: ${number('$n')} یاسا';
+  @override
+  String jsonBad(String why) => 'دروست نییە: $why';
+  @override
+  String get notRouting => 'دەبێت ئۆبجێکتێکی JSON بێت، وەک { "rules": [ … ] }.';
+  @override
+  String get formatHelp => 'ڕێنمایی شێواز';
+  @override
+  String get formatHelpBody => 'هەر یاسایەک ئۆبجێکتێکە بە یەک یان چەند دانەیەک لەمانە، و "action" (tunnel، direct یان block) یان "outbound" (ناسنامەی ڕاژەکارێکی تر):\n\n"domain_suffix": ماڵپەڕەکان و ژێردۆمەینەکانیان\n"domain": ناوەکان، بە full:، domain:، keyword:، regexp: یان geosite:\n"ip": ناونیشانەکان، مەوداکان یان geoip:\n"list": لیستەکان، وەک "ir" یان "private"\n"port"، "network" و "protocol"\n\n"default" دەڵێت چی بەسەر هەموو شتێکی تردا بێت.';
+  @override
+  String importedToSave(int n) => '${number('$n')} یاسا هێنرایە ناوەوە. بۆ هێشتنەوەیان، پاشەکەوتی بکە.';
+  @override
+  String get discardQuestion => 'گۆڕانکارییە پاشەکەوتنەکراوەکان فڕێ بدرێن؟';
+  @override
+  String get discard => 'فڕێی بدە';
+  @override
+  String get saved => 'پاشەکەوت کرا';
+  @override
+  String get routing => 'ڕێڕەوکردن';
+  @override
+  String get noProfilesTitle => 'هێشتا ڕاژەکارت نییە';
+  @override
+  String get noProfilesBody => 'ڕاژەکار ڕێگایەکە بۆ گەیشتن بە ئینتەرنێت. بەستەری novra:// یان کۆدی QR کە پێت دراوە زیاد بکە، یان WARPێکی بێبەرامبەر دروست بکە.';
+  @override
+  String get makeWarp => 'دروستکردنی WARPی بێبەرامبەر';
+  @override
+  String get importXray => 'هێنان لە v2rayNG یان Xray';
+  @override
+  String get importXrayBody => 'ڕێکخستنی Xray یان v2rayNG بلکێنە، تەواو یان تەنها بەشی ڕێڕەوکردنەکەی. یاساکانی لە دەستکاریکەرەکەدا دەچنە شوێنی ئەمانە؛ تا پاشەکەوتی نەکەیت هیچ ناگۆڕێت.';
+  @override
+  String get noProfile => 'هێشتا ڕاژەکار نییە';
+  @override
+  String get listSeparator => '، ';
 }

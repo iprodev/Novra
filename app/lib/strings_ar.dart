@@ -2,6 +2,7 @@
 
 import 'models.dart';
 import 'platform.dart';
+import 'rules.dart';
 import 'strings.dart';
 
 const _stages = {
@@ -44,8 +45,6 @@ class SAr extends S {
   @override
   String get home => 'الرئيسية';
   @override
-  String get profiles => 'الملفات';
-  @override
   String get settings => 'الإعدادات';
   @override
   String get log => 'السجل';
@@ -65,10 +64,6 @@ class SAr extends S {
   String get disconnect => 'اقطع الاتصال';
   @override
   String get cancel => 'إلغاء';
-  @override
-  String get noProfile => 'لا يوجد ملف بعد';
-  @override
-  String get chooseProfile => 'أضف ملفًا';
   @override
   String get thisPhone => 'هذا $_device';
   @override
@@ -129,13 +124,7 @@ class SAr extends S {
   }
 
   @override
-  String get noProfilesTitle => 'لا طريق للخروج بعد';
-  @override
-  String get noProfilesBody => 'الملف طريق للوصول إلى الإنترنت. الصق رابط novra:// أُعطي لك، أو أنشئ ملف WARP مجانيًا.';
-  @override
   String get pasteLink => 'الصق رابطًا';
-  @override
-  String get makeWarp => 'أنشئ ملف WARP';
   @override
   String get linkHint => 'novra://… أو https://…';
   @override
@@ -165,8 +154,6 @@ class SAr extends S {
   String get used => 'قيد الاستخدام';
   @override
   String added(String name) => 'أُضيف «$name»';
-  @override
-  String get tries => 'يجرّب بالترتيب';
 
   @override
   String get showQr => 'اعرض رمز QR';
@@ -314,12 +301,6 @@ class SAr extends S {
   String get compareAgain => 'أعد اختبار السرعة للمقارنة.';
 
   @override
-  String get routing => 'ما يمر عبر النفق';
-  @override
-  String get countryDirect => 'الوصول المباشر إلى المواقع داخل بلد';
-  @override
-  String get countryDirectBody => 'كثيرًا ما ترفض البنوك والخدمات العامة الزوار من الخارج. الوجهات داخل البلد المختار لا تمر عبر النفق.';
-  @override
   String get off => 'معطّل';
   @override
   String get otherCountry => 'بلد آخر';
@@ -329,11 +310,6 @@ class SAr extends S {
   String get noSuchCountry => 'لا توجد قائمة لهذا الرمز.';
   @override
   String countryName(String code) => _countries[code] ?? code.toUpperCase();
-  @override
-  String get importXray => 'استيراد توجيه Xray';
-  @override
-  String get importXrayBody =>
-      'الصق إعدادات Xray، كاملة أو قسم التوجيه منها فقط. تحل قواعدها محل القواعد هنا، ويُذكر ما لا يستطيع Novra فعله كما يفعله Xray.';
   @override
   String get xrayHint => '{"routing": {"rules": [ … ]}}';
   @override
@@ -347,15 +323,7 @@ class SAr extends S {
   @override
   String get differently => 'ما يفعله Novra بشكل مختلف:';
   @override
-  String rulesInUse(int n) => n == 1 ? 'قاعدة واحدة مستخدمة' : 'القواعد المستخدمة: $n';
-  @override
-  String get removeRules => 'أزل القواعد';
-  @override
   String get notXray => 'هذه ليست إعدادات Xray يمكن قراءتها.';
-  @override
-  String get localDirect => 'الوصول المباشر إلى الشبكة المحلية';
-  @override
-  String get localDirectBody => 'الطابعات وأجهزة التوجيه والأجهزة الأخرى على شبكة Wi-Fi الخاصة بك.';
   @override
   String get nextConnection => 'يسري في الاتصال التالي.';
   @override
@@ -497,4 +465,158 @@ class SAr extends S {
     'GB' => 'غيغابايت',
     _ => 'تيرابايت',
   };
+  @override
+  String get servers => 'الخوادم';
+  @override
+  String viaWay(String way) => 'عبر $way';
+  @override
+  String get failedHere => 'لم يُجب أيٌّ من طرق هذا الخادم على هذه الشبكة.';
+  @override
+  String get detailsAndSpeed => 'التفاصيل وقياس السرعة';
+  @override
+  String get chooseServer => 'اختر خادمًا';
+  @override
+  String get manageServers => 'إدارة الخوادم';
+  @override
+  String get serversHint => 'انقر على خادم لتتصل به من الآن فصاعدًا. طرقه وبقية ما يخصه في قائمته.';
+  @override
+  String waysCount(int n) => n == 1 ? 'طريق واحد' : n == 2 ? 'طريقان' : n <= 10 ? '$n طرق' : '$n طريقًا';
+  @override
+  String get addServer => 'أضف خادمًا';
+  @override
+  String leftShort(String amount) => 'متبقٍّ: $amount';
+  @override
+  String get connection => 'الاتصال';
+  @override
+  String get more => 'المزيد';
+  @override
+  String get advanced => 'متقدّم';
+  @override
+  String get advancedSummary => 'المحلّلات ونوع السجل، تجريبي';
+  @override
+  String get routingSummary => 'ما يمر عبر النفق وما يذهب مباشرة';
+  @override
+  String rulesCount(int n) => n == 1 ? 'قاعدة واحدة' : n == 2 ? 'قاعدتان' : n <= 10 ? '$n قواعد' : '$n قاعدة';
+  @override
+  String get aboutAndUpdate => 'حول التطبيق والتحديثات';
+  @override
+  String get simple => 'بسيط';
+  @override
+  String get advancedJson => 'متقدّم (JSON)';
+  @override
+  String get rulesHeading => 'القواعد';
+  @override
+  String get rulesOrder => 'بالترتيب: أول قاعدة تنطبق هي التي تقرّر.';
+  @override
+  String get everythingElse => 'كل ما عدا ذلك';
+  @override
+  String get addRule => 'أضف قاعدة';
+  @override
+  String get newRule => 'قاعدة جديدة';
+  @override
+  String get editRule => 'تعديل القاعدة';
+  @override
+  String get whatQuestion => 'ماذا؟';
+  @override
+  String get whatHappens => 'ماذا يحدث؟';
+  @override
+  String kindName(RuleKind kind) => switch (kind) { RuleKind.site => 'موقع أو نطاق', RuleKind.country => 'بلد', RuleKind.list => 'قائمة جاهزة', RuleKind.ip => 'عنوان IP', RuleKind.home => 'شبكة المنزل', RuleKind.torrent => 'تورنت', RuleKind.advanced => 'قاعدة متقدّمة' };
+  @override
+  String get homeDetail => 'الطابعة والمودم وأجهزة Wi-Fi';
+  @override
+  String countrySites(String country) => 'مواقع $country';
+  @override
+  String get countryDetail => 'مواقع هذا البلد وعناوينه';
+  @override
+  String get siteDetail => 'ونطاقاته الفرعية';
+  @override
+  String andMore(int n) => 'ومواقع أخرى: $n';
+  @override
+  String get listDetail => 'قائمة جاهزة';
+  @override
+  String get listAds => 'الإعلانات';
+  @override
+  String get listAdult => 'مواقع البالغين';
+  @override
+  String get ipDetail => 'عناوين';
+  @override
+  String get torrentDetail => 'تطبيقات التورنت';
+  @override
+  String get advancedDetail => 'يُعدَّل في الوضع المتقدّم';
+  @override
+  String get sitesLabel => 'المواقع';
+  @override
+  String get sitesHelp => 'تُحسب النطاقات الفرعية أيضًا. افصل بين المواقع بمسافة.';
+  @override
+  String get ipsLabel => 'العناوين';
+  @override
+  String get ipsHelp => 'مثل 1.2.3.4 أو 10.0.0.0/8، وافصل بينها بمسافة.';
+  @override
+  String get torrentHelp => 'يُعرف التورنت من البايتات الأولى لكل اتصال.';
+  @override
+  String get homeHelp => 'الشبكة المحلية: المودم والطابعات وأجهزة المنزل أو العمل.';
+  @override
+  String get countryLabel => 'البلد';
+  @override
+  String actionName(RuleAction action, {String server = ''}) => switch (action) { RuleAction.tunnel => 'عبر النفق', RuleAction.direct => 'مباشرة', RuleAction.block => 'محظور', RuleAction.server => server.isEmpty ? 'عبر خادم آخر' : 'عبر $server' };
+  @override
+  String actionBody(RuleAction action) => switch (action) { RuleAction.tunnel => 'عبر الخادم المتصل', RuleAction.direct => onDesktop ? 'بلا نفق، عبر إنترنت الحاسوب نفسه' : 'بلا نفق، عبر إنترنت الهاتف نفسه', RuleAction.block => 'لا يُفتح أبدًا', RuleAction.server => 'يتصل به تلقائيًا عند الحاجة' };
+  @override
+  String get badSites => 'اكتب اسم موقع صحيحًا، مثل example.com.';
+  @override
+  String get badAddresses => 'اكتب عنوانًا أو نطاق عناوين صحيحًا، مثل 1.2.3.0/24.';
+  @override
+  String get chooseOne => 'اختر واحدًا.';
+  @override
+  String get noOtherServer => 'لا يوجد خادم آخر؛ أضف واحدًا أولًا.';
+  @override
+  String get tryLabel => 'من أين يمر هذا الموقع؟';
+  @override
+  String get tryIt => 'جرّب';
+  @override
+  String byRule(int n, String title) => 'بالقاعدة $n ($title)';
+  @override
+  String get byOtherwise => 'بـ«كل ما عدا ذلك»';
+  @override
+  String decided(String action, String by) => '$action، $by';
+  @override
+  String get routingHelpTitle => 'كيف تعمل القواعد؟';
+  @override
+  String get routingHelpBody => 'في كل مرة يفتح فيها تطبيق موقعًا، تُقرأ القواعد من الأعلى، وأول قاعدة تنطبق هي التي تقرّر: عبر النفق، أو مباشرة، أو الحظر، أو عبر خادم آخر. وإن لم تنطبق أي قاعدة، يقرّر «كل ما عدا ذلك».\n\nغيّر الترتيب بسحب المقبض بجانب القاعدة. انقر على قاعدة لتعديلها أو حذفها.\n\nلمعرفة من أين يمر موقع ما، اكتبه تحت «من أين يمر هذا الموقع؟».';
+  @override
+  String get jsonNote => 'القواعد نفسها في الوضع البسيط، بصيغة JSON. أي تغيير هنا يظهر هناك أيضًا.';
+  @override
+  String jsonOk(int n) => n == 1 ? 'صحيح: قاعدة واحدة' : 'صحيح، القواعد: $n';
+  @override
+  String jsonBad(String why) => 'غير صحيح: $why';
+  @override
+  String get notRouting => 'يجب أن يكون كائن JSON، مثل { "rules": [ … ] }.';
+  @override
+  String get formatHelp => 'دليل الصيغة';
+  @override
+  String get formatHelpBody => 'كل قاعدة كائن فيه واحد أو أكثر مما يلي، مع "action" (tunnel أو direct أو block) أو "outbound" (معرّف خادم آخر):\n\n"domain_suffix": مواقع ونطاقاتها الفرعية\n"domain": أسماء، مع full: أو domain: أو keyword: أو regexp: أو geosite:\n"ip": عناوين أو نطاقات أو geoip:\n"list": قوائم، مثل "ir" أو "private"\n"port" و"network" و"protocol"\n\n"default" يحدّد ما يحدث لكل ما عدا ذلك.';
+  @override
+  String importedToSave(int n) => 'القواعد المستوردة: $n. احفظ للإبقاء عليها.';
+  @override
+  String get discardQuestion => 'الخروج دون حفظ التغييرات؟';
+  @override
+  String get discard => 'تجاهل';
+  @override
+  String get saved => 'حُفظ';
+  @override
+  String get routing => 'التوجيه';
+  @override
+  String get noProfilesTitle => 'لا يوجد خادم بعد';
+  @override
+  String get noProfilesBody => 'الخادم طريق للوصول إلى الإنترنت. أضف رابط novra:// أو رمز QR الذي أُعطيته، أو أنشئ WARP مجانيًا.';
+  @override
+  String get makeWarp => 'أنشئ WARP مجانيًا';
+  @override
+  String get importXray => 'استيراد من v2rayNG أو Xray';
+  @override
+  String get importXrayBody => 'الصق إعدادات Xray أو v2rayNG، كاملة أو قسم التوجيه منها. تحلّ قواعدها محلّ هذه في المحرّر، ولا يتغيّر شيء حتى تحفظ.';
+  @override
+  String get noProfile => 'لا يوجد خادم بعد';
+  @override
+  String get listSeparator => '، ';
 }

@@ -2,6 +2,7 @@
 
 import 'models.dart';
 import 'platform.dart';
+import 'rules.dart';
 import 'strings.dart';
 
 const _stages = {
@@ -45,8 +46,6 @@ class STr extends S {
   @override
   String get home => 'Ana sayfa';
   @override
-  String get profiles => 'Profiller';
-  @override
   String get settings => 'Ayarlar';
   @override
   String get log => 'Kayıt';
@@ -66,10 +65,6 @@ class STr extends S {
   String get disconnect => 'Bağlantıyı kes';
   @override
   String get cancel => 'İptal';
-  @override
-  String get noProfile => 'Henüz profil yok';
-  @override
-  String get chooseProfile => 'Profil ekle';
   @override
   String get thisPhone => onDesktop ? 'Bu bilgisayar' : 'Bu telefon';
   @override
@@ -131,14 +126,7 @@ class STr extends S {
   }
 
   @override
-  String get noProfilesTitle => 'Henüz bir çıkış yolu yok';
-  @override
-  String get noProfilesBody =>
-      'Profil, internete ulaşmanın bir yoludur. Size verilen bir novra:// bağlantısını yapıştırın ya da ücretsiz bir WARP profili oluşturun.';
-  @override
   String get pasteLink => 'Bağlantı yapıştır';
-  @override
-  String get makeWarp => 'WARP profili oluştur';
   @override
   String get linkHint => 'novra://… veya https://…';
   @override
@@ -168,8 +156,6 @@ class STr extends S {
   String get used => 'Kullanımda';
   @override
   String added(String name) => '“$name” eklendi';
-  @override
-  String get tries => 'Sırayla dener';
 
   @override
   String get showQr => 'QR kodu göster';
@@ -322,13 +308,6 @@ class STr extends S {
   String get compareAgain => 'Karşılaştırmak için hız testini yeniden yapın.';
 
   @override
-  String get routing => 'Tünelden ne geçer';
-  @override
-  String get countryDirect => 'Bir ülkenin içindeki sitelere doğrudan ulaş';
-  @override
-  String get countryDirectBody =>
-      'Bankalar ve kamu hizmetleri çoğu zaman yurt dışından gelen ziyaretçileri reddeder. Seçilen ülkenin içindeki hedefler tünelden geçmez.';
-  @override
   String get off => 'Kapalı';
   @override
   String get otherCountry => 'Başka bir ülke';
@@ -338,11 +317,6 @@ class STr extends S {
   String get noSuchCountry => 'Bu kod için bir liste yok.';
   @override
   String countryName(String code) => _countries[code] ?? code.toUpperCase();
-  @override
-  String get importXray => 'Xray yönlendirmesini içe aktar';
-  @override
-  String get importXrayBody =>
-      'Bir Xray yapılandırmasını, tamamını ya da yalnızca yönlendirme bölümünü yapıştırın. Kuralları buradaki kuralların yerini alır; Novra\'nın Xray gibi yapamadığı şeyler belirtilir.';
   @override
   String get xrayHint => '{"routing": {"rules": [ … ]}}';
   @override
@@ -356,15 +330,7 @@ class STr extends S {
   @override
   String get differently => 'Novra\'nın farklı yaptıkları:';
   @override
-  String rulesInUse(int n) => n == 1 ? 'Bir kural kullanımda' : '$n kural kullanımda';
-  @override
-  String get removeRules => 'Kuralları kaldır';
-  @override
   String get notXray => 'Bu, okunabilen bir Xray yapılandırması değil.';
-  @override
-  String get localDirect => 'Yerel ağa doğrudan ulaş';
-  @override
-  String get localDirectBody => 'Kendi Wi-Fi ağınızdaki yazıcılar, modemler ve diğer cihazlar.';
   @override
   String get nextConnection => 'Bir sonraki bağlantıda geçerli olur.';
   @override
@@ -504,4 +470,156 @@ class STr extends S {
 
   @override
   String number(String latin) => latin.replaceAll('.', ',');
+  @override
+  String get servers => 'Sunucular';
+  @override
+  String viaWay(String way) => '$way üzerinden';
+  @override
+  String get failedHere => 'Bu sunucunun hiçbir yolu bu ağda yanıt vermedi.';
+  @override
+  String get detailsAndSpeed => 'Ayrıntılar ve hız testi';
+  @override
+  String get chooseServer => 'Sunucu seç';
+  @override
+  String get manageServers => 'Sunucuları yönet';
+  @override
+  String get serversHint => 'Bundan sonra hangi sunucuyla bağlanacaksan ona dokun. Yolları ve diğer işlemler kendi menüsünde.';
+  @override
+  String waysCount(int n) => '${number('$n')} yol';
+  @override
+  String get addServer => 'Sunucu ekle';
+  @override
+  String leftShort(String amount) => '$amount kaldı';
+  @override
+  String get connection => 'Bağlantı';
+  @override
+  String get more => 'Diğer';
+  @override
+  String get advanced => 'Gelişmiş';
+  @override
+  String get advancedSummary => 'Çözümleyiciler ve kayıt türü, deneysel';
+  @override
+  String get routingSummary => 'Ne tünelden, ne doğrudan gider';
+  @override
+  String rulesCount(int n) => '${number('$n')} kural';
+  @override
+  String get aboutAndUpdate => 'Hakkında ve güncellemeler';
+  @override
+  String get simple => 'Basit';
+  @override
+  String get advancedJson => 'Gelişmiş (JSON)';
+  @override
+  String get rulesHeading => 'Kurallar';
+  @override
+  String get rulesOrder => 'Sırayla: uyan ilk kural karar verir.';
+  @override
+  String get everythingElse => 'Geri kalan her şey';
+  @override
+  String get addRule => 'Kural ekle';
+  @override
+  String get newRule => 'Yeni kural';
+  @override
+  String get editRule => 'Kuralı düzenle';
+  @override
+  String get whatQuestion => 'Ne?';
+  @override
+  String get whatHappens => 'Ne olsun?';
+  @override
+  String kindName(RuleKind kind) => switch (kind) { RuleKind.site => 'Site veya alan adı', RuleKind.country => 'Bir ülke', RuleKind.list => 'Hazır liste', RuleKind.ip => 'IP adresi', RuleKind.home => 'Ev ağı', RuleKind.torrent => 'Torrent', RuleKind.advanced => 'Gelişmiş kural' };
+  @override
+  String get homeDetail => 'Yazıcı, modem ve Wi-Fi cihazları';
+  @override
+  String countrySites(String country) => '$country siteleri';
+  @override
+  String get countryDetail => 'Bu ülkenin siteleri ve adresleri';
+  @override
+  String get siteDetail => 've alt alan adları';
+  @override
+  String andMore(int n) => 've ${number('$n')} site daha';
+  @override
+  String get listDetail => 'Hazır liste';
+  @override
+  String get listAds => 'Reklamlar';
+  @override
+  String get listAdult => 'Yetişkin siteleri';
+  @override
+  String get ipDetail => 'Adresler';
+  @override
+  String get torrentDetail => 'Torrent uygulamaları';
+  @override
+  String get advancedDetail => 'Gelişmiş modda düzenlenir';
+  @override
+  String get sitesLabel => 'Siteler';
+  @override
+  String get sitesHelp => 'Alt alan adları da sayılır. Birden çok siteyi boşlukla ayır.';
+  @override
+  String get ipsLabel => 'Adresler';
+  @override
+  String get ipsHelp => '1.2.3.4 veya 10.0.0.0/8 gibi; birden çoğunu boşlukla ayır.';
+  @override
+  String get torrentHelp => 'Torrent, her bağlantının ilk baytlarından tanınır.';
+  @override
+  String get homeHelp => 'Yerel ağ: modem, yazıcılar ve evdeki ya da iş yerindeki cihazlar.';
+  @override
+  String get countryLabel => 'Ülke';
+  @override
+  String actionName(RuleAction action, {String server = ''}) => switch (action) { RuleAction.tunnel => 'Tünelden', RuleAction.direct => 'Doğrudan', RuleAction.block => 'Engelli', RuleAction.server => server.isEmpty ? 'Başka bir sunucudan' : '$server üzerinden' };
+  @override
+  String actionBody(RuleAction action) => switch (action) { RuleAction.tunnel => 'Bağlı olan sunucudan', RuleAction.direct => onDesktop ? 'Tünelsiz, bilgisayarın kendi internetiyle' : 'Tünelsiz, telefonun kendi internetiyle', RuleAction.block => 'Hiç açılmaz', RuleAction.server => 'Gerektiğinde kendisi bağlanır' };
+  @override
+  String get badSites => 'Bir site adını doğru yaz, örneğin example.com.';
+  @override
+  String get badAddresses => 'Bir adresi veya aralığı doğru yaz, örneğin 1.2.3.0/24.';
+  @override
+  String get chooseOne => 'Birini seç.';
+  @override
+  String get noOtherServer => 'Başka sunucu yok; önce bir tane ekle.';
+  @override
+  String get tryLabel => 'Bu site nereden gider?';
+  @override
+  String get tryIt => 'Dene';
+  @override
+  String byRule(int n, String title) => '${number('$n')}. kuralla ($title)';
+  @override
+  String get byOtherwise => '"Geri kalan her şey" ile';
+  @override
+  String decided(String action, String by) => '$action, $by';
+  @override
+  String get routingHelpTitle => 'Kurallar nasıl çalışır?';
+  @override
+  String get routingHelpBody => 'Bir uygulama bir yere her bağlandığında kurallara yukarıdan aşağı bakılır ve uyan ilk kural karar verir: tünelden, doğrudan, engelli ya da başka bir sunucudan. Hiçbiri uymazsa "Geri kalan her şey" karar verir.\n\nSırayı, kuralın yanındaki tutamacı sürükleyerek değiştir. Düzenlemek ya da silmek için kurala dokun.\n\nBir sitenin nereden gittiğini görmek için onu "Bu site nereden gider?" altına yaz.';
+  @override
+  String get jsonNote => 'Basit moddaki kuralların aynısı, JSON olarak. Burada yapılan bir değişiklik orada da görünür.';
+  @override
+  String jsonOk(int n) => 'Doğru: ${number('$n')} kural';
+  @override
+  String jsonBad(String why) => 'Doğru değil: $why';
+  @override
+  String get notRouting => 'Bir JSON nesnesi olmalı, örneğin { "rules": [ … ] }.';
+  @override
+  String get formatHelp => 'Biçim rehberi';
+  @override
+  String get formatHelpBody => 'Her kural, bunlardan bir ya da birkaçını ve bir "action" (tunnel, direct ya da block) veya "outbound" (başka bir sunucunun kimliği) içeren bir nesnedir:\n\n"domain_suffix": siteler ve alt alan adları\n"domain": adlar; full:, domain:, keyword:, regexp: ya da geosite: ile\n"ip": adresler, aralıklar ya da geoip:\n"list": listeler, örneğin "ir" ya da "private"\n"port", "network" ve "protocol"\n\n"default" geri kalan her şeye ne olacağını söyler.';
+  @override
+  String importedToSave(int n) => '${number('$n')} kural içe aktarıldı. Tutmak için kaydet.';
+  @override
+  String get discardQuestion => 'Değişiklikler kaydedilmeden çıkılsın mı?';
+  @override
+  String get discard => 'Vazgeç';
+  @override
+  String get saved => 'Kaydedildi';
+  @override
+  String get routing => 'Yönlendirme';
+  @override
+  String get noProfilesTitle => 'Henüz sunucu yok';
+  @override
+  String get noProfilesBody => 'Sunucu, internete ulaşmanın bir yoludur. Sana verilen novra:// bağlantısını veya QR kodunu ekle ya da ücretsiz bir WARP oluştur.';
+  @override
+  String get makeWarp => 'Ücretsiz WARP oluştur';
+  @override
+  String get importXray => "v2rayNG veya Xray'den içe aktar";
+  @override
+  String get importXrayBody => 'Bir Xray ya da v2rayNG yapılandırmasını, tamamını veya yalnızca yönlendirme bölümünü yapıştır. Kuralları düzenleyicide bunların yerine geçer; kaydetmedikçe hiçbir şey değişmez.';
+  @override
+  String get noProfile => 'Henüz sunucu yok';
 }

@@ -65,7 +65,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Connect'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Details'));
+    await tester.tap(find.text('Details and speed test'));
     await tester.pumpAndSettle();
     expect(find.text('This computer'), findsOneWidget);
   });
@@ -77,13 +77,20 @@ void main() {
     await tester.tap(find.text('Try again'));
     await tester.pump();
     await tester.pump();
-    await tester.tap(find.text('Profiles'));
+    await tester.tap(find.text('Servers'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add a server'));
     await tester.pumpAndSettle();
     expect(find.text('Paste a link'), findsOneWidget);
     expect(find.text('Scan a QR code'), findsNothing);
     expect(find.text('From a picture'), findsNothing);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Routing'));
+    await tester.pumpAndSettle();
     expect(find.text('Apps that use Novra'), findsNothing);
+    expect(find.text('Rules'), findsOneWidget);
   });
 }
