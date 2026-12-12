@@ -219,6 +219,14 @@ thirty minutes, and keeps the fastest: one to the same server takes the
 session over at once, with nothing open lost, and the fastest is tried
 first on that network the next time.
 
+A way over DNS is the last resort: it answers soon, its queries being
+small, and carries little, so it is never taken for being fast. Connecting,
+it is tried after every other way, wherever it stands in the list; ways
+kept ready beside the one in use carry the bytes before it does; and while
+it is in use, the other ways are tried again after two minutes, four, and
+then every eight (every thirty seconds, with ways kept ready), the first
+that works taking the connection over.
+
 ## A newer version
 
 Settings, under About, has "Check for update": the engine asks GitHub for

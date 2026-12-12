@@ -349,7 +349,7 @@ class SZh extends S {
   String get sendReports => '发送连接报告';
   @override
   String get sendReportsBody =>
-      '每次连接时，应用会告诉 Novra 服务器它尝试了哪些通道、每条通道效果如何，以及您所在的移动网络，以便服务器的运营者了解哪些通道在哪里可用。绝不发送您的地址或您访问的内容。';
+      '服务器会知道它的哪些通道在您的移动网络上可用，但绝不会知道您的地址或您访问的内容。';
   @override
   String get waysHeading => '到 Novra 服务器的通道';
   @override

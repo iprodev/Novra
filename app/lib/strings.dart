@@ -814,7 +814,7 @@ class SEn extends S {
   @override
   String get language => 'Language';
   @override
-  String get systemLanguage => onDesktop ? 'The system\'s' : 'Phone\'s';
+  String get systemLanguage => onDesktop ? 'The system\'s language' : 'The phone\'s language';
   @override
   String get about => 'About';
   @override
@@ -851,7 +851,7 @@ class SEn extends S {
   String get sendReports => 'Send connection reports';
   @override
   String get sendReportsBody =>
-      'Each time it connects, the app tells the Novra server which of its ways it tried and how each did, with the mobile network it is on, so that whoever runs the server can see which ways work where. Never your address or what you open.';
+      'The server is told which of its ways worked on your mobile network. Never your address or what you open.';
   @override
   String get waysHeading => 'Ways to a Novra server';
   @override
@@ -1434,7 +1434,7 @@ class SFa extends S {
   String get sendReports => 'ارسال گزارش اتصال';
   @override
   String get sendReportsBody =>
-      'اپ هر بار که وصل می‌شود به سرور نورا می‌گوید کدام راه‌هایش را امتحان کرد و هر کدام چطور بود، با شبکهٔ موبایلی که رویش هستید، تا گردانندهٔ سرور ببیند کدام راه کجا کار می‌کند. هرگز نشانی شما یا آنچه باز می‌کنید را نه.';
+      'سرور می‌فهمد کدام راه‌هایش روی شبکهٔ موبایل شما کار کرد. هرگز نشانی شما یا آنچه باز می‌کنید را نه.';
   @override
   String get waysHeading => 'راه‌ها به سرور نورا';
   @override

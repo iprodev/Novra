@@ -20,6 +20,9 @@ Future<void> main(List<String> args) async {
     runApp(Starter(state: state));
     return;
   }
+  // Drawn from edge to edge, the system's bars over the app, as Android
+  // 15 does anyway: on older ones the navigation bar was a black strip.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   final state = AppState(PlatformControl());
   try {
     // The engine is in this process: it answers at once.

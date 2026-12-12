@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'home.dart';
@@ -29,7 +30,12 @@ class NovraApp extends StatelessWidget {
         supportedLocales: S.locales,
         localeResolutionCallback: (phone, _) => S.resolve(phone),
         localizationsDelegates: S.delegates,
-        builder: typefaceFor,
+        // The system's navigation bar is drawn over the app's own colour,
+        // as on Android 15 and later, and not as a black strip below it.
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: systemBars(Theme.of(context).brightness),
+          child: typefaceFor(context, child),
+        ),
         home: Shell(state: state),
       ),
     );
@@ -126,3 +132,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     );
   }
 }
+
+/// How the system's navigation bar is drawn: clear, over the app, its
+/// handle or buttons dark on a light app and light on a dark one.
+SystemUiOverlayStyle systemBars(Brightness brightness) => SystemUiOverlayStyle(
+  systemNavigationBarColor: const Color(0x00000000),
+  systemNavigationBarDividerColor: const Color(0x00000000),
+  systemNavigationBarIconBrightness: brightness == Brightness.dark ? Brightness.light : Brightness.dark,
+  systemNavigationBarContrastEnforced: false,
+);

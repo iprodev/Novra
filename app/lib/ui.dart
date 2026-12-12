@@ -88,7 +88,11 @@ class GroupTile extends StatelessWidget {
         constraints: BoxConstraints(minHeight: subtitle == null ? 52 : 60),
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 8),
-          child: Row(
+          // The title takes what the value leaves, the value at most a
+          // little over half the row: the value and the chevron stand
+          // at the row's end, as in a row without a value.
+          child: LayoutBuilder(
+            builder: (context, constraints) => Row(
             children: [
               if (leading != null) ...[leading!, const SizedBox(width: 14)],
               Expanded(
@@ -106,7 +110,8 @@ class GroupTile extends StatelessWidget {
                 ),
               ),
               if (value != null)
-                Flexible(
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),
                   child: Padding(
                     padding: const EdgeInsetsDirectional.only(start: 12),
                     child: Text(
@@ -124,6 +129,7 @@ class GroupTile extends StatelessWidget {
                   child: Icon(Icons.chevron_right, size: 20, color: scheme.outline),
                 ),
             ],
+          ),
           ),
         ),
       ),

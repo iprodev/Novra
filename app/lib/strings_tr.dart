@@ -375,7 +375,7 @@ class STr extends S {
   String get sendReports => 'Bağlantı raporları gönder';
   @override
   String get sendReportsBody =>
-      'Uygulama her bağlandığında Novra sunucusuna hangi yollarını denediğini ve her birinin nasıl çalıştığını, bulunduğunuz mobil ağla birlikte bildirir; böylece sunucuyu yöneten hangi yolun nerede çalıştığını görür. Adresiniz ya da açtıklarınız asla gönderilmez.';
+      'Sunucu, yollarından hangilerinin mobil ağınızda çalıştığını öğrenir. Adresinizi ya da açtıklarınızı asla.';
   @override
   String get waysHeading => 'Novra sunucusuna yollar';
   @override

@@ -95,6 +95,7 @@ void main() {
     await tester.pumpAndSettle();
     control.setState('failed', error: 'no chain connected: warp-wg: handshake did not complete after 15s');
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300)); // the ring's colour changes
     await shot(tester, 'fa_home_failed');
     await tester.pumpWidget(const SizedBox());
   });
@@ -159,6 +160,13 @@ void main() {
     await tester.pumpAndSettle();
     await shot(tester, 'fa_routing_dark');
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('settings by night, in English', skip: !_shots, (tester) async {
+    await start(tester, language: 'en', light: Brightness.dark);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await shot(tester, 'en_settings_dark');
   });
 
   testWidgets('home, in English', skip: !_shots, (tester) async {
