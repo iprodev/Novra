@@ -43,6 +43,7 @@ class MainActivity : FlutterActivity() {
     private val onEvent: (String) -> Unit = { event -> main.post { events?.success(event) } }
     private var asking: MethodChannel.Result? = null
     private var askingFor: String? = null
+    private var askingWay: Int = -1
 
     /** What waits for the camera's QR code, and for a picture with one. */
     private var scanning: MethodChannel.Result? = null
@@ -92,7 +93,7 @@ class MainActivity : FlutterActivity() {
                 val params = call.argument<String>("params") ?: ""
                 inBackground(result) { Engine.call(applicationContext, method, params) }
             }
-            "connect" -> connect(call.argument<String>("profile") ?: "", result)
+            "connect" -> connect(call.argument<String>("profile") ?: "", call.argument<Int>("way") ?: -1, result)
             "disconnect" -> inBackground(result) {
                 Engine.call(applicationContext, "engine.disconnect")
                 null
@@ -170,17 +171,21 @@ class MainActivity : FlutterActivity() {
             ""
         }
 
-    /** Connects a profile, after the phone has asked its owner whether this app may be a VPN. */
-    private fun connect(profile: String, result: MethodChannel.Result) {
+    /**
+     * Connects a profile, after the phone has asked its owner whether this
+     * app may be a VPN; over the profile's way [way] first, when it is not -1.
+     */
+    private fun connect(profile: String, way: Int, result: MethodChannel.Result) {
         val question = VpnService.prepare(this)
         if (question == null) {
-            startVpn(profile)
+            startVpn(profile, way)
             result.success(null)
             return
         }
         asking?.error("vpn_denied", "asked again before it was answered", null)
         asking = result
         askingFor = profile
+        askingWay = way
         @Suppress("DEPRECATION")
         startActivityForResult(question, REQUEST_VPN)
     }
@@ -280,10 +285,12 @@ class MainActivity : FlutterActivity() {
     private fun vpnAnswered(resultCode: Int) {
         val result = asking ?: return
         val profile = askingFor ?: ""
+        val way = askingWay
         asking = null
         askingFor = null
+        askingWay = -1
         if (resultCode == Activity.RESULT_OK) {
-            startVpn(profile)
+            startVpn(profile, way)
             result.success(null)
         } else {
             result.error("vpn_denied", "the VPN was not allowed", null)
@@ -364,7 +371,7 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun startVpn(profile: String) {
+    private fun startVpn(profile: String, way: Int = -1) {
         // The notification that says Novra is at work, and has the way to
         // stop it, needs to be allowed too; nothing waits for the answer.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -375,6 +382,7 @@ class MainActivity : FlutterActivity() {
         val intent = Intent(this, NovraVpnService::class.java)
             .setAction(NovraVpnService.ACTION_CONNECT)
             .putExtra(NovraVpnService.EXTRA_PROFILE, profile)
+            .putExtra(NovraVpnService.EXTRA_WAY, way)
         startService(intent)
     }
 

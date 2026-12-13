@@ -210,6 +210,7 @@ class Subscription {
     this.expires,
     this.title = '',
     this.name = '',
+    this.customer = '',
     this.hours = 0,
     this.everyHours = 0,
   });
@@ -223,6 +224,7 @@ class Subscription {
         expires: DateTime.tryParse('${json['expires'] ?? ''}'),
         title: '${json['title'] ?? ''}',
         name: '${json['name'] ?? ''}',
+        customer: '${json['customer'] ?? ''}',
         hours: EngineStatus._int(json['hours']),
         everyHours: json['every_h'] is num ? (json['every_h'] as num).toDouble() : 0,
       );
@@ -242,6 +244,9 @@ class Subscription {
   /// The name the page gives its profiles, and the user's in its place.
   final String title;
   final String name;
+
+  /// Whose account it is, as the panel says.
+  final String customer;
 
   /// How often the user asked it to be fetched again: 0 as the page asks,
   /// -1 never by itself, else every so many hours.
@@ -277,19 +282,24 @@ class SubscriptionGroup {
 /// milliseconds, or why it did not answer (timeout, in_use, no_way,
 /// other).
 class PingResult {
-  const PingResult({required this.id, this.ms = 0, this.reason = '', this.error = ''});
+  const PingResult({required this.id, this.ms = 0, this.reason = '', this.error = '', this.way});
 
   factory PingResult.fromJson(Map<String, Object?> json) => PingResult(
         id: '${json['id'] ?? ''}',
         ms: EngineStatus._int(json['ms']),
         reason: '${json['reason'] ?? ''}',
         error: '${json['error'] ?? ''}',
+        way: json['way'] is num ? (json['way'] as num).toInt() : null,
       );
 
   final String id;
   final int ms;
   final String reason;
   final String error;
+
+  /// Where each way was timed: the index of the way that answered
+  /// soonest, which [ms] is of.
+  final int? way;
 
   bool get answered => ms > 0;
 }

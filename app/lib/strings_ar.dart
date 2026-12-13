@@ -493,7 +493,7 @@ class SAr extends S {
   @override
   String get manageServers => 'إدارة الخوادم';
   @override
-  String get serversHint => 'انقر على خادم لتتصل به من الآن فصاعدًا. طرقه وبقية ما يخصه في قائمته.';
+  String get serversHint => 'انقر على خادم لتتصل به. للقائمة، أبقِ إصبعك على الخادم أو على الاشتراك.';
   @override
   String waysCount(int n) => n == 1 ? 'طريق واحد' : n == 2 ? 'طريقان' : n <= 10 ? '$n طرق' : '$n طريقًا';
   @override
@@ -875,5 +875,13 @@ class SAr extends S {
   String get telegramGroupBody => 'الأسئلة والمساعدة';
   @override
   String get disclaimer => 'لا يقدّم Novra خوادم خاصة به، ولا يجمع شيئًا مما تفعله. الخوادم التي تضيفها لك أو لمزوّدك.';
+
+
+  @override
+  String get autoConnect => 'اتصال تلقائي';
+  @override
+  String autoConnecting(String server) => 'الأفضل كان $server: جارٍ الاتصال به.';
+  @override
+  String get autoNoneAnswered => 'لم يردّ أي خادم من هذا الاشتراك.';
 
 }

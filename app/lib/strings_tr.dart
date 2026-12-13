@@ -498,7 +498,7 @@ class STr extends S {
   @override
   String get manageServers => 'Sunucuları yönet';
   @override
-  String get serversHint => 'Bundan sonra hangi sunucuyla bağlanacaksan ona dokun. Yolları ve diğer işlemler kendi menüsünde.';
+  String get serversHint => 'Bağlanmak için bir sunucuya dokunun. Menüsü için bir sunucuya ya da aboneliğe parmağınızı basılı tutun.';
   @override
   String waysCount(int n) => '${number('$n')} yol';
   @override
@@ -878,5 +878,13 @@ class STr extends S {
   String get telegramGroupBody => 'Sorular ve yardım';
   @override
   String get disclaimer => 'Novra kendi sunucusunu vermez ve yaptıklarınızdan hiçbir şey toplamaz. Eklediğiniz sunucular sizin ya da sağlayıcınızındır.';
+
+
+  @override
+  String get autoConnect => 'Otomatik bağlantı';
+  @override
+  String autoConnecting(String server) => 'En iyisi $server: ona bağlanılıyor.';
+  @override
+  String get autoNoneAnswered => 'Bu aboneliğin hiçbir sunucusu yanıt vermedi.';
 
 }

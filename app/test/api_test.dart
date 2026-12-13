@@ -37,7 +37,7 @@ class _Recorded implements Control {
   @override
   Stream<Map<String, Object?>> get events => _events.stream;
   @override
-  Future<void> connect(String profile) async {}
+  Future<void> connect(String profile, {int? way}) async {}
   @override
   Future<void> disconnect() async {}
   @override

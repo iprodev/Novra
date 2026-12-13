@@ -463,7 +463,7 @@ class SZh extends S {
   @override
   String get manageServers => '管理服务器';
   @override
-  String get serversHint => '点按一个服务器，以后就用它连接。它的方式和其他操作在它的菜单里。';
+  String get serversHint => '点按一个服务器即可用它连接。长按服务器或订阅可打开其菜单。';
   @override
   String waysCount(int n) => '$n 种方式';
   @override
@@ -845,5 +845,13 @@ class SZh extends S {
   String get telegramGroupBody => '问题与帮助';
   @override
   String get disclaimer => 'Novra 不提供自己的服务器，也不收集您的任何活动。您添加的服务器属于您或您的提供方。';
+
+
+  @override
+  String get autoConnect => '自动连接';
+  @override
+  String autoConnecting(String server) => '最佳的是 $server：正在连接。';
+  @override
+  String get autoNoneAnswered => '此订阅的服务器均无响应。';
 
 }

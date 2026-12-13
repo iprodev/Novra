@@ -252,13 +252,14 @@ void main() {
       final groups = state.subscriptionGroups;
       expect(groups, hasLength(1));
       final page = groups.single.page;
-      expect([for (final p in groups.single.profiles) p.id], ['novra-c1', 'novra-c1-de']);
+      expect([for (final p in groups.single.profiles) p.id], ['novra-c1-de', 'novra-c1-se']);
+      expect(groups.single.page.customer, 'ali');
       expect(page.title, 'Novra');
       expect(page.shown, 'Novra');
       expect(page.total, 10737418240);
       expect(page.left, 10737418240 - 4294967296);
       expect(page.everyHours, 6);
-      expect(groups.single.profiles.last.servers, ['de.example.com']);
+      expect(groups.single.profiles.first.shown, 'Frankfurt');
 
       await state.setSubscription(url, name: 'Mine', hours: 12);
       expect(control.subscriptionAsked, {'url': url, 'name': 'Mine', 'hours': 12});

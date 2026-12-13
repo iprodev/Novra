@@ -99,26 +99,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       });
 
   Future<void> _delete() async {
-    final page = _page;
     final group = _group;
-    if (page == null || group == null) return;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        final s = S.of(context);
-        return AlertDialog(
-          content: Text(s.deleteSubscriptionQuestion(page.shown, group.profiles.length)),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(s.cancel)),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(s.delete)),
-          ],
-        );
-      },
-    );
-    if (sure != true) return;
+    if (group == null) return;
     await _run(() async {
-      await widget.state.deleteSubscription(page.url);
-      if (mounted) Navigator.of(context).pop();
+      if (await askToDeleteSubscription(context, widget.state, group) && mounted) Navigator.of(context).pop();
     });
   }
 
@@ -135,7 +119,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     final scheme = theme.colorScheme;
     final page = _page;
     if (page == null) return SubScreen(title: s.editSubscription, children: [Text(s.subscriptionGone)]);
-    final image = qrOf(page.url);
     return SubScreen(
       title: page.shown,
       children: [
@@ -160,6 +143,16 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           style: theme.textTheme.bodySmall,
           decoration: InputDecoration(labelText: s.subscriptionAddress, border: const OutlineInputBorder()),
         ),
+        if (page.fetched != null || page.customer.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            [
+              if (page.customer.isNotEmpty) page.customer,
+              if (page.fetched != null) s.updatedAgo(DateTime.now().difference(page.fetched!)),
+            ].join(s.listSeparator),
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
         const SizedBox(height: 20),
         Group(
           heading: s.autoUpdate,
@@ -199,28 +192,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               leading: Icon(Icons.qr_code, color: scheme.primary),
               title: s.showQr,
               chevron: false,
-              onTap: () => showDialog<void>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  scrollable: true,
-                  title: Text(page.shown),
-                  content: SizedBox(
-                    width: 360,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (image != null)
-                          AspectRatio(aspectRatio: 1, child: CustomPaint(painter: QrPainter(image)))
-                        else
-                          Text(s.qrTooLong),
-                        const SizedBox(height: 16),
-                        Text(s.qrBody, style: Theme.of(context).textTheme.bodySmall),
-                      ],
-                    ),
-                  ),
-                  actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(s.close))],
-                ),
-              ),
+              onTap: () => showPageQr(context, page),
             ),
             GroupTile(
               leading: Icon(Icons.delete_outline, color: scheme.error),

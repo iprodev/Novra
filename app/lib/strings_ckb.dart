@@ -521,7 +521,7 @@ class SCkb extends S {
   @override
   String get manageServers => 'بەڕێوەبردنی ڕاژەکارەکان';
   @override
-  String get serversHint => 'لە هەر ڕاژەکارێک بدە بۆ ئەوەی لەمەودوا پێی پەیوەست ببیت. ڕێگاکان و کارەکانی تری هەر ڕاژەکارێک لە لیستەکەی خۆیدایە.';
+  String get serversHint => 'لە هەر ڕاژەکارێک بدە بۆ ئەوەی پێی پەیوەست ببیت. بۆ لیستەکەی، پەنجەت لەسەر ڕاژەکار یان ئابوونەکە ڕابگرە.';
   @override
   String waysCount(int n) => '${number('$n')} ڕێگا';
   @override
@@ -903,5 +903,13 @@ class SCkb extends S {
   String get telegramGroupBody => 'پرسیار و یارمەتی';
   @override
   String get disclaimer => 'Novra هیچ ڕاژەکارێکی خۆی نادات و هیچ شتێک لەوەی دەیکەیت کۆ ناکاتەوە. ئەو ڕاژەکارانەی زیادیان دەکەیت هی خۆتن یان هی دابینکەرەکەت.';
+
+
+  @override
+  String get autoConnect => 'پەیوەندیی خۆکار';
+  @override
+  String autoConnecting(String server) => 'باشترین $server بوو: پەیوەست دەبێت پێیەوە.';
+  @override
+  String get autoNoneAnswered => 'هیچ ڕاژەکارێکی ئەم ئابوونەیە وەڵامی نەدایەوە.';
 
 }

@@ -180,13 +180,55 @@ class _LocalGroup extends StatelessWidget {
   }
 }
 
-/// A subscription: its name, what its page says of the account, and its
-/// servers, which can be folded away; its settings behind a button.
+/// A subscription: its name, whose account it is, and what is left of it
+/// and until when; its servers, each by the name the panel gives it, which
+/// a tap folds away. Holding a finger on its head opens its menu: connect
+/// to the best of its servers, its settings, and the rest.
 class _SubscriptionCard extends StatelessWidget {
   const _SubscriptionCard({required this.state, required this.group});
 
   final AppState state;
   final SubscriptionGroup group;
+
+  Future<void> _menu(BuildContext context, Offset at) async {
+    final s = S.of(context);
+    final page = group.page;
+    final action = await menuAt<String>(context, at, [
+      PopupMenuItem(value: 'auto', child: Text(s.autoConnect)),
+      PopupMenuItem(value: 'edit', child: Text(s.editSubscription)),
+      PopupMenuItem(value: 'update', child: Text(s.updateNow)),
+      PopupMenuItem(value: 'copy', child: Text(s.copyLink)),
+      PopupMenuItem(value: 'qr', child: Text(s.showQr)),
+      PopupMenuItem(value: 'delete', child: Text(s.deleteSubscription)),
+    ]);
+    if (action == null || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    switch (action) {
+      case 'auto':
+        try {
+          final chosen = await state.autoConnect(group);
+          messenger.showSnackBar(SnackBar(content: Text(chosen == null ? s.autoNoneAnswered : s.autoConnecting(chosen.shown))));
+        } on ControlError catch (e) {
+          messenger.showSnackBar(SnackBar(content: Text(e.code == ControlError.denied ? s.vpnDenied : e.message)));
+        }
+      case 'edit':
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SubscriptionScreen(state: state, url: page.url)));
+      case 'update':
+        try {
+          final changed = await state.updateSubscription(group);
+          messenger.showSnackBar(SnackBar(content: Text(changed ? s.subscriptionChanged : s.subscriptionSame)));
+        } on ControlError catch (e) {
+          messenger.showSnackBar(SnackBar(content: Text(e.message)));
+        }
+      case 'copy':
+        await Clipboard.setData(ClipboardData(text: page.url));
+        messenger.showSnackBar(SnackBar(content: Text('${s.linkCopied}. ${s.linkIsSecret}')));
+      case 'qr':
+        await showPageQr(context, page);
+      case 'delete':
+        await askToDeleteSubscription(context, state, group);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -203,25 +245,14 @@ class _SubscriptionCard extends StatelessWidget {
       if (expires != null)
         expires.isAfter(now) ? s.accountUntil(s.date(expires.toLocal()), expires.difference(now).inDays) : s.accountEnded,
     ].join(s.listSeparator);
-    final fetched = page.fetched;
-    final line = [
-      s.serversCount(group.profiles.length),
-      if (fetched != null) s.updatedAgo(now.difference(fetched)),
-    ].join(s.listSeparator);
     return Group(
       children: [
         _GroupHead(
           title: page.shown,
-          line: line,
+          line: page.customer,
           open: open,
           onTap: () => state.toggleGroup(page.url),
-          trailing: IconButton(
-            tooltip: s.editSubscription,
-            icon: Icon(Icons.edit_outlined, color: scheme.onSurfaceVariant),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => SubscriptionScreen(state: state, url: page.url)),
-            ),
-          ),
+          onLongPress: (at) => _menu(context, at),
           below: usage.isEmpty
               ? null
               : Column(
@@ -249,55 +280,107 @@ class _SubscriptionCard extends StatelessWidget {
   }
 }
 
+/// Shows the QR code of a subscription's address.
+Future<void> showPageQr(BuildContext context, Subscription page) {
+  final image = qrOf(page.url);
+  return showDialog<void>(
+    context: context,
+    builder: (context) {
+      final s = S.of(context);
+      return AlertDialog(
+        scrollable: true,
+        title: Text(page.shown),
+        content: SizedBox(
+          width: 360,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (image != null) AspectRatio(aspectRatio: 1, child: CustomPaint(painter: QrPainter(image))) else Text(s.qrTooLong),
+              const SizedBox(height: 16),
+              Text(s.qrBody, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(s.close))],
+      );
+    },
+  );
+}
+
+/// Asks whether to delete a subscription with its servers, and does; true
+/// when it did.
+Future<bool> askToDeleteSubscription(BuildContext context, AppState state, SubscriptionGroup group) async {
+  final sure = await showDialog<bool>(
+    context: context,
+    builder: (context) {
+      final s = S.of(context);
+      return AlertDialog(
+        content: Text(s.deleteSubscriptionQuestion(group.page.shown, group.profiles.length)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(s.cancel)),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(s.delete)),
+        ],
+      );
+    },
+  );
+  if (sure != true) return false;
+  await state.deleteSubscription(group.page.url);
+  return true;
+}
+
 /// The head of a group of servers: its name, a line on it, and whether
-/// its servers show; a tap folds them away or opens them.
+/// its servers show; a tap folds them away or opens them, and holding a
+/// finger on it opens its menu where it has one.
 class _GroupHead extends StatelessWidget {
-  const _GroupHead({required this.title, required this.line, required this.open, required this.onTap, this.trailing, this.below});
+  const _GroupHead({required this.title, required this.line, required this.open, required this.onTap, this.onLongPress, this.below});
 
   final String title;
   final String line;
   final bool open;
   final VoidCallback onTap;
-  final Widget? trailing;
+  final ValueChanged<Offset>? onLongPress;
   final Widget? below;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                AnimatedRotation(
-                  turns: open ? 0 : -0.25,
-                  duration: const Duration(milliseconds: 150),
-                  child: Icon(Icons.expand_more, color: scheme.onSurfaceVariant),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
-                      Text(line, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-                    ],
+    return LongPressAt(
+      onLongPress: onLongPress,
+      builder: (held) => InkWell(
+        onTap: onTap,
+        onLongPress: held,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  AnimatedRotation(
+                    turns: open ? 0 : -0.25,
+                    duration: const Duration(milliseconds: 150),
+                    child: Icon(Icons.expand_more, color: scheme.onSurfaceVariant),
                   ),
-                ),
-                ?trailing,
-              ],
-            ),
-            if (below != null)
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(32, 8, 12, 0),
-                child: below,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
+                        if (line.isNotEmpty) Text(line, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-          ],
+              if (below != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(32, 8, 0, 0),
+                  child: below,
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -360,17 +443,64 @@ Future<void> showAddSheet(BuildContext context, AppState state) => showModalBott
       },
     );
 
+/// A server: its name (in a subscription, the name the panel gives it), its
+/// ways, and how long its last ping took. A tap connects with it; holding
+/// a finger on it opens its menu.
 class _ProfileTile extends StatelessWidget {
   const _ProfileTile({required this.state, required this.profile});
 
   final AppState state;
   final ProfileSummary profile;
 
+  Future<void> _menu(BuildContext context, Offset at) async {
+    final s = S.of(context);
+    final inUse = state.status.state.busy && state.status.profile == profile.id;
+    final action = await menuAt<String>(context, at, [
+      PopupMenuItem(value: 'ping', enabled: !state.pinging.contains(profile.id), child: Text(s.ping)),
+      PopupMenuItem(value: 'copy', child: Text(s.copyLink)),
+      PopupMenuItem(value: 'qr', child: Text(s.showQr)),
+      if (AppState.hasDnsTunnel(profile)) PopupMenuItem(value: 'search', child: Text(s.findResolvers)),
+      if (profile.chains.length > 1) PopupMenuItem(value: 'order', child: Text(s.orderOfWays)),
+      PopupMenuItem(value: 'delete', enabled: !inUse, child: Text(s.delete)),
+    ]);
+    if (action == null || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    switch (action) {
+      case 'ping':
+        try {
+          await state.ping([profile.id]);
+        } on ControlError catch (e) {
+          messenger.showSnackBar(SnackBar(content: Text(e.message)));
+        }
+      case 'copy':
+        final link = await state.linkOf(profile.id);
+        await Clipboard.setData(ClipboardData(text: link));
+        messenger.showSnackBar(SnackBar(content: Text('${s.linkCopied}. ${s.linkIsSecret}')));
+      case 'qr':
+        await showQrDialog(context, state, profile);
+      case 'search':
+        await showSearchDialog(context, state, profile);
+      case 'order':
+        await showOrderDialog(context, state, profile);
+      case 'delete':
+        final sure = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            content: Text(s.deleteQuestion(profile.shown)),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context, false), child: Text(s.cancel)),
+              TextButton(onPressed: () => Navigator.pop(context, true), child: Text(s.delete)),
+            ],
+          ),
+        );
+        if (sure == true) await state.delete(profile.id);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final scheme = Theme.of(context).colorScheme;
     final chosen = state.chosen == profile.id;
     final inUse = state.status.state.busy && state.status.profile == profile.id;
     final ways = [
@@ -380,62 +510,9 @@ class _ProfileTile extends StatelessWidget {
     final account = inUse ? state.status.account : null;
     final left = account?.left;
     final line = [
-      if (profile.servers.isNotEmpty) serversLine(s, profile.servers),
       s.waysCount(ways),
       if (left != null) s.leftShort(s.amount(left)),
     ].join(s.listSeparator);
-    final menu = PopupMenuButton<String>(
-      tooltip: s.more,
-      icon: Icon(Icons.info_outline, color: scheme.onSurfaceVariant),
-      onSelected: (action) async {
-        final messenger = ScaffoldMessenger.of(context);
-        if (action == 'ping') {
-          try {
-            await state.ping([profile.id]);
-          } on ControlError catch (e) {
-            messenger.showSnackBar(SnackBar(content: Text(e.message)));
-          }
-        } else if (action == 'copy') {
-          final link = await state.linkOf(profile.id);
-          await Clipboard.setData(ClipboardData(text: link));
-          messenger.showSnackBar(SnackBar(content: Text('${s.linkCopied}. ${s.linkIsSecret}')));
-        } else if (action == 'qr' && context.mounted) {
-          await showQrDialog(context, state, profile);
-        } else if (action == 'search' && context.mounted) {
-          await showSearchDialog(context, state, profile);
-        } else if (action == 'order' && context.mounted) {
-          await showOrderDialog(context, state, profile);
-        } else if (action == 'refresh') {
-          try {
-            final changed = await state.refreshSubscription(profile.id);
-            messenger.showSnackBar(SnackBar(content: Text(changed ? s.subscriptionChanged : s.subscriptionSame)));
-          } on ControlError catch (e) {
-            messenger.showSnackBar(SnackBar(content: Text(e.message)));
-          }
-        } else if (action == 'delete' && context.mounted) {
-          final sure = await showDialog<bool>(
-            context: context,
-            builder: (context) => AlertDialog(
-              content: Text(s.deleteQuestion(profile.shown)),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(context, false), child: Text(s.cancel)),
-                TextButton(onPressed: () => Navigator.pop(context, true), child: Text(s.delete)),
-              ],
-            ),
-          );
-          if (sure == true) await state.delete(profile.id);
-        }
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem(value: 'ping', enabled: !state.pinging.contains(profile.id), child: Text(s.ping)),
-        PopupMenuItem(value: 'copy', child: Text(s.copyLink)),
-        PopupMenuItem(value: 'qr', child: Text(s.showQr)),
-        if (AppState.hasDnsTunnel(profile)) PopupMenuItem(value: 'search', child: Text(s.findResolvers)),
-        if (profile.subscription.isNotEmpty) PopupMenuItem(value: 'refresh', child: Text(s.updateFromSubscription)),
-        if (profile.chains.length > 1) PopupMenuItem(value: 'order', child: Text(s.orderOfWays)),
-        PopupMenuItem(value: 'delete', enabled: !inUse, child: Text(s.delete)),
-      ],
-    );
     return GroupTile(
       title: profile.shown,
       strong: true,
@@ -449,25 +526,11 @@ class _ProfileTile extends StatelessWidget {
               decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: scheme.outline, width: 2)),
               child: const SizedBox.square(dimension: 24),
             ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _Ping(state: state, id: profile.id),
-          menu,
-        ],
-      ),
+      trailing: _Ping(state: state, id: profile.id),
       onTap: () => state.switchTo(profile.id),
+      onLongPress: (at) => _menu(context, at),
     );
   }
-}
-
-/// The servers a profile reaches, as a line: two at most, and how many
-/// more. Each name is set apart as written left to right, so that a line
-/// in a language written right to left keeps them whole.
-String serversLine(S s, List<String> servers) {
-  String apart(String name) => '\u2066$name\u2069';
-  final shown = servers.take(2).map(apart).join(s.listSeparator);
-  return servers.length <= 2 ? shown : '$shown +${s.number('${servers.length - 2}')}';
 }
 
 /// How long the last ping of a profile took, green; or why it found no

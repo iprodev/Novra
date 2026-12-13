@@ -518,7 +518,7 @@ class SRu extends S {
   @override
   String get manageServers => 'Управление серверами';
   @override
-  String get serversHint => 'Нажмите на сервер, чтобы дальше подключаться через него. Его пути и остальное — в его меню.';
+  String get serversHint => 'Нажмите на сервер, чтобы подключиться через него. Для меню удерживайте палец на сервере или подписке.';
   @override
   String waysCount(int n) => '${number('$n')} ${_plural(n, 'путь', 'пути', 'путей')}';
   @override
@@ -898,5 +898,13 @@ class SRu extends S {
   String get telegramGroupBody => 'Вопросы и помощь';
   @override
   String get disclaimer => 'Novra не даёт своих серверов и ничего не собирает о том, что вы делаете. Добавленные серверы — ваши или вашего поставщика.';
+
+
+  @override
+  String get autoConnect => 'Автоподключение';
+  @override
+  String autoConnecting(String server) => 'Лучший — $server: подключаемся к нему.';
+  @override
+  String get autoNoneAnswered => 'Ни один сервер этой подписки не ответил.';
 
 }

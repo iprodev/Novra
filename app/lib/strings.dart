@@ -523,6 +523,11 @@ abstract class S {
   String get telegramGroupBody;
   String get disclaimer;
 
+
+  String get autoConnect;
+  String autoConnecting(String server);
+  String get autoNoneAnswered;
+
 }
 
 /// The countries the domestic bypass offers by name, in this order: where
@@ -1099,7 +1104,7 @@ class SEn extends S {
   @override
   String get manageServers => 'Manage servers';
   @override
-  String get serversHint => 'Tap a server to connect with it from now on. Its ways and the rest are in its menu.';
+  String get serversHint => 'Tap a server to connect with it. Hold a finger on a server, or on a subscription, for its menu.';
   @override
   String waysCount(int n) => n == 1 ? '1 way' : '$n ways';
   @override
@@ -1479,6 +1484,14 @@ class SEn extends S {
   String get telegramGroupBody => 'Questions and help';
   @override
   String get disclaimer => 'Novra gives no servers of its own, and collects nothing of what you do. The servers you add are yours, or your provider’s.';
+
+
+  @override
+  String get autoConnect => 'Automatic connection';
+  @override
+  String autoConnecting(String server) => 'The best was $server: connecting to it.';
+  @override
+  String get autoNoneAnswered => 'No server of this subscription answered.';
 
 }
 
@@ -1957,7 +1970,7 @@ class SFa extends S {
   @override
   String get manageServers => 'مدیریت سرورها';
   @override
-  String get serversHint => 'روی هر سرور بزنید تا از این به بعد با آن وصل شوید. راه‌ها و کارهای دیگر هر سرور در منوی خودش است.';
+  String get serversHint => 'روی هر سرور بزنید تا با آن وصل شوید. برای منوی هر سرور یا هر اشتراک، انگشت را روی آن نگه دارید.';
   @override
   String waysCount(int n) => '${number('$n')} راه';
   @override
@@ -2339,5 +2352,13 @@ class SFa extends S {
   String get telegramGroupBody => 'پرسش و راهنمایی';
   @override
   String get disclaimer => 'نورا خودش سروری نمی‌دهد و چیزی از کارهای شما جمع نمی‌کند. سرورهایی که اضافه می‌کنید مال خودتان یا ارائه‌دهندهٔ شماست.';
+
+
+  @override
+  String get autoConnect => 'اتصال خودکار';
+  @override
+  String autoConnecting(String server) => 'بهترین، $server بود: به آن وصل می‌شود.';
+  @override
+  String get autoNoneAnswered => 'هیچ سروری از این اشتراک پاسخ نداد.';
 
 }

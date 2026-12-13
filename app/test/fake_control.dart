@@ -137,24 +137,25 @@ class FakeControl implements Control {
         settings = (_copy(params!['settings']) as Map).cast<String, Object?>();
         return null;
       case 'profiles.import' when params?['url'] != null:
-        // As a panel gives a customer on two servers: the link with both,
-        // then one for each, under the page's title, with the account.
+        // As a panel gives a customer on two servers: a link for each,
+        // named by the server, under the page's title, with the account
+        // and the customer's name.
         final url = '${params!['url']}';
         if (!url.startsWith('https://')) throw ControlError(ControlError.invalid, 'the subscription could not be fetched');
         final recorded = (engineAnswers['profiles.list, subscription'] as List).cast<Map>().firstWhere((p) => p['subscription'] != null)['subscription'] as Map;
         final page = {...(_copy(recorded) as Map).cast<String, Object?>(), 'url': url, 'fetched': DateTime.now().toUtc().toIso8601String()};
-        final added = _add('novra-c1', 'relay > tls:whole > direct');
-        profiles.last
-          ..['name'] = 'ali'
-          ..['subscription'] = page
-          ..['servers'] = ['de.example.com', 'se.example.com'];
-        (profiles.last['chains'] as List).add('relay > cdn > direct');
-        _add('novra-c1-de', 'relay > tls:whole > direct');
+        final added = _add('novra-c1-de', 'relay > tls:whole > direct');
         profiles.last
           ..['name'] = 'Frankfurt'
-          ..['subscription'] = {...page}
+          ..['subscription'] = page
           ..['servers'] = ['de.example.com'];
-        return {...added, 'name': 'ali', 'ids': [added['id'], 'novra-c1-de']};
+        (profiles.last['chains'] as List).add('relay > cdn > direct');
+        _add('novra-c1-se', 'relay > tls:whole > direct');
+        profiles.last
+          ..['name'] = 'Stockholm'
+          ..['subscription'] = {...page}
+          ..['servers'] = ['se.example.com'];
+        return {...added, 'name': 'Frankfurt', 'ids': [added['id'], 'novra-c1-se']};
       case 'subscriptions.set':
         subscriptionAsked = params;
         final url = '${params!['url']}';
@@ -175,7 +176,7 @@ class FakeControl implements Control {
         pingAsked = params;
         return [
           for (final id in (params!['ids'] as List? ?? [for (final p in profiles) p['id']]))
-            pingAnswers[id] ?? {'id': id, 'ms': 120},
+            pingAnswers[id] ?? {'id': id, 'ms': 120, if (params['ways'] == true) 'way': 0},
         ];
       case 'engine.address':
         if (status['state'] != 'connected') throw ControlError(ControlError.busy, 'engine: not connected');
@@ -389,8 +390,8 @@ class FakeControl implements Control {
   Stream<Map<String, Object?>> get events => _events.stream;
 
   @override
-  Future<void> connect(String profile) async {
-    calls.add('connect $profile');
+  Future<void> connect(String profile, {int? way}) async {
+    calls.add(way == null ? 'connect $profile' : 'connect $profile way $way');
     if (denyVpn) throw ControlError(ControlError.denied, 'denied');
     final chain = '${(profiles.firstWhere((p) => p['id'] == profile)['chains'] as List).first}';
     // A connection begins with nothing carried.

@@ -32,6 +32,7 @@ class NovraVpnService : VpnService() {
         const val ACTION_CONNECT = "app.iprodev.novra.CONNECT"
         const val ACTION_DISCONNECT = "app.iprodev.novra.DISCONNECT"
         const val EXTRA_PROFILE = "profile"
+        const val EXTRA_WAY = "way"
         private const val TAG = "Novra"
         private const val CHANNEL = "connection"
         private const val NOTIFICATION = 1
@@ -84,12 +85,13 @@ class NovraVpnService : VpnService() {
         // does that for an always-on VPN and says nothing about profiles.
         foreground(getString(R.string.state_connecting))
         val profile = intent?.getStringExtra(EXTRA_PROFILE)
+        val way = intent?.getIntExtra(EXTRA_WAY, -1) ?: -1
         val byTheSystem = intent?.action != ACTION_CONNECT
-        worker.execute { connect(profile, byTheSystem) }
+        worker.execute { connect(profile, way, byTheSystem) }
         return START_STICKY
     }
 
-    private fun connect(asked: String?, keepTrying: Boolean) {
+    private fun connect(asked: String?, way: Int, keepTrying: Boolean) {
         try {
             val profile = asked ?: Engine.chosenProfile(this)
             if (profile == null) {
@@ -98,6 +100,9 @@ class NovraVpnService : VpnService() {
                 return
             }
             val params = JSONObject().put("profile", profile).put("keep_trying", keepTrying)
+            // The way a ping found soonest, tried first; only for the
+            // profile it was found for.
+            if (way >= 0 && asked != null) params.put("way", way)
             Engine.call(this, "engine.connect", params.toString())
         } catch (e: Exception) {
             // The engine says why to whoever listens; when it was already

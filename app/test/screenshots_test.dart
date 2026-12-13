@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novra/app.dart';
 import 'package:novra/platform.dart';
 import 'package:novra/state.dart';
+import 'package:novra/ui.dart';
 
 import 'fake_control.dart';
 
@@ -139,7 +140,7 @@ void main() {
       await start(tester, language: language, light: light);
       await tester.tap(find.text(language == 'fa' ? 'سرورها' : 'Servers'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.info_outline).last);
+      await tester.longPress(find.byType(GroupTile).last);
       await tester.pumpAndSettle();
       await tester.tap(find.text(ways));
       await tester.pumpAndSettle();
@@ -201,7 +202,10 @@ void main() {
       await tester.tap(find.text(fa ? 'سرورها' : 'Servers'));
       await tester.pumpAndSettle();
       await shot(tester, '${language}_servers_groups');
-      await tester.tap(find.byTooltip(fa ? 'تنظیمات اشتراک' : 'Subscription settings'));
+      await tester.longPress(find.text('Novra'));
+      await tester.pumpAndSettle();
+      await shot(tester, '${language}_subscription_menu');
+      await tester.tap(find.text(fa ? 'تنظیمات اشتراک' : 'Subscription settings'));
       await tester.pumpAndSettle();
       await shot(tester, '${language}_subscription');
       await tester.tap(find.byType(BackButton));

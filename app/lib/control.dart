@@ -24,8 +24,8 @@ abstract class Control {
   Stream<Map<String, Object?>> get events;
 
   /// Asks the phone for the VPN, if it was not allowed yet, and connects
-  /// the profile.
-  Future<void> connect(String profile);
+  /// the profile: over its way [way] first, where a ping found one.
+  Future<void> connect(String profile, {int? way});
 
   Future<void> disconnect();
 
@@ -176,8 +176,7 @@ class PlatformControl implements Control {
       });
 
   @override
-  Future<void> connect(String profile) =>
-      _invoke<void>('connect', {'profile': profile});
+  Future<void> connect(String profile, {int? way}) => _invoke<void>('connect', {'profile': profile, 'way': ?way});
 
   @override
   Future<void> disconnect() => _invoke<void>('disconnect');

@@ -209,10 +209,10 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> connect() async {
+  Future<void> connect({int? way}) async {
     final id = chosen;
     if (id.isEmpty) return;
-    await control.connect(id);
+    await control.connect(id, way: way);
   }
 
   Future<void> disconnect() => control.disconnect();
@@ -780,9 +780,35 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Pings a subscription's servers, each of their ways on its own, and
+  /// connects to the one that answered soonest, over its soonest way: in
+  /// place of the one connected, if one is. The server it chose, or null
+  /// when none answered.
+  Future<ProfileSummary?> autoConnect(SubscriptionGroup group) async {
+    final ids = [for (final p in group.profiles) p.id];
+    await _ping(ids, ways: true);
+    PingResult? best;
+    for (final id in ids) {
+      final r = pings[id];
+      if (r == null || !r.answered) continue;
+      if (best == null || r.ms < best.ms) best = r;
+    }
+    if (best == null) return null;
+    final chosenId = best.id;
+    // Connected to it already: the engine keeps its best way by itself.
+    if (status.state.busy && status.profile == chosenId) return profiles.firstWhere((p) => p.id == chosenId);
+    await choose(chosenId);
+    await connect(way: best.way);
+    return profiles.firstWhere((p) => p.id == best!.id, orElse: () => group.profiles.first);
+  }
+
   /// Pings profiles, every one unless said which: how long a page takes
   /// through each.
-  Future<void> ping([List<String>? ids]) async {
+  Future<void> ping([List<String>? ids]) => _ping(ids);
+
+  /// [ping]; with [ways], through each of their ways on its own, the
+  /// soonest named.
+  Future<void> _ping(List<String>? ids, {bool ways = false}) async {
     final asked = ids ?? [for (final p in profiles) p.id];
     if (asked.isEmpty) return;
     pinging.addAll(asked);
@@ -796,6 +822,7 @@ class AppState extends ChangeNotifier {
         if (pingUrl.isNotEmpty) 'url': pingUrl,
         'timeout_ms': pingSeconds * 1000,
         'parallel': pingParallel,
+        if (ways) 'ways': true,
       });
       for (final r in result as List? ?? const []) {
         final p = PingResult.fromJson((r as Map).cast<String, Object?>());

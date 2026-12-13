@@ -158,7 +158,7 @@ class SocketControl implements Control {
   Stream<Map<String, Object?>> get events => _events.stream;
 
   @override
-  Future<void> connect(String profile) => call('engine.connect', {'profile': profile});
+  Future<void> connect(String profile, {int? way}) => call('engine.connect', {'profile': profile, 'way': ?way});
 
   @override
   Future<void> disconnect() => call('engine.disconnect');

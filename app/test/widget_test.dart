@@ -332,7 +332,7 @@ void main() {
     expect(find.text('novra://fromclipboard'), findsOneWidget);
     await tester.tap(find.text('انصراف'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.info_outline).last);
+    await tester.longPress(find.byType(GroupTile).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('کپی لینک'));
     await tester.pumpAndSettle();
@@ -340,7 +340,7 @@ void main() {
     expect(find.textContaining('کلیدهای این پروفایل داخل لینک است'), findsOneWidget);
 
     // The profile in use cannot be deleted; another can, after asking.
-    await tester.tap(find.byIcon(Icons.info_outline).first);
+    await tester.longPress(find.byType(GroupTile).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('حذف'));
     await tester.pumpAndSettle();
@@ -355,7 +355,7 @@ void main() {
     await tester.tap(find.text('سرورها'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.info_outline).first);
+    await tester.longPress(find.byType(GroupTile).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('نمایش کد QR'));
     await tester.pumpAndSettle();
@@ -423,13 +423,13 @@ void main() {
     await tester.tap(find.text('سرورها'));
     await tester.pumpAndSettle();
     // WARP has no DNS tunnel: nothing to look for.
-    await tester.tap(find.byIcon(Icons.info_outline).first);
+    await tester.longPress(find.byType(GroupTile).first);
     await tester.pumpAndSettle();
     expect(find.text('یافتن ریزالور'), findsNothing);
     await tester.tapAt(Offset.zero);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.info_outline).last);
+    await tester.longPress(find.byType(GroupTile).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('یافتن ریزالور'));
     await _pumpFrames(tester);
@@ -466,7 +466,7 @@ void main() {
 
     // Once more, to the end: what was found is said, and the profile read
     // again, since it now begins with what was found.
-    await tester.tap(find.byIcon(Icons.info_outline).last);
+    await tester.longPress(find.byType(GroupTile).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('یافتن ریزالور'));
     await _pumpFrames(tester);
@@ -483,7 +483,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // And when nothing was found.
-    await tester.tap(find.byIcon(Icons.info_outline).last);
+    await tester.longPress(find.byType(GroupTile).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('یافتن ریزالور'));
     await _pumpFrames(tester);
@@ -500,13 +500,13 @@ void main() {
     await tester.tap(find.text('سرورها'));
     await tester.pumpAndSettle();
     // A profile of one way has no order to change.
-    await tester.tap(find.byIcon(Icons.info_outline).last);
+    await tester.longPress(find.byType(GroupTile).last);
     await tester.pumpAndSettle();
     expect(find.text('راه‌ها'), findsNothing);
     await tester.tapAt(Offset.zero);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.info_outline).first);
+    await tester.longPress(find.byType(GroupTile).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('راه‌ها'));
     await tester.pumpAndSettle();
@@ -540,7 +540,7 @@ void main() {
 
     // A way turned off: kept, not listed among what the profile tries,
     // and not all of them.
-    await tester.tap(find.byIcon(Icons.info_outline).first);
+    await tester.longPress(find.byType(GroupTile).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('راه‌ها'));
     await tester.pumpAndSettle();
@@ -616,7 +616,7 @@ void main() {
     await tester.tap(find.text('سرورها'));
     await tester.pumpAndSettle();
     for (final (which, said) in [(0, findsOneWidget), (1, findsNothing)]) {
-      await tester.tap(find.byIcon(Icons.info_outline).at(which));
+      await tester.longPress(find.byType(GroupTile).at(which));
       await tester.pumpAndSettle();
       await tester.tap(find.text('نمایش کد QR'));
       await tester.pumpAndSettle();
@@ -630,7 +630,7 @@ void main() {
     final (control, state) = await start(tester, before: (c) => c.call('profiles.import', {'link': 'novra://tunnel'}));
     await tester.tap(find.text('سرورها'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.info_outline).last);
+    await tester.longPress(find.byType(GroupTile).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('یافتن ریزالور'));
     await _pumpFrames(tester);
@@ -1242,7 +1242,7 @@ void main() {
     // The QR code, and the apps to choose from.
     await tester.tap(find.text('سرورها').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.info_outline).first);
+    await tester.longPress(find.byType(GroupTile).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('نمایش کد QR'));
     await tester.pumpAndSettle();
@@ -1314,21 +1314,24 @@ void main() {
     }
   });
 
-  testWidgets('a subscription is a card of its own: its servers, what is left, a ping each; and its settings', (tester) async {
+  testWidgets('a subscription is a card of its own: its name, the customer, what is left; its servers by name; its menu; automatic connection', (tester) async {
     phone(tester);
     final (control, state) = await start(tester, before: (c) => c.call('profiles.import', {'link': 'novra://home'}));
     const url = 'https://panel.example/sub/token#pin=00';
     await state.importLink(url);
     await tester.tap(find.text('سرورها'));
     await tester.pumpAndSettle();
-    // The servers added here, and the subscription's under its name, each
-    // with the servers it reaches under its name.
+    // The servers added here, and the subscription's under its name and
+    // the customer's, each server by its name alone: no address.
     expect(find.text('افزوده‌شده در اینجا'), findsOneWidget);
     expect(find.text('Novra'), findsOneWidget);
-    expect(find.textContaining('۲ سرور'), findsOneWidget);
+    expect(find.text('ali'), findsOneWidget);
     expect(find.textContaining('باقی مانده'), findsOneWidget);
-    expect(find.textContaining('\u2066se.example.com\u2069'), findsOneWidget);
     expect(find.text('Frankfurt'), findsOneWidget);
+    expect(find.text('Stockholm'), findsOneWidget);
+    expect(find.textContaining('example.com'), findsNothing);
+    expect(find.byIcon(Icons.info_outline), findsNothing);
+    expect(find.byIcon(Icons.edit_outlined), findsNothing);
 
     // Pinged: how long each took, and the one that did not answer.
     control.pingAnswers['novra-c1-de'] = {'id': 'novra-c1-de', 'reason': 'timeout'};
@@ -1336,22 +1339,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('120 ms'), findsNWidgets(2));
     expect(find.text('بی‌پاسخ'), findsOneWidget);
-    // And offered for deletion, which is not wanted now.
     expect(find.textContaining('به‌موقع پاسخ ندادند'), findsOneWidget);
     await tester.tap(find.text('انصراف'));
     await tester.pumpAndSettle();
-    expect(state.profiles, hasLength(3));
 
-    // Folded away, and opened again.
+    // A tap on the head folds it away and opens it again.
     await tester.tap(find.text('Novra'));
     await tester.pumpAndSettle();
     expect(find.text('Frankfurt'), findsNothing);
     await tester.tap(find.text('Novra'));
     await tester.pumpAndSettle();
-    expect(find.text('Frankfurt'), findsOneWidget);
+
+    // Held, a server's menu; held, the subscription's.
+    await tester.longPress(find.text('Stockholm'));
+    await tester.pumpAndSettle();
+    expect(find.text('نمایش کد QR'), findsOneWidget);
+    expect(find.text('اتصال خودکار'), findsNothing);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    // Automatic connection: every server of the card, each of its ways
+    // on its own; the soonest, over its soonest way.
+    control.pingAnswers
+      ..['novra-c1-de'] = {'id': 'novra-c1-de', 'ms': 210, 'way': 0}
+      ..['novra-c1-se'] = {'id': 'novra-c1-se', 'ms': 80, 'way': 1};
+    await tester.longPress(find.text('Novra'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اتصال خودکار'));
+    await tester.pumpAndSettle();
+    expect(control.pingAsked?['ids'], ['novra-c1-de', 'novra-c1-se']);
+    expect(control.pingAsked?['ways'], isTrue);
+    expect(control.calls, contains('connect novra-c1-se way 1'));
+    expect(state.chosen, 'novra-c1-se');
+    expect(find.textContaining('بهترین، Stockholm بود'), findsOneWidget);
+    // None answering: nothing changes.
+    control.pingAnswers
+      ..['novra-c1-de'] = {'id': 'novra-c1-de', 'reason': 'timeout'}
+      ..['novra-c1-se'] = {'id': 'novra-c1-se', 'reason': 'timeout'};
+    control.calls.clear();
+    tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();
+    await tester.longPress(find.text('Novra'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اتصال خودکار'));
+    await tester.pumpAndSettle();
+    expect(control.calls.where((c) => c.startsWith('connect')), isEmpty);
+    expect(find.text('هیچ سروری از این اشتراک پاسخ نداد.'), findsOneWidget);
+    tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();
+    await tester.pumpAndSettle();
 
     // Its settings: a name of the user's, every 12 hours.
-    await tester.tap(find.byTooltip('تنظیمات اشتراک'));
+    await tester.longPress(find.text('Novra'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تنظیمات اشتراک'));
     await tester.pumpAndSettle();
     expect(find.text('طبق ارائه‌دهنده (هر ۶ ساعت)'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'نام'), 'Mine');
@@ -1366,11 +1405,8 @@ void main() {
     expect(control.subscriptionAsked, {'url': url, 'name': 'Mine', 'hours': 12});
     expect(find.text('Mine'), findsOneWidget);
 
-    // Deleted, with its servers.
-    await tester.tap(find.byTooltip('تنظیمات اشتراک'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('حذف اشتراک'), 300, scrollable: find.descendant(of: find.byType(SubScreen), matching: find.byType(Scrollable)).first);
-    await tester.ensureVisible(find.text('حذف اشتراک'));
+    // Deleted from its menu, with its servers.
+    await tester.longPress(find.text('Mine'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('حذف اشتراک'));
     await tester.pumpAndSettle();

@@ -58,6 +58,7 @@ class GroupTile extends StatelessWidget {
     this.leading,
     this.trailing,
     this.onTap,
+    this.onLongPress,
     this.chevron = true,
     this.titleDirection,
     this.strong = false,
@@ -69,6 +70,10 @@ class GroupTile extends StatelessWidget {
   final Widget? leading;
   final Widget? trailing;
   final VoidCallback? onTap;
+
+  /// What holding a finger on the row does, given where it was held: a
+  /// menu shown there.
+  final ValueChanged<Offset>? onLongPress;
   final bool chevron;
 
   /// The direction of the title where it is not the language's: a name
@@ -82,8 +87,11 @@ class GroupTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return InkWell(
+    return LongPressAt(
+      onLongPress: onLongPress,
+      builder: (held) => InkWell(
       onTap: onTap,
+      onLongPress: held,
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: subtitle == null ? 52 : 60),
         child: Padding(
@@ -133,8 +141,50 @@ class GroupTile extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
+}
+
+/// Says where a finger was held: [builder] is given what its own long
+/// press is to call, which calls [onLongPress] with the point the finger
+/// went down at, for a menu to open there; nothing without [onLongPress].
+class LongPressAt extends StatefulWidget {
+  const LongPressAt({super.key, required this.onLongPress, required this.builder});
+
+  final ValueChanged<Offset>? onLongPress;
+  final Widget Function(VoidCallback? onLongPress) builder;
+
+  @override
+  State<LongPressAt> createState() => _LongPressAtState();
+}
+
+class _LongPressAtState extends State<LongPressAt> {
+  Offset? _at;
+
+  @override
+  Widget build(BuildContext context) {
+    final held = widget.onLongPress;
+    if (held == null) return widget.builder(null);
+    return Listener(
+      onPointerDown: (e) => _at = e.position,
+      child: widget.builder(() {
+        final box = context.findRenderObject() as RenderBox?;
+        held(_at ?? box?.localToGlobal(box.size.center(Offset.zero)) ?? Offset.zero);
+      }),
+    );
+  }
+}
+
+/// Opens a menu of [items] where a finger was held, and gives what was
+/// chosen.
+Future<T?> menuAt<T>(BuildContext context, Offset at, List<PopupMenuEntry<T>> items) {
+  final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+  return showMenu<T>(
+    context: context,
+    position: RelativeRect.fromRect(at & const Size(1, 1), Offset.zero & overlay.size),
+    items: items,
+  );
 }
 
 /// A few words in a pill: what a rule does, or that a server is in use.

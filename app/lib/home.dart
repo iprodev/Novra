@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import 'control.dart';
 import 'log.dart';
 import 'models.dart';
-import 'profiles.dart';
 import 'state.dart';
 import 'strings.dart';
 import 'theme.dart';
@@ -366,12 +365,7 @@ Future<void> chooseServer(BuildContext context, AppState state, VoidCallback onS
                         for (final p in state.profiles)
                           GroupTile(
                             title: p.shown,
-                            subtitle: p.page != null || p.servers.isNotEmpty
-                                ? [
-                                    if (p.page != null) p.page!.shown,
-                                    if (p.servers.isNotEmpty) serversLine(s, p.servers),
-                                  ].join(s.listSeparator)
-                                : null,
+                            subtitle: p.page?.shown,
                             leading: Icon(
                               p.id == state.chosen ? Icons.radio_button_checked : Icons.radio_button_unchecked,
                               color: p.id == state.chosen ? theme.colorScheme.primary : theme.colorScheme.outline,
