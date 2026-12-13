@@ -897,4 +897,18 @@ class STr extends S {
   @override
   String get appearanceDark => 'Koyu';
 
+
+  @override
+  String get logLevel => 'Günlük düzeyi';
+  @override
+  String get logLevelDebugHelp => 'Her şey, nedenini bulmak için';
+  @override
+  String get logLevelInfoHelp => 'Olanlar (varsayılan)';
+  @override
+  String get logLevelWarnHelp => 'Yalnızca sorunlar';
+  @override
+  String get logLevelErrorHelp => 'Yalnızca hatalar';
+  @override
+  String get logLevelNoneHelp => 'Hiçbir şey';
+
 }

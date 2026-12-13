@@ -534,6 +534,14 @@ abstract class S {
   String get appearanceLight;
   String get appearanceDark;
 
+
+  String get logLevel;
+  String get logLevelDebugHelp;
+  String get logLevelInfoHelp;
+  String get logLevelWarnHelp;
+  String get logLevelErrorHelp;
+  String get logLevelNoneHelp;
+
 }
 
 /// The countries the domestic bypass offers by name, in this order: where
@@ -1509,6 +1517,20 @@ class SEn extends S {
   @override
   String get appearanceDark => 'Dark';
 
+
+  @override
+  String get logLevel => 'Log level';
+  @override
+  String get logLevelDebugHelp => 'Everything, to find out why';
+  @override
+  String get logLevelInfoHelp => 'What happens (default)';
+  @override
+  String get logLevelWarnHelp => 'Only what goes wrong';
+  @override
+  String get logLevelErrorHelp => 'Only failures';
+  @override
+  String get logLevelNoneHelp => 'Nothing';
+
 }
 
 class SFa extends S {
@@ -2386,5 +2408,19 @@ class SFa extends S {
   String get appearanceLight => 'روشن';
   @override
   String get appearanceDark => 'تیره';
+
+
+  @override
+  String get logLevel => 'سطح لاگ';
+  @override
+  String get logLevelDebugHelp => 'همه‌چیز، برای پیدا کردن علت';
+  @override
+  String get logLevelInfoHelp => 'آنچه پیش می‌آید (پیش‌فرض)';
+  @override
+  String get logLevelWarnHelp => 'فقط مشکل‌ها';
+  @override
+  String get logLevelErrorHelp => 'فقط خطاها';
+  @override
+  String get logLevelNoneHelp => 'هیچ';
 
 }

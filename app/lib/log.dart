@@ -28,11 +28,18 @@ class LogScreen extends StatelessWidget {
             title: Text(s.log),
             actions: [
               TextButton(
+                onPressed: () => chooseLogLevel(context, state),
+                child: Text(logLevelNames[state.logLevel] ?? state.logLevel),
+              ),
+              TextButton(
                 onPressed: lines.isEmpty
                     ? null
                     : () async {
                         final messenger = ScaffoldMessenger.of(context);
-                        await Clipboard.setData(ClipboardData(text: lines.join('\n')));
+                        // Which app and engine said it, and how much they
+                        // said, go first: whoever reads it needs to know.
+                        final head = 'Novra app ${state.appVersion}, engine ${state.version}, log level ${state.logLevel}';
+                        await Clipboard.setData(ClipboardData(text: [head, ...lines].join('\n')));
                         messenger.showSnackBar(SnackBar(content: Text(s.logCopied)));
                       },
                 child: Text(s.copyAll),
@@ -53,6 +60,7 @@ class LogScreen extends StatelessWidget {
                       final color = switch (line.level) {
                         'ERROR' => signal.failure,
                         'WARN' => signal.progress,
+                        'DEBUG' => signal.quiet,
                         _ => theme.colorScheme.onSurface,
                       };
                       return Padding(
@@ -60,6 +68,8 @@ class LogScreen extends StatelessWidget {
                         child: Text.rich(
                           TextSpan(children: [
                             TextSpan(text: '${line.time}  ', style: TextStyle(color: signal.quiet)),
+                            if (line.level != 'INFO' && line.level.isNotEmpty)
+                              TextSpan(text: '${line.level}  ', style: TextStyle(color: color, fontWeight: FontWeight.w600)),
                             TextSpan(text: line.text, style: TextStyle(color: color)),
                           ]),
                           style: theme.textTheme.bodySmall,
@@ -72,4 +82,40 @@ class LogScreen extends StatelessWidget {
       },
     );
   }
+}
+
+/// The levels the engine's log may be kept at, as v2rayNG and Xray name
+/// them, the same in every language.
+const logLevelNames = {'debug': 'Debug', 'info': 'Info', 'warn': 'Warning', 'error': 'Error', 'none': 'None'};
+
+/// Asks how much the engine is to log.
+Future<void> chooseLogLevel(BuildContext context, AppState state) async {
+  final s = S.of(context);
+  final help = {
+    'debug': s.logLevelDebugHelp,
+    'info': s.logLevelInfoHelp,
+    'warn': s.logLevelWarnHelp,
+    'error': s.logLevelErrorHelp,
+    'none': s.logLevelNoneHelp,
+  };
+  final chosen = await showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(s.logLevel),
+      children: [
+        RadioGroup<String>(
+          groupValue: state.logLevel,
+          onChanged: (level) => Navigator.pop(context, level),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final level in logLevelNames.keys)
+                RadioListTile<String>(value: level, title: Text(logLevelNames[level]!), subtitle: Text(help[level]!)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+  if (chosen != null && chosen != state.logLevel) await state.setLogLevel(chosen);
 }

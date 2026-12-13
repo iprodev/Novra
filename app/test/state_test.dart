@@ -221,15 +221,15 @@ void main() {
       expect(state.status.state, EngineState.connected);
       expect(state.status.chain, 'relay > noise-kcp > dns > dns');
 
-      for (var i = 0; i < 600; i++) {
+      for (var i = 0; i < 2100; i++) {
         control.emit({
           'log': {'time': '2026-12-07T19:12:11Z', 'level': 'INFO', 'msg': 'line $i'},
         });
       }
       control.emit({'something': 'new'});
       await Future<void>.delayed(Duration.zero);
-      expect(state.log.length, 500);
-      expect(state.log.last.text, 'line 599');
+      expect(state.log.length, 2000);
+      expect(state.log.last.text, 'line 2099');
 
       control.emit({'link': 'novra://shared'});
       await Future<void>.delayed(Duration.zero);

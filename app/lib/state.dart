@@ -45,7 +45,7 @@ class AppState extends ChangeNotifier {
       };
 
   final List<LogLine> log = [];
-  static const _logLimit = 500;
+  static const _logLimit = 2000;
 
   /// A link the app was opened with, waiting to be shown.
   String? pendingLink;
@@ -627,6 +627,24 @@ class AppState extends ChangeNotifier {
     return [
       for (final r in (result['resolvers'] as List? ?? const [])) ResolverHealth.fromJson((r as Map).cast<String, Object?>()),
     ];
+  }
+
+  /// How much the engine logs: "debug", "info", "warn", "error" or
+  /// "none" (log.level; info when unset).
+  String get logLevel {
+    final level = (settings['log'] as Map?)?['level'];
+    return level is String && level.isNotEmpty ? level : 'info';
+  }
+
+  /// Keeps the engine's log at level from now on.
+  Future<void> setLogLevel(String level) async {
+    if (level == 'info') {
+      settings.remove('log');
+    } else {
+      settings['log'] = {'level': level};
+    }
+    notifyListeners();
+    await _putSettings();
   }
 
   /// Whether the engine tells a Novra server how its ways did each time it

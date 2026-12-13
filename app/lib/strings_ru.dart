@@ -917,4 +917,18 @@ class SRu extends S {
   @override
   String get appearanceDark => 'Тёмное';
 
+
+  @override
+  String get logLevel => 'Уровень журнала';
+  @override
+  String get logLevelDebugHelp => 'Всё, чтобы найти причину';
+  @override
+  String get logLevelInfoHelp => 'Что происходит (по умолчанию)';
+  @override
+  String get logLevelWarnHelp => 'Только проблемы';
+  @override
+  String get logLevelErrorHelp => 'Только ошибки';
+  @override
+  String get logLevelNoneHelp => 'Ничего';
+
 }

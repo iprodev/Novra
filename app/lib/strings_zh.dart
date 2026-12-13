@@ -864,4 +864,18 @@ class SZh extends S {
   @override
   String get appearanceDark => '深色';
 
+
+  @override
+  String get logLevel => '日志级别';
+  @override
+  String get logLevelDebugHelp => '全部，用于查找原因';
+  @override
+  String get logLevelInfoHelp => '发生的事（默认）';
+  @override
+  String get logLevelWarnHelp => '仅问题';
+  @override
+  String get logLevelErrorHelp => '仅错误';
+  @override
+  String get logLevelNoneHelp => '不记录';
+
 }

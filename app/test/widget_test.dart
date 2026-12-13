@@ -1276,7 +1276,41 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.textContaining('the connection was lost  err=timeout'), findsOneWidget);
+    expect(find.textContaining('WARN  the connection was lost'), findsOneWidget);
     expect(find.text('کپی همه'), findsOneWidget);
+
+    // How much the engine logs: as in v2rayNG, from Debug to None.
+    expect(find.text('Info'), findsOneWidget);
+    await tester.tap(find.text('Info'));
+    await tester.pumpAndSettle();
+    expect(find.text('سطح لاگ'), findsOneWidget);
+    expect(find.text('همه‌چیز، برای پیدا کردن علت'), findsOneWidget);
+    await tester.tap(find.text('Debug'));
+    await tester.pumpAndSettle();
+    expect(control.settings['log'], {'level': 'debug'});
+    expect(find.text('Debug'), findsOneWidget);
+    control.emit({
+      'log': {'time': '2026-12-07T19:12:12Z', 'level': 'DEBUG', 'msg': 'a way could not be measured'},
+    });
+    await tester.pumpAndSettle();
+    expect(find.textContaining('DEBUG  a way could not be measured'), findsOneWidget);
+    // Copied, the log says first which app and engine, and how much.
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await tester.tap(find.text('کپی همه'));
+    await tester.pumpAndSettle();
+    expect(copied.single.split('\n').first, startsWith('Novra app '));
+    expect(copied.single.split('\n').first, endsWith('log level debug'));
+    // Back to the default: the setting goes.
+    await tester.tap(find.text('Debug'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Info'));
+    await tester.pumpAndSettle();
+    expect(control.settings.containsKey('log'), isFalse);
   });
 
   testWidgets('by night and on a small screen nothing overflows', (tester) async {

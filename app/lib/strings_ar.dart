@@ -894,4 +894,18 @@ class SAr extends S {
   @override
   String get appearanceDark => 'داكن';
 
+
+  @override
+  String get logLevel => 'مستوى السجل';
+  @override
+  String get logLevelDebugHelp => 'كل شيء، لمعرفة السبب';
+  @override
+  String get logLevelInfoHelp => 'ما يحدث (الافتراضي)';
+  @override
+  String get logLevelWarnHelp => 'المشكلات فقط';
+  @override
+  String get logLevelErrorHelp => 'الأخطاء فقط';
+  @override
+  String get logLevelNoneHelp => 'لا شيء';
+
 }

@@ -922,4 +922,18 @@ class SCkb extends S {
   @override
   String get appearanceDark => 'تاریک';
 
+
+  @override
+  String get logLevel => 'ئاستی لۆگ';
+  @override
+  String get logLevelDebugHelp => 'هەموو شتێک، بۆ دۆزینەوەی هۆکار';
+  @override
+  String get logLevelInfoHelp => 'ئەوەی ڕوودەدات (بنەڕەت)';
+  @override
+  String get logLevelWarnHelp => 'تەنها کێشەکان';
+  @override
+  String get logLevelErrorHelp => 'تەنها هەڵەکان';
+  @override
+  String get logLevelNoneHelp => 'هیچ';
+
 }
