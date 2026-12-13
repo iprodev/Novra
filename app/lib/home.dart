@@ -52,6 +52,26 @@ class HomeScreen extends StatelessWidget {
                         _Ring(state: state),
                         const SizedBox(height: 28),
                         _ServerChip(state: state, onServers: onServers),
+                        if (connected && status.steadiness.isNotEmpty)
+                          Padding(
+                            key: const ValueKey('steadiness'),
+                            padding: const EdgeInsets.fromLTRB(32, 14, 32, 0),
+                            child: Column(
+                              children: [
+                                Text(
+                                  status.steadiness == 'unsteady' ? s.steadyNot : s.steadyMoved,
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: status.steadiness == 'unsteady' ? signal.failure : signal.progress,
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogScreen(state: state))),
+                                  child: Text(s.log),
+                                ),
+                              ],
+                            ),
+                          ),
                         if (why != null)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(32, 14, 32, 0),

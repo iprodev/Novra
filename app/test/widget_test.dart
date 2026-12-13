@@ -12,6 +12,7 @@ import 'package:novra/platform.dart';
 import 'package:novra/rules.dart';
 import 'package:novra/dns.dart';
 import 'package:novra/home.dart';
+import 'package:novra/log.dart';
 import 'package:novra/state.dart';
 import 'package:novra/strings.dart';
 import 'package:novra/ui.dart';
@@ -1260,6 +1261,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(state.profiles.single.id, 'shared');
     expect(state.chosen, 'shared');
+  });
+
+  testWidgets('the home screen says when the ways do not hold on this network', (tester) async {
+    phone(tester);
+    final (control, _) = await start(tester);
+    control.setState('connected', chain: 'relay > cdn:whole > direct');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('steadiness')), findsNothing);
+    control.setState('connected', chain: 'relay > cdn:whole > direct', steadiness: 'moved');
+    await tester.pump();
+    expect(find.textContaining('راه دیگری اتصال را نگه داشته است'), findsOneWidget);
+    control.setState('connected', chain: 'relay > reality:whole > direct', steadiness: 'unsteady');
+    await tester.pump();
+    expect(find.textContaining('راه‌های این سرور روی این شبکه نمی‌مانند'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('steadiness')), matching: find.text('گزارش')));
+    await tester.pumpAndSettle();
+    expect(find.byType(LogScreen), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    // Not connected: nothing said of the ways.
+    control.setState('reconnecting', steadiness: 'unsteady');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('steadiness')), findsNothing);
   });
 
   testWidgets('the log shows what the engine said and can be copied', (tester) async {

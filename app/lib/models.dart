@@ -36,6 +36,7 @@ class EngineStatus {
     this.direct = 0,
     this.blocked = 0,
     this.refusal = '',
+    this.steadiness = '',
     this.account,
     this.since,
   });
@@ -57,6 +58,7 @@ class EngineStatus {
         direct: _int(json['direct']),
         blocked: _int(json['blocked']),
         refusal: '${json['refusal'] ?? ''}',
+        steadiness: '${json['steadiness'] ?? ''}',
         account: json['account'] is Map ? Account.fromJson((json['account'] as Map).cast<String, Object?>()) : null,
         since: DateTime.tryParse('${json['since'] ?? ''}'),
       );
@@ -86,6 +88,12 @@ class EngineStatus {
   /// failed for that: "expired", "used_up", "disabled" (or "refused").
   final String refusal;
 
+  /// Whether the ways hold on this network: "moved", the ways to an
+  /// address of the server were cut off seconds after they connected and
+  /// another way carries the connection; "unsteady", they were and nothing
+  /// else carries it; "" while nothing is known amiss.
+  final String steadiness;
+
   /// When the engine came into its state: for a connection, since when it
   /// has been up.
   final DateTime? since;
@@ -109,6 +117,7 @@ class EngineStatus {
         direct: other.direct,
         blocked: other.blocked,
         refusal: refusal,
+        steadiness: steadiness,
         account: account,
         since: since,
       );

@@ -911,4 +911,10 @@ class STr extends S {
   @override
   String get logLevelNoneHelp => 'Hiçbir şey';
 
+
+  @override
+  String get steadyMoved => 'Bu sunucunun bazı yolları bu ağda bağlandıktan birkaç saniye sonra kesiliyor; bağlantıyı başka bir yol taşıyor.';
+  @override
+  String get steadyNot => 'Bu sunucunun yolları bu ağda tutunmuyor: her biri bağlandıktan birkaç saniye sonra kesiliyor. Ağ, sunucunun adresini engelliyor olabilir.';
+
 }

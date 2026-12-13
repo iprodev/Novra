@@ -878,4 +878,10 @@ class SZh extends S {
   @override
   String get logLevelNoneHelp => '不记录';
 
+
+  @override
+  String get steadyMoved => '此服务器的部分线路在此网络上连接几秒后即被切断；连接已由另一条线路承载。';
+  @override
+  String get steadyNot => '此服务器的线路在此网络上无法保持：每条连接几秒后即被切断。网络可能在干扰服务器的地址。';
+
 }

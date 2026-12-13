@@ -908,4 +908,10 @@ class SAr extends S {
   @override
   String get logLevelNoneHelp => 'لا شيء';
 
+
+  @override
+  String get steadyMoved => 'بعض طرق هذا الخادم تنقطع على هذه الشبكة بعد ثوانٍ من اتصالها؛ طريق آخر يحمل الاتصال.';
+  @override
+  String get steadyNot => 'طرق هذا الخادم لا تصمد على هذه الشبكة: كل منها ينقطع بعد ثوانٍ من اتصاله. قد تكون الشبكة تعطّل عنوان الخادم.';
+
 }

@@ -94,6 +94,12 @@ void main() {
     await shot(tester, 'fa_details');
     await tester.tap(find.text('بستن'));
     await tester.pumpAndSettle();
+    control.setState('connected', chain: 'relay > cdn:whole > direct', account: _account, steadiness: 'moved');
+    await tester.pump();
+    await shot(tester, 'fa_home_moved');
+    control.setState('connected', chain: 'relay > reality:whole > direct', account: _account, steadiness: 'unsteady');
+    await tester.pump();
+    await shot(tester, 'fa_home_unsteady');
     control.setState('failed', error: 'no chain connected: warp-wg: handshake did not complete after 15s');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300)); // the ring's colour changes

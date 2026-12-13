@@ -542,6 +542,10 @@ abstract class S {
   String get logLevelErrorHelp;
   String get logLevelNoneHelp;
 
+
+  String get steadyMoved;
+  String get steadyNot;
+
 }
 
 /// The countries the domestic bypass offers by name, in this order: where
@@ -1531,6 +1535,12 @@ class SEn extends S {
   @override
   String get logLevelNoneHelp => 'Nothing';
 
+
+  @override
+  String get steadyMoved => 'Some of this server\'s ways are cut off seconds after they connect on this network; another way carries the connection.';
+  @override
+  String get steadyNot => 'This server\'s ways do not hold on this network: each is cut off seconds after it connects. The network may be blocking the server\'s address.';
+
 }
 
 class SFa extends S {
@@ -2422,5 +2432,11 @@ class SFa extends S {
   String get logLevelErrorHelp => 'فقط خطاها';
   @override
   String get logLevelNoneHelp => 'هیچ';
+
+
+  @override
+  String get steadyMoved => 'بعضی راه‌های این سرور روی این شبکه چند ثانیه پس از وصل شدن قطع می‌شوند؛ راه دیگری اتصال را نگه داشته است.';
+  @override
+  String get steadyNot => 'راه‌های این سرور روی این شبکه نمی‌مانند: هر کدام چند ثانیه پس از وصل شدن قطع می‌شود. شاید شبکه آدرس سرور را مختل کرده باشد.';
 
 }
