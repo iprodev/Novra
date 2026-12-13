@@ -51,7 +51,7 @@ void main() {
     // The details: the way, from this computer, and what was carried,
     // which the screen asks for while it is looked at.
     await tester.tap(find.text('Details and speed test'));
-    await until(tester, find.text('This computer'));
+    await until(tester, find.textContaining('Connected over'));
     await until(tester, find.textContaining(RegExp(r'Received [1-9]')));
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
