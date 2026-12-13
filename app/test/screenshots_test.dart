@@ -150,6 +150,20 @@ void main() {
     }
   });
 
+  testWidgets('the ways to a Novra server, in Persian and by night in English', skip: !_shots, (tester) async {
+    for (final (language, light, settings, ways) in [('fa', Brightness.light, 'تنظیمات', 'راه‌ها به سرور نورا'), ('en', Brightness.dark, 'Settings', 'Ways to a Novra server')]) {
+      await start(tester, language: language, light: light);
+      await tester.tap(find.text(settings));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(ways));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, -400));
+      await tester.pumpAndSettle();
+      await shot(tester, '${language}_ways');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('by night, in Persian', skip: !_shots, (tester) async {
     final (control, state) = await start(tester, light: Brightness.dark);
     await connected(control, state, tester);

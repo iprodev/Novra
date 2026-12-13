@@ -155,8 +155,8 @@ class WaysScreen extends StatelessWidget {
             const SizedBox(height: 16),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(s.renewTitle),
-              subtitle: Text(s.renewBody),
+              title: Text(s.renewTitle, style: theme.textTheme.titleMedium),
+              subtitle: Padding(padding: const EdgeInsets.only(top: 6), child: Text(s.renewBody, style: theme.textTheme.bodySmall)),
               value: state.waysRenew,
               onChanged: state.setRenew,
             ),
