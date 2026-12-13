@@ -1327,7 +1327,7 @@ void main() {
     expect(find.text('Novra'), findsOneWidget);
     expect(find.textContaining('۲ سرور'), findsOneWidget);
     expect(find.textContaining('باقی مانده'), findsOneWidget);
-    expect(find.textContaining('de.example.com، se.example.com'), findsOneWidget);
+    expect(find.textContaining('\u2066se.example.com\u2069'), findsOneWidget);
     expect(find.text('Frankfurt'), findsOneWidget);
 
     // Pinged: how long each took, and the one that did not answer.
