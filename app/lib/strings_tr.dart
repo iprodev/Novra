@@ -745,7 +745,7 @@ class STr extends S {
   @override
   String get dnsOwnHint => 'https://1.1.1.1/dns-query';
   @override
-  String get dnsOwnHelp => 'Her satıra bir tane, sırayla sorulur: https://… (DoH), tls://… (DoT) ya da tcp://…';
+  String get dnsOwnHelp => 'Her satıra bir tane, sırayla sorulur: https://… (DoH), tls://… (DoT), tcp://… ya da udp://… (DoU; yol UDP taşımıyorsa TCP ile)';
   @override
   String get byDefault => 'Varsayılan';
   @override
@@ -886,5 +886,15 @@ class STr extends S {
   String autoConnecting(String server) => 'En iyisi $server: ona bağlanılıyor.';
   @override
   String get autoNoneAnswered => 'Bu aboneliğin hiçbir sunucusu yanıt vermedi.';
+
+
+  @override
+  String get appearance => 'Görünüm';
+  @override
+  String get appearanceSystem => 'Telefondaki gibi';
+  @override
+  String get appearanceLight => 'Açık';
+  @override
+  String get appearanceDark => 'Koyu';
 
 }

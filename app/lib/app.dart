@@ -24,6 +24,7 @@ class NovraApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: novraTheme(Brightness.light),
         darkTheme: novraTheme(Brightness.dark),
+        themeMode: state.themeMode,
         // The language the user chose; otherwise the phone's if it is one
         // of the app's, and English if it is not.
         locale: state.language.isEmpty ? null : Locale(state.language),

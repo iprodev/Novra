@@ -770,7 +770,7 @@ class SCkb extends S {
   @override
   String get dnsOwnHint => 'https://1.1.1.1/dns-query';
   @override
-  String get dnsOwnHelp => 'هەر هێڵێک یەکێک، بە ڕیز دەپرسرێن: https://… (DoH)، tls://… (DoT) یان tcp://…';
+  String get dnsOwnHelp => 'هەر هێڵێک یەکێک، بە ڕیز دەپرسرێن: https://… (DoH)، tls://… (DoT)، tcp://… یان udp://… (DoU؛ ئەگەر ڕێگاکە UDP نەبات، بە TCP)';
   @override
   String get byDefault => 'بنەڕەت';
   @override
@@ -911,5 +911,15 @@ class SCkb extends S {
   String autoConnecting(String server) => 'باشترین $server بوو: پەیوەست دەبێت پێیەوە.';
   @override
   String get autoNoneAnswered => 'هیچ ڕاژەکارێکی ئەم ئابوونەیە وەڵامی نەدایەوە.';
+
+
+  @override
+  String get appearance => 'ڕووکار';
+  @override
+  String get appearanceSystem => 'وەک مۆبایلەکە';
+  @override
+  String get appearanceLight => 'ڕووناک';
+  @override
+  String get appearanceDark => 'تاریک';
 
 }

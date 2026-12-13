@@ -712,7 +712,7 @@ class SZh extends S {
   @override
   String get dnsOwnHint => 'https://1.1.1.1/dns-query';
   @override
-  String get dnsOwnHelp => '每行一个，按顺序查询：https://…（DoH）、tls://…（DoT）或 tcp://…';
+  String get dnsOwnHelp => '每行一个，按顺序查询：https://…（DoH）、tls://…（DoT）、tcp://… 或 udp://…（DoU；路径不承载 UDP 时改用 TCP）';
   @override
   String get byDefault => '默认';
   @override
@@ -853,5 +853,15 @@ class SZh extends S {
   String autoConnecting(String server) => '最佳的是 $server：正在连接。';
   @override
   String get autoNoneAnswered => '此订阅的服务器均无响应。';
+
+
+  @override
+  String get appearance => '外观';
+  @override
+  String get appearanceSystem => '跟随手机';
+  @override
+  String get appearanceLight => '浅色';
+  @override
+  String get appearanceDark => '深色';
 
 }

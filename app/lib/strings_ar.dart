@@ -742,7 +742,7 @@ class SAr extends S {
   @override
   String get dnsOwnHint => 'https://1.1.1.1/dns-query';
   @override
-  String get dnsOwnHelp => 'واحد في كل سطر، تُسأل بالترتيب: https://… (DoH) أو tls://… (DoT) أو tcp://…';
+  String get dnsOwnHelp => 'واحد في كل سطر، تُسأل بالترتيب: https://… (DoH) أو tls://… (DoT) أو tcp://… أو udp://… (DoU، وعبر TCP إن لم يحمل الطريق UDP)';
   @override
   String get byDefault => 'الافتراضي';
   @override
@@ -883,5 +883,15 @@ class SAr extends S {
   String autoConnecting(String server) => 'الأفضل كان $server: جارٍ الاتصال به.';
   @override
   String get autoNoneAnswered => 'لم يردّ أي خادم من هذا الاشتراك.';
+
+
+  @override
+  String get appearance => 'المظهر';
+  @override
+  String get appearanceSystem => 'مثل الهاتف';
+  @override
+  String get appearanceLight => 'فاتح';
+  @override
+  String get appearanceDark => 'داكن';
 
 }

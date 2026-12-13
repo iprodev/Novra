@@ -39,6 +39,11 @@ class SettingsScreen extends StatelessWidget {
                   onTap: () => chooseLanguage(context, state),
                 ),
                 GroupTile(
+                  title: s.appearance,
+                  value: appearanceName(s, state.appearance),
+                  onTap: () => chooseAppearance(context, state),
+                ),
+                GroupTile(
                   title: s.routing,
                   subtitle: s.routingSummary,
                   value: s.rulesCount(state.rules.length),
@@ -367,6 +372,37 @@ Future<void> chooseLanguage(BuildContext context, AppState state) async {
     ),
   );
   if (chosen != null) await state.setLanguage(chosen);
+}
+
+/// The look of the app, by its name.
+String appearanceName(S s, String code) => switch (code) {
+      'light' => s.appearanceLight,
+      'dark' => s.appearanceDark,
+      _ => s.appearanceSystem,
+    };
+
+/// The phone's look, light or dark.
+Future<void> chooseAppearance(BuildContext context, AppState state) async {
+  final s = S.of(context);
+  final chosen = await showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(s.appearance),
+      children: [
+        RadioGroup<String>(
+          groupValue: state.appearance,
+          onChanged: (code) => Navigator.pop(context, code),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final code in ['', 'light', 'dark']) RadioListTile<String>(value: code, title: Text(appearanceName(s, code))),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+  if (chosen != null) await state.setAppearance(chosen);
 }
 
 /// Asks whether there is a newer release of the app, and offers it.

@@ -121,7 +121,7 @@ class EngineStatus {
 
 /// The user's account on a Novra server, as the engine last heard it.
 class Account {
-  const Account({required this.name, this.up = 0, this.down = 0, this.quota = 0, this.expires});
+  const Account({required this.name, this.up = 0, this.down = 0, this.quota = 0, this.expires, this.hide = const {}});
 
   factory Account.fromJson(Map<String, Object?> json) => Account(
         name: '${json['name'] ?? ''}',
@@ -129,6 +129,7 @@ class Account {
         down: EngineStatus._int(json['down']),
         quota: EngineStatus._int(json['quota']),
         expires: json['expires'] is String ? DateTime.tryParse(json['expires'] as String) : null,
+        hide: {for (final h in (json['hide'] as List?) ?? const []) '$h'},
       );
 
   final String name;
@@ -141,10 +142,19 @@ class Account {
   /// When the user's access ends; null for never.
   final DateTime? expires;
 
+  /// What the server's operator keeps from the app: "volume", "days".
+  final Set<String> hide;
+
+  bool get showsVolume => !hide.contains('volume');
+  bool get showsDays => !hide.contains('days');
+
+  /// Whether there is anything to show.
+  bool get shown => showsVolume || showsDays && expires != null;
+
   int get used => up + down;
 
-  /// What is left of the quota; null for no limit.
-  int? get left => quota > 0 ? (quota - used).clamp(0, quota) : null;
+  /// What is left of the quota; null for no limit, or hidden.
+  int? get left => showsVolume && quota > 0 ? (quota - used).clamp(0, quota) : null;
 }
 
 /// A profile as profiles.list returns it: no options, so no keys.

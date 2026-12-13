@@ -598,6 +598,17 @@ void main() {
     await tester.pump();
     expect(find.text('۱٫۵ کیلوبایت مصرف شده'), findsOneWidget);
     expect(find.textContaining('روز مانده'), findsNothing);
+    // What the server's operator keeps from the app is not shown: the
+    // volume; then the days too, and so nothing.
+    final day = DateTime.utc(ends.year, ends.month, ends.day).toIso8601String();
+    control.setState('connected', chain: 'relay > tls > direct', account: {'name': 'hemn', 'up': 0, 'down': 0, 'expires': day, 'hide': ['volume']});
+    await tester.pump();
+    expect(find.textContaining('مصرف شده'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.textContaining('روز مانده'), findsOneWidget);
+    control.setState('connected', chain: 'relay > tls > direct', account: {'name': 'hemn', 'up': 0, 'down': 0, 'hide': ['volume', 'days']});
+    await tester.pump();
+    expect(find.byKey(const ValueKey('account')), findsNothing);
 
     control.setState('failed', error: 'no chain could connect: the server refused', refusal: 'used_up');
     await tester.pump();
@@ -743,6 +754,53 @@ void main() {
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
     expect(find.text('Not connected'), findsOneWidget);
+  });
+
+  testWidgets('the names are looked up through the tunnel over UDP (DoU) or plain TCP as well', (tester) async {
+    phone(tester);
+    final (_, state) = await start(tester);
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('DNS'), 300);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('DNS'));
+    await tester.pumpAndSettle();
+    final screen = find.descendant(of: find.byType(SubScreen), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('Cloudflare (DoU)'), 200, scrollable: screen);
+    await tester.pumpAndSettle();
+    expect(find.text('Cloudflare (TCP)'), findsOneWidget);
+    await tester.tap(find.text('Cloudflare (DoU)'));
+    await tester.pumpAndSettle();
+    expect(state.tunnelDns, ['udp://1.1.1.1', 'udp://1.0.0.1']);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Cloudflare (DoU)'), findsOneWidget);
+  });
+
+  testWidgets('the look is the phone\'s, or light or dark as the user chooses, and kept', (tester) async {
+    final (control, state) = await start(tester);
+    ThemeMode mode() => tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode!;
+    expect(mode(), ThemeMode.system);
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    expect(find.text('مثل گوشی'), findsOneWidget);
+    await tester.tap(find.text('ظاهر'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تیره'));
+    await tester.pumpAndSettle();
+    expect(state.appearance, 'dark');
+    expect(mode(), ThemeMode.dark);
+    expect(Theme.of(tester.element(find.text('ظاهر'))).brightness, Brightness.dark);
+    expect(find.text('تیره'), findsOneWidget);
+    final again = AppState(control);
+    await again.load();
+    expect(again.themeMode, ThemeMode.dark);
+    await tester.tap(find.text('ظاهر'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('روشن'));
+    await tester.pumpAndSettle();
+    expect(mode(), ThemeMode.light);
+    expect(Theme.of(tester.element(find.text('ظاهر'))).brightness, Brightness.light);
   });
 
   testWidgets('the routing is one list: the old direct lists become rules, at the end', (tester) async {
@@ -1423,6 +1481,8 @@ void main() {
     await tester.tap(find.text('تنظیمات'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('اشتراک‌گذاری در این شبکه'), 300);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('اشتراک‌گذاری در این شبکه'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Switch));

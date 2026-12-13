@@ -37,6 +37,17 @@ void main() {
     final none = EngineStatus.fromJson({'state': 'connected', 'account': {'name': 'a', 'up': 5, 'down': 5}});
     expect(none.account!.left, isNull);
     expect(none.account!.expires, isNull);
+    expect(none.account!.shown, isTrue);
+    // What the server's operator keeps from the app.
+    final kept = EngineStatus.fromJson({
+      'state': 'connected',
+      'account': {'name': 'a', 'up': 0, 'down': 0, 'expires': '2027-02-01T00:00:00Z', 'hide': ['volume']},
+    }).account!;
+    expect(kept.showsVolume, isFalse);
+    expect(kept.showsDays, isTrue);
+    expect(kept.left, isNull);
+    expect(kept.shown, isTrue);
+    expect(Account.fromJson({'name': 'a', 'hide': ['volume', 'days']}).shown, isFalse);
     // Counts taken from another status keep the account.
     expect(s.withCountsOf(const EngineStatus()).account!.name, 'hemn');
   });

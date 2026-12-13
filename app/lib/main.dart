@@ -116,6 +116,7 @@ class _StarterState extends State<Starter> {
       debugShowCheckedModeBanner: false,
       theme: novraTheme(Brightness.light),
       darkTheme: novraTheme(Brightness.dark),
+      themeMode: state.themeMode,
       locale: state.language.isEmpty ? null : Locale(state.language),
       supportedLocales: S.locales,
       localeResolutionCallback: (system, _) => S.resolve(system),

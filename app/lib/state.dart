@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 import 'control.dart';
 import 'models.dart';
@@ -33,6 +34,15 @@ class AppState extends ChangeNotifier {
 
   /// The language the user chose: "fa", "en", or "" for the phone's.
   String language = '';
+
+  /// The look the user chose: "light", "dark", or "" for the phone's.
+  String appearance = '';
+
+  ThemeMode get themeMode => switch (appearance) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
 
   final List<LogLine> log = [];
   static const _logLimit = 500;
@@ -104,6 +114,7 @@ class AppState extends ChangeNotifier {
   Future<void> load() async {
     _events ??= control.events.listen(_onEvent, onError: (Object _) {});
     language = await control.pref('language') ?? '';
+    appearance = await control.pref('appearance') ?? '';
     appsMode = AppsMode.parse(await control.pref(_appsMode));
     appsChosen = _chosenOf(await control.pref(_appsList));
     await _loadServerPrefs();
@@ -486,6 +497,12 @@ class AppState extends ChangeNotifier {
     language = code;
     notifyListeners();
     await control.setPref('language', code);
+  }
+
+  Future<void> setAppearance(String code) async {
+    appearance = code;
+    notifyListeners();
+    await control.setPref('appearance', code);
   }
 
   void takePendingLink() => pendingLink = null;

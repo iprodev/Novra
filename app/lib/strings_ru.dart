@@ -765,7 +765,7 @@ class SRu extends S {
   @override
   String get dnsOwnHint => 'https://1.1.1.1/dns-query';
   @override
-  String get dnsOwnHelp => 'По одному в строке, по порядку: https://… (DoH), tls://… (DoT) или tcp://…';
+  String get dnsOwnHelp => 'По одному в строке, по порядку: https://… (DoH), tls://… (DoT), tcp://… или udp://… (DoU; по TCP, если путь не несёт UDP)';
   @override
   String get byDefault => 'По умолчанию';
   @override
@@ -906,5 +906,15 @@ class SRu extends S {
   String autoConnecting(String server) => 'Лучший — $server: подключаемся к нему.';
   @override
   String get autoNoneAnswered => 'Ни один сервер этой подписки не ответил.';
+
+
+  @override
+  String get appearance => 'Оформление';
+  @override
+  String get appearanceSystem => 'Как в телефоне';
+  @override
+  String get appearanceLight => 'Светлое';
+  @override
+  String get appearanceDark => 'Тёмное';
 
 }

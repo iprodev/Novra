@@ -528,6 +528,12 @@ abstract class S {
   String autoConnecting(String server);
   String get autoNoneAnswered;
 
+
+  String get appearance;
+  String get appearanceSystem;
+  String get appearanceLight;
+  String get appearanceDark;
+
 }
 
 /// The countries the domestic bypass offers by name, in this order: where
@@ -1351,7 +1357,7 @@ class SEn extends S {
   @override
   String get dnsOwnHint => 'https://1.1.1.1/dns-query';
   @override
-  String get dnsOwnHelp => 'One a line, asked in order: https://… (DoH), tls://… (DoT) or tcp://…';
+  String get dnsOwnHelp => 'One a line, asked in order: https://… (DoH), tls://… (DoT), tcp://… or udp://… (DoU, over TCP where the way carries no UDP)';
   @override
   String get byDefault => 'As it comes';
   @override
@@ -1492,6 +1498,16 @@ class SEn extends S {
   String autoConnecting(String server) => 'The best was $server: connecting to it.';
   @override
   String get autoNoneAnswered => 'No server of this subscription answered.';
+
+
+  @override
+  String get appearance => 'Appearance';
+  @override
+  String get appearanceSystem => 'Like the phone';
+  @override
+  String get appearanceLight => 'Light';
+  @override
+  String get appearanceDark => 'Dark';
 
 }
 
@@ -2219,7 +2235,7 @@ class SFa extends S {
   @override
   String get dnsOwnHint => 'https://1.1.1.1/dns-query';
   @override
-  String get dnsOwnHelp => 'هر خط یکی، به ترتیب پرسیده می‌شوند: https://… (DoH)، tls://… (DoT) یا tcp://…';
+  String get dnsOwnHelp => 'هر خط یکی، به ترتیب پرسیده می‌شوند: https://… (DoH)، tls://… (DoT)، tcp://… یا udp://… (DoU؛ اگر راه UDP نبرد، با TCP)';
   @override
   String get byDefault => 'پیش‌فرض';
   @override
@@ -2360,5 +2376,15 @@ class SFa extends S {
   String autoConnecting(String server) => 'بهترین، $server بود: به آن وصل می‌شود.';
   @override
   String get autoNoneAnswered => 'هیچ سروری از این اشتراک پاسخ نداد.';
+
+
+  @override
+  String get appearance => 'ظاهر';
+  @override
+  String get appearanceSystem => 'مثل گوشی';
+  @override
+  String get appearanceLight => 'روشن';
+  @override
+  String get appearanceDark => 'تیره';
 
 }

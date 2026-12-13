@@ -82,7 +82,7 @@ class HomeScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (status.account != null) _Usage(account: status.account!),
+                    if (status.account?.shown ?? false) _Usage(account: status.account!),
                     Center(
                       child: TextButton(
                         onPressed: () => showModalBottomSheet<void>(
@@ -407,7 +407,7 @@ class _Usage extends StatelessWidget {
     final theme = Theme.of(context);
     final signal = Signal.of(context);
     final left = account.left;
-    final expires = account.expires;
+    final expires = account.showsDays ? account.expires : null;
     String? until;
     if (expires != null) {
       final remaining = expires.difference(DateTime.now());
@@ -426,10 +426,11 @@ class _Usage extends StatelessWidget {
       key: const ValueKey('account'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          left != null ? s.accountLeft(s.amount(left), s.amount(account.quota)) : s.accountUsed(s.amount(account.used)),
-          style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: low ? signal.failure : null),
-        ),
+        if (account.showsVolume)
+          Text(
+            left != null ? s.accountLeft(s.amount(left), s.amount(account.quota)) : s.accountUsed(s.amount(account.used)),
+            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: low ? signal.failure : null),
+          ),
         if (left != null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
