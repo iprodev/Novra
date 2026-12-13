@@ -195,7 +195,13 @@ each, with one button to add one (a link, a QR code by the camera or in a
 picture, or a free WARP). The settings are in three groups: the language
 and the routing; the ways kept to a Novra server; and the advanced (the DNS
 tunnel's resolvers, the experiments), the log, and the version and its
-update. The look is light by day and the night's blue by night, as the
+update. Under the ways kept to a Novra server are also "Connections to the
+server" (1 to 4, 2 unless chosen; `ways.lanes`): each a session over a
+connection of its own, a new connection of an app going on the least busy,
+so that a page does not wait behind a download on the same connection; and
+"Renew connections" (on unless turned off; `ways.renew`): each connection
+replaced by a new one every 20 to 40 minutes, or after 0.5 to 1.5 GB,
+without a break, where the server is NovraServer 0.33 or later. The look is light by day and the night's blue by night, as the
 phone is set.
 
 ## Subscriptions

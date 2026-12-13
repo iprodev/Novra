@@ -510,12 +510,37 @@ class AppState extends ChangeNotifier {
     return n is num && n >= 2 ? n.toInt().clamp(2, 4) : 2;
   }
 
+  /// How many connections, each a session of its own, a way not over DNS
+  /// carries to a server: 2 unless the settings say otherwise.
+  int get waysLanes {
+    final n = (settings['ways'] as Map?)?['lanes'];
+    return n is num && n >= 1 ? n.toInt().clamp(1, 4) : 2;
+  }
+
+  /// Whether the ways' connections are renewed now and then (the
+  /// engine's default), or kept.
+  bool get waysRenew => (settings['ways'] as Map?)?['renew'] != 'off';
+
   /// Sets how a session with a Novra server is carried, from the next
   /// connection. The engine's defaults are left unsaid.
-  Future<void> setWays(String mode, int most) async {
+  Future<void> setWays(String mode, int most) => _setWays(mode: mode, most: most);
+
+  /// Sets how many connections a way carries, from the next connection.
+  Future<void> setLanes(int lanes) => _setWays(lanes: lanes);
+
+  /// Sets whether the ways' connections are renewed now and then.
+  Future<void> setRenew(bool renew) => _setWays(renew: renew);
+
+  Future<void> _setWays({String? mode, int? most, int? lanes, bool? renew}) async {
+    mode ??= waysMode;
+    most ??= waysMost;
+    lanes ??= waysLanes;
+    renew ??= waysRenew;
     final ways = <String, Object?>{};
     if (mode != 'standby') ways['mode'] = mode;
     if (mode != 'one' && most > 2) ways['most'] = most.clamp(2, 4);
+    if (lanes != 2) ways['lanes'] = lanes.clamp(1, 4);
+    if (!renew) ways['renew'] = 'off';
     if (ways.isEmpty) {
       settings.remove('ways');
     } else {

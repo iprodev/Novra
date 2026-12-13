@@ -995,6 +995,44 @@ void main() {
     expect(state.waysMode, 'standby');
   });
 
+  testWidgets('the connections to the server and their renewal are set, the others kept', (tester) async {
+    final (control, state) = await start(tester);
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('راه‌ها به سرور نورا'));
+    await tester.pumpAndSettle();
+    expect(state.waysLanes, 2);
+    expect(state.waysRenew, isTrue);
+    final lanes = find.byType(SegmentedButton<int>).last;
+    await tester.ensureVisible(lanes);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: lanes, matching: find.text('۳')));
+    await tester.pumpAndSettle();
+    expect(control.settings['ways'], {'lanes': 3});
+    final renew = find.widgetWithText(SwitchListTile, 'تازه کردن اتصال‌ها');
+    await tester.ensureVisible(renew);
+    await tester.pumpAndSettle();
+    await tester.tap(renew);
+    await tester.pumpAndSettle();
+    expect(control.settings['ways'], {'lanes': 3, 'renew': 'off'});
+    expect(state.waysRenew, isFalse);
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, 600));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تقسیم'));
+    await tester.pumpAndSettle();
+    expect(control.settings['ways'], {'mode': 'split', 'lanes': 3, 'renew': 'off'});
+    await tester.tap(find.text('آماده'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(lanes);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: lanes, matching: find.text('۲')));
+    await tester.ensureVisible(renew);
+    await tester.pumpAndSettle();
+    await tester.tap(renew);
+    await tester.pumpAndSettle();
+    expect(control.settings.containsKey('ways'), isFalse);
+  });
+
   testWidgets('connection reports are on at first, and turned off and on again', (tester) async {
     final (control, state) = await start(tester);
     await tester.tap(find.text('تنظیمات'));

@@ -386,6 +386,14 @@ class SAr extends S {
   String get waysSplitBody => 'تمر الحركة عبر عدة طرق معًا: أسرع على بعض الشبكات، ولا يتوقف شيء حين يتوقف طريق. يستهلك بطارية أكثر.';
   @override
   String get waysMost => 'كم طريقًا معًا';
+  @override
+  String get lanesTitle => "الاتصالات المتزامنة بالخادم";
+  @override
+  String get lanesBody => "يحمل كلٌّ منها جزءًا مما تفتحه تطبيقاتك، ويذهب كل اتصال جديد إلى أقلها انشغالًا، فلا تنتظر صفحةٌ خلف تنزيل. اتصالات أكثر تعني استهلاكًا أكبر قليلًا للبطارية.";
+  @override
+  String get renewTitle => "تجديد الاتصالات";
+  @override
+  String get renewBody => "يُستبدل كل اتصال باتصال جديد كل نصف ساعة تقريبًا، أو بعد نحو غيغابايت، دون انقطاع: فالاتصال الذي يدوم ساعات أسهل على الرقيب أن يميّزه. يتطلب NovraServer 0.33 أو أحدث.";
 
   @override
   String get dnsHeading => 'نفق DNS';

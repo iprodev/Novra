@@ -397,6 +397,14 @@ class STr extends S {
       'Trafik aynı anda birkaç yoldan gider: bazı ağlarda daha hızlıdır ve bir yol durduğunda hiçbir şey durmaz. Daha fazla pil kullanır.';
   @override
   String get waysMost => 'Aynı anda kaç yol';
+  @override
+  String get lanesTitle => "Sunucuya bağlantılar";
+  @override
+  String get lanesBody => "Her biri uygulamalarının açtıklarının bir kısmını taşır; yeni olan en az meşgul olana gider, böylece bir sayfa bir indirmenin arkasında beklemez. Daha çok bağlantı, biraz daha fazla pil.";
+  @override
+  String get renewTitle => "Bağlantıları yenile";
+  @override
+  String get renewBody => "Her bağlantı yaklaşık yarım saatte bir ya da yaklaşık bir gigabayttan sonra kesintisiz olarak yenisiyle değiştirilir: saatlerce süren bir bağlantıyı sansürcü daha kolay ayırt eder. NovraServer 0.33 veya sonrası gerekir.";
 
   @override
   String get dnsHeading => 'DNS tüneli';

@@ -226,6 +226,10 @@ abstract class S {
   String get waysStandbyBody;
   String get waysSplitBody;
   String get waysMost;
+  String get lanesTitle;
+  String get lanesBody;
+  String get renewTitle;
+  String get renewBody;
 
   // The DNS tunnel's settings
   String get dnsHeading;
@@ -873,6 +877,14 @@ class SEn extends S {
       'The traffic goes over several ways at once: faster on some networks, and nothing stops when one way does. Uses more battery.';
   @override
   String get waysMost => 'How many ways at once';
+  @override
+  String get lanesTitle => "Connections to the server";
+  @override
+  String get lanesBody => "Each carries a share of what your apps open: a new one goes on the least busy, so a page does not wait behind a download. More connections, a little more battery.";
+  @override
+  String get renewTitle => "Renew connections";
+  @override
+  String get renewBody => "Each connection is replaced by a new one every half hour or so, or after about a gigabyte, without a break: one that lasts for hours is easier for a censor to single out. Needs NovraServer 0.33 or later.";
 
   @override
   String get dnsHeading => 'DNS tunnel';
@@ -1455,6 +1467,14 @@ class SFa extends S {
       'ترافیک هم‌زمان روی چند راه می‌رود: در بعضی شبکه‌ها سریع‌تر است، و با از کار افتادن یک راه چیزی نمی‌ایستد. باتری بیشتری مصرف می‌کند.';
   @override
   String get waysMost => 'چند راه هم‌زمان';
+  @override
+  String get lanesTitle => "اتصال‌های هم‌زمان به سرور";
+  @override
+  String get lanesBody => "هر کدام بخشی از آنچه برنامه‌ها باز می‌کنند را می‌برد و هر اتصال تازه روی کم‌کارترینشان می‌رود؛ این‌طوری صفحه‌ای که باز می‌کنید پشت یک دانلود منتظر نمی‌ماند. اتصال بیشتر، کمی باتری بیشتر.";
+  @override
+  String get renewTitle => "تازه کردن اتصال‌ها";
+  @override
+  String get renewBody => "هر اتصال حدود هر نیم ساعت، یا بعد از حدود یک گیگابایت، بی‌وقفه با اتصالی تازه عوض می‌شود: اتصالی که ساعت‌ها بماند را سانسورچی راحت‌تر تشخیص می‌دهد. سرور نورا ۰٫۳۳ یا تازه‌تر لازم است.";
 
   @override
   String get dnsHeading => 'تونل DNS';

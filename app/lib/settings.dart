@@ -139,6 +139,27 @@ class WaysScreen extends StatelessWidget {
                 onSelectionChanged: (chosen) => state.setWays(state.waysMode, chosen.first),
               ),
             ],
+            const SizedBox(height: 24),
+            Text(s.lanesTitle, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 10),
+            SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: [
+                for (final n in const [1, 2, 3, 4]) ButtonSegment(value: n, label: Text(s.number('$n'))),
+              ],
+              selected: {state.waysLanes},
+              onSelectionChanged: (chosen) => state.setLanes(chosen.first),
+            ),
+            const SizedBox(height: 10),
+            Text(s.lanesBody, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 16),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(s.renewTitle),
+              subtitle: Text(s.renewBody),
+              value: state.waysRenew,
+              onChanged: state.setRenew,
+            ),
           ],
         );
       },

@@ -368,6 +368,14 @@ class SZh extends S {
   String get waysSplitBody => '流量同时走多条通道：在某些网络上更快，一条通道停止时也不会中断。更耗电。';
   @override
   String get waysMost => '同时几条通道';
+  @override
+  String get lanesTitle => "到服务器的连接数";
+  @override
+  String get lanesBody => "每条连接承载应用所开内容的一部分：新的连接走最不忙的那条，网页就不必排在下载后面等待。连接越多，耗电略多。";
+  @override
+  String get renewTitle => "定期更换连接";
+  @override
+  String get renewBody => "每条连接大约每半小时，或传输约 1 GB 后，会被新的连接无缝替换：持续数小时的连接更容易被审查者识别。需要 NovraServer 0.33 或更新版本。";
 
   @override
   String get dnsHeading => 'DNS 隧道';
