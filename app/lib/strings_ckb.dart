@@ -16,7 +16,7 @@ const _stages = {
   'reality': 'Reality، وەک ماڵپەڕێکی ڕاستەقینە',
   'cdn': 'WebSocket لە ڕێگەی CDN',
   'quic': 'QUIC بەسەر UDP',
-  'xhttp': 'XHTTP لەسەر HTTP/2',
+  'xhttp': 'XHTTP، وەک داواکاریی وێب',
   'ssh': 'SSH، وەک چوونەژوورەوە لە دوورەوە',
   'dns': 'تونێلی DNS',
   'direct': 'ئەم تۆڕە',
@@ -26,6 +26,7 @@ const _forms = {
   'whole': 'تەوقەکردن بە یەکجار',
   'pieces': 'تەوقەکردن پارچە پارچە',
   'sni': 'ناو لە پارچەی ورددا',
+  'plain': 'بێ TLS',
 };
 
 const _countries = {

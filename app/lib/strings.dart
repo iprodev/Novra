@@ -615,7 +615,7 @@ const _stagesEn = {
   'reality': 'Reality, as a real web site',
   'cdn': 'WebSocket through a CDN',
   'quic': 'QUIC over UDP',
-  'xhttp': 'XHTTP over HTTP/2',
+  'xhttp': 'XHTTP, as web requests',
   'ssh': 'SSH, as a remote login',
   'dns': 'DNS tunnel',
   'direct': 'This network',
@@ -625,6 +625,7 @@ const _formsEn = {
   'whole': 'handshake whole',
   'pieces': 'handshake in pieces',
   'sni': 'name in tiny pieces',
+  'plain': 'without TLS',
 };
 
 const _stagesFa = {
@@ -638,7 +639,7 @@ const _stagesFa = {
   'reality': 'Reality، مثل یک سایت واقعی',
   'cdn': 'وب‌سوکت از راه CDN',
   'quic': 'QUIC روی UDP',
-  'xhttp': 'XHTTP روی HTTP/2',
+  'xhttp': 'XHTTP، مثل درخواست‌های وب',
   'ssh': 'SSH، مثل ورود از راه دور',
   'dns': 'تونل DNS',
   'direct': 'همین شبکه',
@@ -648,6 +649,7 @@ const _formsFa = {
   'whole': 'دست‌دادن یکجا',
   'pieces': 'دست‌دادن تکه‌تکه',
   'sni': 'نام در تکه‌های ریز',
+  'plain': 'بدون TLS',
 };
 
 const _countriesEn = {

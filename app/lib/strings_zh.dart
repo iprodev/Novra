@@ -16,7 +16,7 @@ const _stages = {
   'reality': 'Reality，像一个真实的网站',
   'cdn': '经 CDN 的 WebSocket',
   'quic': '基于 UDP 的 QUIC',
-  'xhttp': '基于 HTTP/2 的 XHTTP',
+  'xhttp': 'XHTTP，作为网页请求',
   'ssh': 'SSH，像远程登录',
   'dns': 'DNS 隧道',
   'direct': '本网络',
@@ -26,6 +26,7 @@ const _forms = {
   'whole': '握手完整发送',
   'pieces': '握手分段发送',
   'sni': '域名拆成小段',
+  'plain': '无 TLS',
 };
 
 const _countries = {

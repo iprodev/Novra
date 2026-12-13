@@ -16,7 +16,7 @@ const _stages = {
   'reality': 'Reality, gerçek bir web sitesi gibi',
   'cdn': 'CDN üzerinden WebSocket',
   'quic': 'UDP üzerinden QUIC',
-  'xhttp': 'HTTP/2 üzerinden XHTTP',
+  'xhttp': 'XHTTP, web istekleri gibi',
   'ssh': 'SSH, uzaktan oturum gibi',
   'dns': 'DNS tüneli',
   'direct': 'Bu ağ',
@@ -26,6 +26,7 @@ const _forms = {
   'whole': 'el sıkışma tek parça',
   'pieces': 'el sıkışma parça parça',
   'sni': 'ad küçük parçalarda',
+  'plain': 'TLS\'siz',
 };
 
 const _countries = {

@@ -16,7 +16,7 @@ const _stages = {
   'reality': 'Reality, как настоящий сайт',
   'cdn': 'WebSocket через CDN',
   'quic': 'QUIC поверх UDP',
-  'xhttp': 'XHTTP поверх HTTP/2',
+  'xhttp': 'XHTTP, как веб-запросы',
   'ssh': 'SSH, как удалённый вход',
   'dns': 'DNS-туннель',
   'direct': 'Эта сеть',
@@ -26,6 +26,7 @@ const _forms = {
   'whole': 'рукопожатие целиком',
   'pieces': 'рукопожатие по частям',
   'sni': 'имя мелкими частями',
+  'plain': 'без TLS',
 };
 
 const _countries = {
