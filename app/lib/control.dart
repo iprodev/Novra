@@ -62,6 +62,22 @@ abstract class Control {
   /// Reads the QR code in a picture the user picks; null when none was
   /// picked, [ControlError.noQr] when none could be read in it.
   Future<String?> qrInPicture();
+
+  /// Saves text in a file the user names where they choose, [name] the
+  /// name offered; false when they went back.
+  Future<bool> saveFile(String name, String text);
+
+  /// The text of a file the user picks; null when none was picked,
+  /// [ControlError.noFiles] where there is nothing to pick one with.
+  Future<String?> openFile();
+
+  /// The device's own IPv4 addresses on the networks other devices can
+  /// reach it on, each with its interface's name: "192.168.1.23 wlan0".
+  Future<List<String>> addresses();
+
+  /// Opens the phone's VPN settings, where Novra can be made the VPN that
+  /// is always on.
+  Future<void> openVpnSettings();
 }
 
 /// An error the control API answered with, or one of the phone's.
@@ -83,6 +99,9 @@ class ControlError implements Exception {
 
   /// The phone has nothing to pick a picture with.
   static const noPictures = -4;
+
+  /// There is nothing to pick a file with.
+  static const noFiles = -5;
   static const notFound = 1;
 
   /// The engine is in no state for this: a search for resolvers runs.
@@ -199,4 +218,16 @@ class PlatformControl implements Control {
 
   @override
   Future<String?> qrInPicture() => _invoke<String>('qr.picture');
+
+  @override
+  Future<bool> saveFile(String name, String text) async => await _invoke<bool>('file.save', {'name': name, 'text': text}) ?? false;
+
+  @override
+  Future<String?> openFile() => _invoke<String>('file.open');
+
+  @override
+  Future<List<String>> addresses() async => [for (final a in jsonDecode(await _invoke<String>('net.addresses') ?? '[]') as List) '$a'];
+
+  @override
+  Future<void> openVpnSettings() => _invoke<void>('vpn.settings');
 }

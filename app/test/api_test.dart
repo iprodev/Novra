@@ -60,6 +60,14 @@ class _Recorded implements Control {
   Future<String?> scanQr(String prompt) async => null;
   @override
   Future<String?> qrInPicture() async => null;
+  @override
+  Future<bool> saveFile(String name, String text) async => true;
+  @override
+  Future<String?> openFile() async => null;
+  @override
+  Future<List<String>> addresses() async => const [];
+  @override
+  Future<void> openVpnSettings() async {}
 }
 
 void main() {

@@ -9,9 +9,13 @@ import 'models.dart';
 import 'platform.dart';
 import 'state.dart';
 import 'strings.dart';
+import 'subscription.dart';
+import 'theme.dart';
 import 'ui.dart';
 
-/// The servers: which one the ring connects with, and how to add one.
+/// The servers: those added by hand, and those of each subscription in a
+/// group of their own with what the page says of the account; which one
+/// the ring connects with, how long each takes, and how to add one.
 class ProfilesScreen extends StatelessWidget {
   const ProfilesScreen({super.key, required this.state});
 
@@ -19,48 +23,280 @@ class ProfilesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final s = S.of(context);
+        final theme = Theme.of(context);
+        final empty = state.profiles.isEmpty;
+        final local = state.localProfiles;
+        final groups = state.subscriptionGroups;
+        final pinging = state.pinging.isNotEmpty;
+        final timedOut = state.timedOut;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(s.servers),
+            actions: [
+              if (!empty)
+                IconButton(
+                  tooltip: s.pingAll,
+                  onPressed: pinging ? null : () => _pingAll(context),
+                  icon: pinging
+                      ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.network_check),
+                ),
+              if (!empty)
+                PopupMenuButton<String>(
+                  tooltip: s.more,
+                  onSelected: (action) async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    switch (action) {
+                      case 'added' || 'name' || 'ping':
+                        await state.setSortBy(action);
+                      case 'update':
+                        final changed = await state.updateSubscriptions();
+                        messenger.showSnackBar(SnackBar(content: Text(changed > 0 ? s.subscriptionChanged : s.subscriptionSame)));
+                      case 'timed-out':
+                        if (context.mounted) await _deleteTimedOut(context);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(enabled: false, height: 32, child: Text(s.sortBy, style: theme.textTheme.labelMedium)),
+                    for (final (by, label) in [('added', s.sortAdded), ('name', s.sortName), ('ping', s.sortPing)])
+                      CheckedPopupMenuItem(value: by, checked: state.sortBy == by, child: Text(label)),
+                    const PopupMenuDivider(),
+                    if (groups.isNotEmpty) PopupMenuItem(value: 'update', child: Text(s.updateSubscriptions)),
+                    PopupMenuItem(value: 'timed-out', enabled: timedOut.isNotEmpty, child: Text(s.deleteTimedOut)),
+                  ],
+                ),
+            ],
+          ),
+          body: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: empty
+                      ? Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(s.noProfilesTitle, style: theme.textTheme.headlineSmall),
+                              const SizedBox(height: 8),
+                              Text(s.noProfilesBody, style: theme.textTheme.bodyMedium),
+                            ],
+                          ),
+                        )
+                      : ListView(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                          children: [
+                            if (local.isNotEmpty) ...[
+                              _LocalGroup(state: state, profiles: local),
+                              const SizedBox(height: 16),
+                            ],
+                            for (final group in groups) ...[
+                              _SubscriptionCard(state: state, group: group),
+                              const SizedBox(height: 16),
+                            ],
+                            Padding(
+                              padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 8, 0),
+                              child: Text(s.serversHint, style: theme.textTheme.bodySmall),
+                            ),
+                          ],
+                        ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  child: FilledButton.icon(
+                    onPressed: () => showAddSheet(context, state),
+                    icon: const Icon(Icons.add),
+                    label: Text(s.addServer),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _pingAll(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await state.ping();
+    } on ControlError catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+    if (state.timedOut.isNotEmpty && context.mounted) await _deleteTimedOut(context);
+  }
+
+  /// Offers to delete the servers the last ping found no answer through.
+  Future<void> _deleteTimedOut(BuildContext context) async {
+    final ids = state.timedOut;
+    if (ids.isEmpty) return;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final s = S.of(context);
+        return AlertDialog(
+          content: Text(s.deleteTimedOutQuestion(ids.length)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(s.cancel)),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(s.delete)),
+          ],
+        );
+      },
+    );
+    if (sure == true) await state.deleteProfiles(ids);
+  }
+}
+
+/// The servers added by hand: a link, a QR code, a WARP.
+class _LocalGroup extends StatelessWidget {
+  const _LocalGroup({required this.state, required this.profiles});
+
+  final AppState state;
+  final List<ProfileSummary> profiles;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final open = !state.closed.contains('');
+    return Group(
+      children: [
+        _GroupHead(
+          title: s.localProfiles,
+          line: s.serversCount(profiles.length),
+          open: open,
+          onTap: () => state.toggleGroup(''),
+        ),
+        if (open) for (final p in profiles) _ProfileTile(state: state, profile: p),
+      ],
+    );
+  }
+}
+
+/// A subscription: its name, what its page says of the account, and its
+/// servers, which can be folded away; its settings behind a button.
+class _SubscriptionCard extends StatelessWidget {
+  const _SubscriptionCard({required this.state, required this.group});
+
+  final AppState state;
+  final SubscriptionGroup group;
+
+  @override
+  Widget build(BuildContext context) {
     final s = S.of(context);
     final theme = Theme.of(context);
-    final empty = state.profiles.isEmpty;
-    return Scaffold(
-      appBar: AppBar(title: Text(s.servers)),
-      body: SafeArea(
+    final scheme = theme.colorScheme;
+    final page = group.page;
+    final open = !state.closed.contains(page.url);
+    final left = page.left;
+    final expires = page.expires;
+    final now = DateTime.now();
+    final usage = [
+      if (left != null) s.accountLeft(s.amount(left), s.amount(page.total)) else if (page.used > 0) s.accountUsed(s.amount(page.used)),
+      if (expires != null)
+        expires.isAfter(now) ? s.accountUntil(s.date(expires.toLocal()), expires.difference(now).inDays) : s.accountEnded,
+    ].join(s.listSeparator);
+    final fetched = page.fetched;
+    final line = [
+      s.serversCount(group.profiles.length),
+      if (fetched != null) s.updatedAgo(now.difference(fetched)),
+    ].join(s.listSeparator);
+    return Group(
+      children: [
+        _GroupHead(
+          title: page.shown,
+          line: line,
+          open: open,
+          onTap: () => state.toggleGroup(page.url),
+          trailing: IconButton(
+            tooltip: s.editSubscription,
+            icon: Icon(Icons.edit_outlined, color: scheme.onSurfaceVariant),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => SubscriptionScreen(state: state, url: page.url)),
+            ),
+          ),
+          below: usage.isEmpty
+              ? null
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(usage, style: theme.textTheme.bodySmall),
+                    if (left != null) ...[
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: LinearProgressIndicator(
+                          value: page.total > 0 ? (page.used / page.total).clamp(0.0, 1.0) : 0,
+                          minHeight: 4,
+                          backgroundColor: scheme.surfaceContainerHighest,
+                          color: left == 0 ? scheme.error : scheme.primary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+        ),
+        if (open) for (final p in group.profiles) _ProfileTile(state: state, profile: p),
+      ],
+    );
+  }
+}
+
+/// The head of a group of servers: its name, a line on it, and whether
+/// its servers show; a tap folds them away or opens them.
+class _GroupHead extends StatelessWidget {
+  const _GroupHead({required this.title, required this.line, required this.open, required this.onTap, this.trailing, this.below});
+
+  final String title;
+  final String line;
+  final bool open;
+  final VoidCallback onTap;
+  final Widget? trailing;
+  final Widget? below;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: empty
-                  ? Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(s.noProfilesTitle, style: theme.textTheme.headlineSmall),
-                          const SizedBox(height: 8),
-                          Text(s.noProfilesBody, style: theme.textTheme.bodyMedium),
-                        ],
-                      ),
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                      children: [
-                        Group(children: [for (final p in state.profiles) _ProfileTile(state: state, profile: p)]),
-                        Padding(
-                          padding: const EdgeInsetsDirectional.fromSTEB(8, 12, 8, 0),
-                          child: Text(s.serversHint, style: theme.textTheme.bodySmall),
-                        ),
-                      ],
-                    ),
+            Row(
+              children: [
+                AnimatedRotation(
+                  turns: open ? 0 : -0.25,
+                  duration: const Duration(milliseconds: 150),
+                  child: Icon(Icons.expand_more, color: scheme.onSurfaceVariant),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
+                      Text(line, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
+                ?trailing,
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: FilledButton.icon(
-                onPressed: () => showAddSheet(context, state),
-                icon: const Icon(Icons.add),
-                label: Text(s.addServer),
+            if (below != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(32, 8, 12, 0),
+                child: below,
               ),
-            ),
           ],
         ),
       ),
@@ -144,54 +380,64 @@ class _ProfileTile extends StatelessWidget {
     final account = inUse ? state.status.account : null;
     final left = account?.left;
     final line = [
+      if (profile.servers.isNotEmpty) serversLine(s, profile.servers),
       s.waysCount(ways),
       if (left != null) s.leftShort(s.amount(left)),
     ].join(s.listSeparator);
     final menu = PopupMenuButton<String>(
-        onSelected: (action) async {
-          final messenger = ScaffoldMessenger.of(context);
-          if (action == 'copy') {
-            final link = await state.linkOf(profile.id);
-            await Clipboard.setData(ClipboardData(text: link));
-            messenger.showSnackBar(SnackBar(content: Text('${s.linkCopied}. ${s.linkIsSecret}')));
-          } else if (action == 'qr' && context.mounted) {
-            await showQrDialog(context, state, profile);
-          } else if (action == 'search' && context.mounted) {
-            await showSearchDialog(context, state, profile);
-          } else if (action == 'order' && context.mounted) {
-            await showOrderDialog(context, state, profile);
-          } else if (action == 'refresh') {
-            try {
-              final changed = await state.refreshSubscription(profile.id);
-              messenger.showSnackBar(SnackBar(content: Text(changed ? s.subscriptionChanged : s.subscriptionSame)));
-            } on ControlError catch (e) {
-              messenger.showSnackBar(SnackBar(content: Text(e.message)));
-            }
-          } else if (action == 'delete' && context.mounted) {
-            final sure = await showDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                content: Text(s.deleteQuestion(profile.name.isEmpty ? profile.id : profile.name)),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(context, false), child: Text(s.cancel)),
-                  TextButton(onPressed: () => Navigator.pop(context, true), child: Text(s.delete)),
-                ],
-              ),
-            );
-            if (sure == true) await state.delete(profile.id);
+      tooltip: s.more,
+      icon: Icon(Icons.info_outline, color: scheme.onSurfaceVariant),
+      onSelected: (action) async {
+        final messenger = ScaffoldMessenger.of(context);
+        if (action == 'ping') {
+          try {
+            await state.ping([profile.id]);
+          } on ControlError catch (e) {
+            messenger.showSnackBar(SnackBar(content: Text(e.message)));
           }
-        },
-        itemBuilder: (context) => [
-          PopupMenuItem(value: 'copy', child: Text(s.copyLink)),
-          PopupMenuItem(value: 'qr', child: Text(s.showQr)),
-          if (AppState.hasDnsTunnel(profile)) PopupMenuItem(value: 'search', child: Text(s.findResolvers)),
-          if (profile.subscription.isNotEmpty) PopupMenuItem(value: 'refresh', child: Text(s.updateFromSubscription)),
-          if (profile.chains.length > 1) PopupMenuItem(value: 'order', child: Text(s.orderOfWays)),
-          PopupMenuItem(value: 'delete', enabled: !inUse, child: Text(s.delete)),
-        ],
+        } else if (action == 'copy') {
+          final link = await state.linkOf(profile.id);
+          await Clipboard.setData(ClipboardData(text: link));
+          messenger.showSnackBar(SnackBar(content: Text('${s.linkCopied}. ${s.linkIsSecret}')));
+        } else if (action == 'qr' && context.mounted) {
+          await showQrDialog(context, state, profile);
+        } else if (action == 'search' && context.mounted) {
+          await showSearchDialog(context, state, profile);
+        } else if (action == 'order' && context.mounted) {
+          await showOrderDialog(context, state, profile);
+        } else if (action == 'refresh') {
+          try {
+            final changed = await state.refreshSubscription(profile.id);
+            messenger.showSnackBar(SnackBar(content: Text(changed ? s.subscriptionChanged : s.subscriptionSame)));
+          } on ControlError catch (e) {
+            messenger.showSnackBar(SnackBar(content: Text(e.message)));
+          }
+        } else if (action == 'delete' && context.mounted) {
+          final sure = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              content: Text(s.deleteQuestion(profile.shown)),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(context, false), child: Text(s.cancel)),
+                TextButton(onPressed: () => Navigator.pop(context, true), child: Text(s.delete)),
+              ],
+            ),
+          );
+          if (sure == true) await state.delete(profile.id);
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(value: 'ping', enabled: !state.pinging.contains(profile.id), child: Text(s.ping)),
+        PopupMenuItem(value: 'copy', child: Text(s.copyLink)),
+        PopupMenuItem(value: 'qr', child: Text(s.showQr)),
+        if (AppState.hasDnsTunnel(profile)) PopupMenuItem(value: 'search', child: Text(s.findResolvers)),
+        if (profile.subscription.isNotEmpty) PopupMenuItem(value: 'refresh', child: Text(s.updateFromSubscription)),
+        if (profile.chains.length > 1) PopupMenuItem(value: 'order', child: Text(s.orderOfWays)),
+        PopupMenuItem(value: 'delete', enabled: !inUse, child: Text(s.delete)),
+      ],
     );
     return GroupTile(
-      title: profile.name.isEmpty ? profile.id : profile.name,
+      title: profile.shown,
       strong: true,
       subtitle: line,
       leading: chosen
@@ -203,8 +449,66 @@ class _ProfileTile extends StatelessWidget {
               decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: scheme.outline, width: 2)),
               child: const SizedBox.square(dimension: 24),
             ),
-      trailing: menu,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _Ping(state: state, id: profile.id),
+          menu,
+        ],
+      ),
       onTap: () => state.switchTo(profile.id),
+    );
+  }
+}
+
+/// The servers a profile reaches, as a line: two at most, and how many
+/// more. Each name is set apart as written left to right, so that a line
+/// in a language written right to left keeps them whole.
+String serversLine(S s, List<String> servers) {
+  String apart(String name) => '\u2066$name\u2069';
+  final shown = servers.take(2).map(apart).join(s.listSeparator);
+  return servers.length <= 2 ? shown : '$shown +${s.number('${servers.length - 2}')}';
+}
+
+/// How long the last ping of a profile took, green; or why it found no
+/// answer, red; or that it is being pinged.
+class _Ping extends StatelessWidget {
+  const _Ping({required this.state, required this.id});
+
+  final AppState state;
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final signal = Signal.of(context);
+    if (state.pinging.contains(id)) {
+      return const Padding(
+        padding: EdgeInsetsDirectional.only(start: 8, end: 4),
+        child: SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+    final r = state.pings[id];
+    if (r == null) return const SizedBox.shrink();
+    final (text, color) = switch (r.reason) {
+      _ when r.answered => (s.milliseconds(r.ms), signal.connectedText),
+      'timeout' => (s.pingTimeout, scheme.error),
+      'in_use' => (s.pingInUse, scheme.onSurfaceVariant),
+      'no_way' => (s.pingNoWay, scheme.onSurfaceVariant),
+      _ => (s.pingFailed, scheme.error),
+    };
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 8),
+      child: Tooltip(
+        message: r.error,
+        child: Text(
+          text,
+          textDirection: r.answered ? TextDirection.ltr : null,
+          style: theme.textTheme.labelMedium?.copyWith(color: color, fontFeatures: const [FontFeature.tabularFigures()]),
+        ),
+      ),
     );
   }
 }

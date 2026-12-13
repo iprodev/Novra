@@ -243,5 +243,116 @@ void main() {
       await again.load();
       expect(again.language, 'en');
     });
+
+    test('a subscription is a group: its servers under its name, what is left, and what the user asks of it', () async {
+      await state.importLink('novra://home');
+      const url = 'https://panel.example/sub/token#pin=00';
+      await state.importLink(url);
+      expect([for (final p in state.localProfiles) p.id], ['home']);
+      final groups = state.subscriptionGroups;
+      expect(groups, hasLength(1));
+      final page = groups.single.page;
+      expect([for (final p in groups.single.profiles) p.id], ['novra-c1', 'novra-c1-de']);
+      expect(page.title, 'Novra');
+      expect(page.shown, 'Novra');
+      expect(page.total, 10737418240);
+      expect(page.left, 10737418240 - 4294967296);
+      expect(page.everyHours, 6);
+      expect(groups.single.profiles.last.servers, ['de.example.com']);
+
+      await state.setSubscription(url, name: 'Mine', hours: 12);
+      expect(control.subscriptionAsked, {'url': url, 'name': 'Mine', 'hours': 12});
+      expect(state.subscriptionGroups.single.page.shown, 'Mine');
+      expect(state.subscriptionGroups.single.page.hours, 12);
+      // What is not changed is not sent.
+      await state.setSubscription(url, newUrl: url);
+      expect(control.subscriptionAsked, {'url': url});
+
+      await state.deleteSubscription(url);
+      expect(state.subscriptionGroups, isEmpty);
+      expect([for (final p in state.profiles) p.id], ['home']);
+    });
+
+    test('servers are pinged, sorted by it, and those without an answer offered for deletion', () async {
+      await state.importLink('novra://home');
+      await state.importLink('novra://far');
+      await state.importLink('novra://slow');
+      control.pingAnswers['far'] = {'id': 'far', 'reason': 'timeout', 'error': 'context deadline exceeded'};
+      control.pingAnswers['slow'] = {'id': 'slow', 'ms': 900};
+      await state.setPing(seconds: 3, parallel: 2);
+      await state.ping();
+      expect(control.pingAsked, {'ids': ['home', 'far', 'slow'], 'timeout_ms': 3000, 'parallel': 2});
+      expect(state.pings['home']?.ms, 120);
+      expect(state.pings['far']?.answered, isFalse);
+      expect(state.timedOut, ['far']);
+      await state.setSortBy('ping');
+      expect([for (final p in state.localProfiles) p.id], ['home', 'slow', 'far']);
+      await state.setSortBy('name');
+      expect([for (final p in state.localProfiles) p.id], ['far', 'home', 'slow']);
+      expect(control.prefs['servers.sort'], 'name');
+      await state.deleteProfiles(state.timedOut);
+      expect([for (final p in state.profiles) p.id], ['home', 'slow']);
+    });
+
+    test('the tunnel is shared with a name and password, and no longer', () async {
+      await state.setSharing(true);
+      final socks5 = (control.settings['socks5'] as Map).cast<String, Object?>();
+      final http = (control.settings['http'] as Map).cast<String, Object?>();
+      expect(socks5['listen'], '0.0.0.0:10808');
+      expect(http['listen'], '0.0.0.0:10809');
+      expect(socks5['username'], 'novra');
+      expect('${socks5['password']}', hasLength(12));
+      expect(http['password'], socks5['password']);
+      expect(state.sharing, isTrue);
+      final was = state.sharePassword;
+      await state.setSharing(true);
+      expect(state.sharePassword, was);
+      await state.setSharing(true, newPassword: true);
+      expect(state.sharePassword, isNot(was));
+      await state.setSharing(false);
+      expect(state.sharing, isFalse);
+      expect(control.settings.containsKey('http'), isFalse);
+    });
+
+    test('the device: IPv4 alone, the tunnel kept while switching, its DNS; and put back', () async {
+      expect(state.ipv4Only, isFalse);
+      expect(state.keepsTunnel, isTrue);
+      await state.setIpv4Only(true);
+      await state.setKeepsTunnel(false);
+      await state.setTunnelDns(['tls://1.1.1.1']);
+      final tun = (control.settings['tun'] as Map).cast<String, Object?>();
+      expect(tun['ipv4_only'], isTrue);
+      expect(tun['close_on_switch'], isTrue);
+      expect(tun['dns'], ['tls://1.1.1.1']);
+      expect(tun['enabled'], isTrue);
+      await state.setKeepsTunnel(true);
+      expect((control.settings['tun'] as Map).containsKey('close_on_switch'), isFalse);
+      await state.resetDns();
+      expect((control.settings['tun'] as Map).containsKey('dns'), isFalse);
+      await state.resetGeo();
+      expect(control.geoReset, isTrue);
+    });
+
+    test('subscriptions are fetched by the name asked for, and on opening when asked', () async {
+      await state.setSubscriptions(onOpen: true, agent: ' v2rayNG/1.10.0 ');
+      expect(control.settings['subscriptions'], {'on_open': true, 'user_agent': 'v2rayNG/1.10.0'});
+      expect(state.updateOnOpen, isTrue);
+      await state.setSubscriptions(onOpen: false, agent: '');
+      expect(control.settings.containsKey('subscriptions'), isFalse);
+    });
+
+    test('a backup is saved, and taken beside the servers or in their place', () async {
+      expect(await state.exportBackup(), isTrue);
+      final name = control.saved.keys.single;
+      expect(name, startsWith('novra-backup-'));
+      expect(control.saved[name], contains('"novra_backup": 1'));
+      await state.importLink('novra://other');
+      final n = await state.importBackup(control.saved[name]!, replace: true);
+      expect(n, 4);
+      expect(control.backupAsked?['replace'], isTrue);
+      expect(state.profiles.map((p) => p.id), isNot(contains('other')));
+      await expectLater(state.importBackup('{"a": 1}', replace: false), throwsA(isA<ControlError>()));
+      await expectLater(state.importBackup('not json', replace: false), throwsA(isA<ControlError>()));
+    });
   });
 }

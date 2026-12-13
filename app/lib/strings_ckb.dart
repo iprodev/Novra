@@ -662,4 +662,246 @@ class SCkb extends S {
   String get noProfile => 'هێشتا ڕاژەکار نییە';
   @override
   String get listSeparator => '، ';
+
+  @override
+  String get localProfiles => 'لێرە زیادکراو';
+  @override
+  String serversCount(int n) => '${number('$n')} ڕاژەکار';
+  @override
+  String updatedAgo(Duration d) => d.inMinutes < 1 ? 'ئێستا نوێکرایەوە' : d.inMinutes < 60 ? '${number('${d.inMinutes}')} خولەک لەمەوبەر نوێکرایەوە' : d.inHours < 48 ? '${number('${d.inHours}')} کاتژمێر لەمەوبەر نوێکرایەوە' : '${number('${d.inDays}')} ڕۆژ لەمەوبەر نوێکرایەوە';
+  @override
+  String get pingAll => 'پینگی هەموو ڕاژەکارەکان';
+  @override
+  String get ping => 'پینگ';
+  @override
+  String milliseconds(int ms) => '$ms ms';
+  @override
+  String get pingTimeout => 'بێ وەڵام';
+  @override
+  String get pingInUse => 'لە بەکارهێناندایە';
+  @override
+  String get pingNoWay => 'هیچ ڕێگایەک هەڵنەکراوە';
+  @override
+  String get pingFailed => 'سەرنەکەوت';
+  @override
+  String get sortBy => 'ڕیزکردن بەپێی';
+  @override
+  String get sortAdded => 'بەپێی زیادکردن';
+  @override
+  String get sortName => 'ناو';
+  @override
+  String get sortPing => 'پینگ';
+  @override
+  String get updateSubscriptions => 'نوێکردنەوەی هەموو ئابوونەکان';
+  @override
+  String get deleteTimedOut => 'سڕینەوەی ڕاژەکارە بێ وەڵامەکان';
+  @override
+  String deleteTimedOutQuestion(int n) => '${number('$n')} ڕاژەکار لە کاتی خۆیدا وەڵامیان نەدایەوە. بسڕدرێنەوە؟';
+  @override
+  String get editSubscription => 'ڕێکخستنی ئابوونە';
+  @override
+  String get subscriptionName => 'ناو';
+  @override
+  String get subscriptionNameHelp => 'ئارەزوومەندانە: ئەگەر بەتاڵ بێت، ئەو ناوەی دابینکەر دەیدات یان ناونیشانەکەی.';
+  @override
+  String get subscriptionAddress => 'ناونیشان (URL)';
+  @override
+  String get autoUpdate => 'نوێکردنەوەی خۆکار';
+  @override
+  String get autoUpdateOff => 'کوژاوە';
+  @override
+  String get autoUpdateFromPanel => 'وەک دابینکەر دەڵێت';
+  @override
+  String autoUpdateFromPanelEvery(String every) => 'وەک دابینکەر دەڵێت ($every)';
+  @override
+  String everyHours(int n) => 'هەر ${number('$n')} کاتژمێر';
+  @override
+  String get updateNow => 'ئێستا نوێ بکەرەوە';
+  @override
+  String get deleteSubscription => 'سڕینەوەی ئابوونە';
+  @override
+  String deleteSubscriptionQuestion(String name, int n) => '$name و ${serversCount(n)}ەکەی بسڕدرێنەوە؟';
+  @override
+  String get subscriptionGone => 'ئەم ئابوونەیە ئیتر لێرە نییە.';
+  @override
+  String get badPage => 'ئەمە ناونیشان نییە: بە https:// دەست پێ دەکات';
+  @override
+  String connectedOver(String way) => 'پەیوەستە لە ڕێگای $way';
+  @override
+  String get exitAddress => 'لە کوێوە دەردەچیت';
+  @override
+  String get askingAddress => 'پرسیار دەکرێت لە کوێوە دەردەچیت…';
+  @override
+  String get addressUnknown => 'نەتوانرا بپرسرێت لە کوێوە دەردەچیت.';
+  @override
+  String get addressNetwork => 'تۆڕ';
+  @override
+  String get addressCountry => 'وڵات';
+  @override
+  String get addressPlace => 'شار';
+  @override
+  String get addressCoordinates => 'پانی و درێژی';
+  @override
+  String get geoFiles => 'لیستە جوگرافییەکان';
+  @override
+  String get geoFilesSummary => 'ماڵپەڕ و ناونیشانەکانی هەر وڵاتێک، بۆ یاساکان';
+  @override
+  String get geoFilesBody => 'یاساکان ماڵپەڕ و ناونیشانەکانی وڵاتێک و لیستی وەک ڕیکلام لەم دوو فایلەوە دەناسن. Novra لەگەڵیاندا دێت؛ ئەگەر دووبارە دابەزێنرێن نوێترن.';
+  @override
+  String get geoSites => 'ماڵپەڕەکان (geosite)';
+  @override
+  String get geoAddresses => 'ناونیشانەکان (geoip)';
+  @override
+  String get geoBuiltIn => 'لەگەڵ ئەپەکەدا';
+  @override
+  String geoDownloaded(String date) => 'دابەزێنراوە $date';
+  @override
+  String geoLists(int n) => '${number('$n')} لیست';
+  @override
+  String get geoUpdateBoth => 'دابەزاندنەوەی هەردووکیان';
+  @override
+  String get geoNext => 'لە کاتی پەیوەستبووندا لە ڕێگای تونێلەوە، ئەگینا ڕاستەوخۆ. یاساکان لە پەیوەندیی داهاتووەوە دەیانخوێننەوە.';
+  @override
+  String get tunnelDns => 'DNS';
+  @override
+  String get tunnelDnsBody => 'ئەو شوێنەی ناوەکانی ئەپەکان دەیپرسن لێی دەپرسرێن، لە ڕێگای تونێلەوە: بە HTTPS (DoH) یان TLS (DoT)، بۆ ئەوەی کەس لە ڕێگادا نەیانخوێنێتەوە.';
+  @override
+  String get dnsOwn => 'هی خۆت';
+  @override
+  String get dnsOwnHint => 'https://1.1.1.1/dns-query';
+  @override
+  String get dnsOwnHelp => 'هەر هێڵێک یەکێک، بە ڕیز دەپرسرێن: https://… (DoH)، tls://… (DoT) یان tcp://…';
+  @override
+  String get byDefault => 'بنەڕەت';
+  @override
+  String get ipVersion => 'وەشانی IP';
+  @override
+  String get ipv4And6 => 'IPv4 و IPv6';
+  @override
+  String get ipv4Only => 'تەنها IPv4';
+  @override
+  String get ipv4OnlyBody => 'بۆ ڕاژەکاری بێ IPv6 و ئەو ئەپانەی باش لەگەڵیدا کار ناکەن. IPv6 لە ناو تونێلدا ڕادەگیرێت بۆ ئەوەی بە دەوریدا نەڕوات.';
+  @override
+  String get keepTunnel => 'هێشتنەوەی تونێل لە کاتی گۆڕیندا';
+  @override
+  String get keepTunnelBody => 'تا ڕاژەکارێکی تر پەیوەست دەبێت، هیچ لە دەرەوەی تونێلەوە ناڕوات.';
+  @override
+  String get alwaysOn => 'VPNی هەمیشە هەڵکراو';
+  @override
+  String get alwaysOnBody => 'ڕێکخستنەکانی VPNی مۆبایل، بۆ هەمیشە هەڵکراوی Novra و بەستنی ئەوەی بەبێ ئەو دەڕوات';
+  @override
+  String get pingSettings => 'پینگ';
+  @override
+  String secondsShort(int n) => '${number('$n')} چرکە';
+  @override
+  String get pingBody => 'پینگ لە ڕێگای هەر ڕاژەکارێکەوە پەڕەیەکی بچووک دەخوازێت، وەک پەیوەستبوون، و دەڵێت وەڵامەکە چەندی خایاند.';
+  @override
+  String get pingWait => 'زۆرترین چاوەڕوانی';
+  @override
+  String get pingTogether => 'ڕاژەکار لە یەک کاتدا';
+  @override
+  String get pingPage => 'پەڕەی داواکراو';
+  @override
+  String get pingPageHelp => 'بەتاڵ: پەڕەیەک کە بۆ ئەمە دروستکراوە و هیچ ناگەڕێنێتەوە.';
+  @override
+  String get subscriptionsSettings => 'ئابوونەکان';
+  @override
+  String get subscriptionsSettingsSummary => 'نوێکردنەوەیان، و ئەپەکە چ ناوێک بە خۆی دەدات';
+  @override
+  String get updateOnOpen => 'نوێکردنەوە لە کاتی کردنەوەی ئەپەکەدا';
+  @override
+  String get updateOnOpenBody => 'هەموو ئابوونەیەک هەر جارێک Novra دەکرێتەوە دووبارە وەردەگیرێتەوە، جگە لە ماوەی خۆی.';
+  @override
+  String get userAgent => 'ئەو ناوەی ئەپەکە دەیدات (User-Agent)';
+  @override
+  String get userAgentBody => 'هەندێک دابینکەر بەپێی ئەو ئەپەی دەپرسێت شت دەدەن. پانێڵی خودی Novra پێویستی بە ناوێکی تر نییە.';
+  @override
+  String get userAgentOwn => 'ناوێکی تر';
+  @override
+  String get share => 'هاوبەشکردن لەم تۆڕەدا';
+  @override
+  String get shareBody => 'ئامێرەکانی تر لەسەر ئەم وای‌فایە یان هۆتسپۆتی ئەم مۆبایلە دەتوانن بەم پرۆکسیانە و بەو ناو و وشەی نهێنییەی خوارەوە بە تونێلدا بڕۆن.';
+  @override
+  String get shareWhere => 'لە ئامێرەکەی تردا دابنێ';
+  @override
+  String get shareNoNetwork => 'ئەم مۆبایلە لەسەر هیچ وای‌فایەک نییە و هۆتسپۆتیش ناکات.';
+  @override
+  String get shareNext => 'لە پەیوەندیی داهاتوودا جێبەجێ دەکرێت.';
+  @override
+  String get newPassword => 'دروستکردنی وشەی نهێنیی نوێ';
+  @override
+  String get userName => 'ناوی بەکارهێنەر';
+  @override
+  String get password => 'وشەی نهێنی';
+  @override
+  String get copied => 'کۆپی کرا';
+  @override
+  String get on => 'هەڵکراو';
+  @override
+  String get backup => 'پاشەکەوت';
+  @override
+  String get backupSummary => 'ڕاژەکار و ڕێکخستنەکان، لە فایلێکدا';
+  @override
+  String get backupBody => 'پاشەکەوتەکە هەموو ڕاژەکارێک، ئەو ئابوونانەی لێیەوە هاتوون و ڕێکخستنەکان لەخۆ دەگرێت: بۆ هەڵگرتن یان بردن بۆ مۆبایلێکی تر.';
+  @override
+  String get exportBackup => 'پاشەکەوتکردنی پاشەکەوت';
+  @override
+  String get importBackup => 'گەڕاندنەوەی پاشەکەوت';
+  @override
+  String get backupBeside => 'لە تەنیشت ڕاژەکارەکانی ئێرە';
+  @override
+  String get backupInPlace => 'لە جیاتی ڕاژەکارەکانی ئێرە';
+  @override
+  String get backupSaved => 'پاشەکەوتەکە پاشەکەوت کرا.';
+  @override
+  String backupTaken(int n) => 'گەڕێندرایەوە: ${serversCount(n)}.';
+  @override
+  String get backupSecret => 'پاشەکەوتەکە وەک لینکەکان کلیلی ڕاژەکارەکانی تێدایە: لای خۆت بیهێڵەوە.';
+  @override
+  String get savedInDownloads => 'لە بوخچەی داگرتنەکاندا';
+  @override
+  String get noFiles => 'لێرە هیچ ڕێگایەک بۆ هەڵبژاردنی فایل نییە.';
+  @override
+  String get reset => 'ڕێکخستنەوە';
+  @override
+  String get resetBody => 'هەر یەکێکیان بە جیا بگەڕێنەوە بۆ دۆخی یەکەم.';
+  @override
+  String get resetServers => 'سڕینەوەی هەموو ڕاژەکارەکان';
+  @override
+  String get resetServersBody => 'و ئابوونەکان؛ ئەوەی لە بەکارهێناندایە دەمێنێتەوە';
+  @override
+  String get resetServersQuestion => 'هەموو ڕاژەکار و ئابوونەکان بسڕدرێنەوە؟';
+  @override
+  String get resetRouting => 'یاساکانی ڕێڕەوکردن';
+  @override
+  String get resetRoutingBody => 'وەک دامەزراندنێکی نوێ';
+  @override
+  String get resetRoutingQuestion => 'یاساکانی ڕێڕەوکردن بگەڕێنەوە بۆ دۆخی یەکەم؟';
+  @override
+  String get resetGeo => 'لیستە جوگرافییەکان';
+  @override
+  String get resetGeoBody => 'ئەوانەی لەگەڵ Novra هاتوون، لە جیاتی دابەزێنراوەکان';
+  @override
+  String get resetGeoQuestion => 'لیستە دابەزێنراوەکان لاببرێن؟';
+  @override
+  String get resetDns => 'DNS';
+  @override
+  String get resetDnsBody => 'لە ڕێگای تونێل و سەر DNS، وەک خۆیان بوون';
+  @override
+  String get resetDnsQuestion => 'ڕێکخستنەکانی DNS بگەڕێنەوە بۆ دۆخی یەکەم؟';
+  @override
+  String get resetDone => 'کرا.';
+  @override
+  String get novraOnTelegram => 'Novra لە تێلێگرام';
+  @override
+  String get telegramChannel => 'کەناڵ';
+  @override
+  String get telegramChannelBody => 'هەواڵ و وەشانی نوێ';
+  @override
+  String get telegramGroup => 'گروپ';
+  @override
+  String get telegramGroupBody => 'پرسیار و یارمەتی';
+  @override
+  String get disclaimer => 'Novra هیچ ڕاژەکارێکی خۆی نادات و هیچ شتێک لەوەی دەیکەیت کۆ ناکاتەوە. ئەو ڕاژەکارانەی زیادیان دەکەیت هی خۆتن یان هی دابینکەرەکەت.';
+
 }

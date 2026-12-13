@@ -33,6 +33,8 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_VPN = 1
         const val REQUEST_NOTIFICATIONS = 2
         const val REQUEST_PICTURE = 3
+        const val REQUEST_SAVE = 4
+        const val REQUEST_OPEN = 5
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -45,6 +47,10 @@ class MainActivity : FlutterActivity() {
     /** What waits for the camera's QR code, and for a picture with one. */
     private var scanning: MethodChannel.Result? = null
     private var picking: MethodChannel.Result? = null
+    // A file being saved, with what goes in it, or opened.
+    private var saving: MethodChannel.Result? = null
+    private var savingText: String = ""
+    private var opening: MethodChannel.Result? = null
 
     /** The link the app was opened with, until the screen has taken it. */
     private var opened: String? = null
@@ -114,6 +120,17 @@ class MainActivity : FlutterActivity() {
             "apps.list" -> inBackground(result) { Apps.list(applicationContext) }
             "qr.scan" -> scanQr(call.argument<String>("prompt") ?: "", result)
             "qr.picture" -> pickPicture(result)
+            "file.save" -> saveFile(call.argument<String>("name") ?: "novra.json", call.argument<String>("text") ?: "", result)
+            "file.open" -> openFile(result)
+            "net.addresses" -> inBackground(result) { org.json.JSONArray(Net.addresses()).toString() }
+            "vpn.settings" -> {
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS))
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("api", e.message, null)
+                }
+            }
             else -> result.notImplemented()
         }
     }
@@ -176,6 +193,87 @@ class MainActivity : FlutterActivity() {
             REQUEST_VPN -> vpnAnswered(resultCode)
             IntentIntegrator.REQUEST_CODE -> scanned(resultCode, data)
             REQUEST_PICTURE -> picked(resultCode, data)
+            REQUEST_SAVE -> fileSaved(resultCode, data)
+            REQUEST_OPEN -> fileOpened(resultCode, data)
+        }
+    }
+
+    /** Asks where to save a file, by the phone's own screen for it, and writes text there; true once written, false when the user went back. */
+    private fun saveFile(name: String, text: String, result: MethodChannel.Result) {
+        saving?.success(false)
+        saving = result
+        savingText = text
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/json")
+            .putExtra(Intent.EXTRA_TITLE, name)
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_SAVE)
+        } catch (e: Exception) {
+            saving = null
+            result.error("api", e.message, null)
+        }
+    }
+
+    private fun fileSaved(resultCode: Int, data: Intent?) {
+        val result = saving ?: return
+        saving = null
+        val text = savingText
+        savingText = ""
+        val where = data?.data
+        if (resultCode != Activity.RESULT_OK || where == null) {
+            result.success(false)
+            return
+        }
+        background.execute {
+            val error = try {
+                contentResolver.openOutputStream(where, "wt")?.use { it.write(text.toByteArray()) }
+                    ?: throw Exception("the file could not be written")
+                null
+            } catch (e: Exception) {
+                e.message ?: "the file could not be written"
+            }
+            main.post { if (error == null) result.success(true) else result.error("api", error, null) }
+        }
+    }
+
+    /** Lets the user pick a file and answers with its text; nothing when none was picked. */
+    private fun openFile(result: MethodChannel.Result) {
+        opening?.success(null)
+        opening = result
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*")
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_OPEN)
+        } catch (e: Exception) {
+            opening = null
+            result.error("api", e.message, null)
+        }
+    }
+
+    private fun fileOpened(resultCode: Int, data: Intent?) {
+        val result = opening ?: return
+        opening = null
+        val file = data?.data
+        if (resultCode != Activity.RESULT_OK || file == null) {
+            result.success(null)
+            return
+        }
+        background.execute {
+            try {
+                // A backup is small; anything much larger is not one.
+                val text = contentResolver.openInputStream(file)?.use { input ->
+                    val bytes = input.readBytes()
+                    if (bytes.size > 8 shl 20) throw Exception("the file is too large")
+                    String(bytes)
+                } ?: throw Exception("the file could not be read")
+                main.post { result.success(text) }
+            } catch (e: Exception) {
+                main.post { result.error("api", e.message, null) }
+            }
         }
     }
 

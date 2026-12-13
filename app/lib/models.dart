@@ -149,17 +149,30 @@ class Account {
 
 /// A profile as profiles.list returns it: no options, so no keys.
 class ProfileSummary {
-  const ProfileSummary({required this.id, required this.name, this.chains = const [], this.off = const {}, this.subscription = ''});
+  const ProfileSummary({
+    required this.id,
+    required this.name,
+    this.chains = const [],
+    this.off = const {},
+    this.subscription = '',
+    this.page,
+    this.servers = const [],
+  });
 
-  factory ProfileSummary.fromJson(Map<String, Object?> json) => ProfileSummary(
-        id: '${json['id'] ?? ''}',
-        name: '${json['name'] ?? ''}',
-        chains: [
-          for (final chain in (json['chains'] as List? ?? const [])) stagesOf('$chain'),
-        ],
-        off: {for (final i in (json['off'] as List? ?? const [])) if (i is num) i.toInt()},
-        subscription: '${(json['subscription'] as Map?)?['url'] ?? ''}',
-      );
+  factory ProfileSummary.fromJson(Map<String, Object?> json) {
+    final page = json['subscription'] is Map ? Subscription.fromJson((json['subscription'] as Map).cast<String, Object?>()) : null;
+    return ProfileSummary(
+      id: '${json['id'] ?? ''}',
+      name: '${json['name'] ?? ''}',
+      chains: [
+        for (final chain in (json['chains'] as List? ?? const [])) stagesOf('$chain'),
+      ],
+      off: {for (final i in (json['off'] as List? ?? const [])) if (i is num) i.toInt()},
+      subscription: page?.url ?? '',
+      page: page,
+      servers: [for (final s in (json['servers'] as List? ?? const [])) '$s'],
+    );
+  }
 
   final String id;
   final String name;
@@ -167,12 +180,179 @@ class ProfileSummary {
   /// The page the profile is fetched from again, if it came from one.
   final String subscription;
 
+  /// What the page said when it was last fetched, and what the user asks
+  /// of it; null for a profile that came from no page.
+  final Subscription? page;
+
+  /// The servers its ways reach: hosts without ports, a CDN's name, the
+  /// zone of a way over DNS; none for WARP.
+  final List<String> servers;
+
+  /// The name shown: its own, or its ID.
+  String get shown => name.isEmpty ? id : name;
+
   /// The stage names of each chain, top down. The engine writes a chain
   /// as it writes the one in use: "warp-wg > direct".
   final List<List<String>> chains;
 
   /// The chains the user turned off, by their place in [chains].
   final Set<int> off;
+}
+
+/// The page a subscription's profiles came from, as profiles.list says it.
+class Subscription {
+  const Subscription({
+    required this.url,
+    this.fetched,
+    this.up = 0,
+    this.down = 0,
+    this.total = 0,
+    this.expires,
+    this.title = '',
+    this.name = '',
+    this.hours = 0,
+    this.everyHours = 0,
+  });
+
+  factory Subscription.fromJson(Map<String, Object?> json) => Subscription(
+        url: '${json['url'] ?? ''}',
+        fetched: DateTime.tryParse('${json['fetched'] ?? ''}'),
+        up: EngineStatus._int(json['up']),
+        down: EngineStatus._int(json['down']),
+        total: EngineStatus._int(json['total']),
+        expires: DateTime.tryParse('${json['expires'] ?? ''}'),
+        title: '${json['title'] ?? ''}',
+        name: '${json['name'] ?? ''}',
+        hours: EngineStatus._int(json['hours']),
+        everyHours: json['every_h'] is num ? (json['every_h'] as num).toDouble() : 0,
+      );
+
+  final String url;
+
+  /// When it was last fetched.
+  final DateTime? fetched;
+
+  /// What the page said of the account: bytes up and down, the quota
+  /// (0 for none), and its end (null for none).
+  final int up;
+  final int down;
+  final int total;
+  final DateTime? expires;
+
+  /// The name the page gives its profiles, and the user's in its place.
+  final String title;
+  final String name;
+
+  /// How often the user asked it to be fetched again: 0 as the page asks,
+  /// -1 never by itself, else every so many hours.
+  final int hours;
+
+  /// How often the page asks to be fetched again, in hours; 0 if it says
+  /// nothing.
+  final double everyHours;
+
+  int get used => up + down;
+
+  /// What is left of the quota; null for no limit.
+  int? get left => total > 0 ? (total - used).clamp(0, total) : null;
+
+  /// The name its profiles are shown under: the user's, the page's, or
+  /// the page's host.
+  String get shown {
+    if (name.isNotEmpty) return name;
+    if (title.isNotEmpty) return title;
+    return Uri.tryParse(url)?.host ?? url;
+  }
+}
+
+/// A page and the profiles it gave.
+class SubscriptionGroup {
+  const SubscriptionGroup({required this.page, required this.profiles});
+
+  final Subscription page;
+  final List<ProfileSummary> profiles;
+}
+
+/// What profiles.ping found of one profile: how long the page took, in
+/// milliseconds, or why it did not answer (timeout, in_use, no_way,
+/// other).
+class PingResult {
+  const PingResult({required this.id, this.ms = 0, this.reason = '', this.error = ''});
+
+  factory PingResult.fromJson(Map<String, Object?> json) => PingResult(
+        id: '${json['id'] ?? ''}',
+        ms: EngineStatus._int(json['ms']),
+        reason: '${json['reason'] ?? ''}',
+        error: '${json['error'] ?? ''}',
+      );
+
+  final String id;
+  final int ms;
+  final String reason;
+  final String error;
+
+  bool get answered => ms > 0;
+}
+
+/// Where the tunnel comes out, as public pages see it (engine.address).
+class ExitAddress {
+  const ExitAddress({
+    this.ipv4 = '',
+    this.ipv6 = '',
+    this.asn = '',
+    this.org = '',
+    this.country = '',
+    this.countryCode = '',
+    this.region = '',
+    this.city = '',
+    this.lat,
+    this.lon,
+  });
+
+  factory ExitAddress.fromJson(Map<String, Object?> json) => ExitAddress(
+        ipv4: '${json['ipv4'] ?? ''}',
+        ipv6: '${json['ipv6'] ?? ''}',
+        asn: '${json['asn'] ?? ''}',
+        org: '${json['org'] ?? ''}',
+        country: '${json['country'] ?? ''}',
+        countryCode: '${json['country_code'] ?? ''}',
+        region: '${json['region'] ?? ''}',
+        city: '${json['city'] ?? ''}',
+        lat: json['lat'] is num ? (json['lat'] as num).toDouble() : null,
+        lon: json['lon'] is num ? (json['lon'] as num).toDouble() : null,
+      );
+
+  final String ipv4;
+  final String ipv6;
+  final String asn;
+  final String org;
+  final String country;
+  final String countryCode;
+  final String region;
+  final String city;
+  final double? lat;
+  final double? lon;
+}
+
+/// One of the routing's list files (geo.info): of sites or addresses,
+/// built in or downloaded, and when.
+class GeoFile {
+  const GeoFile({required this.kind, this.builtIn = true, this.size = 0, this.tags = 0, this.modified});
+
+  factory GeoFile.fromJson(Map<String, Object?> json) => GeoFile(
+        kind: '${json['kind'] ?? ''}',
+        builtIn: json['origin'] == 'built in',
+        size: EngineStatus._int(json['size']),
+        tags: EngineStatus._int(json['tags']),
+        modified: DateTime.tryParse('${json['modified'] ?? ''}'),
+      );
+
+  /// geosite or geoip.
+  final String kind;
+  final bool builtIn;
+  final int size;
+  final int tags;
+  final DateTime? modified;
 }
 
 /// The stage that names a way best: the WARP exit where there is one, else

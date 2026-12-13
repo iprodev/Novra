@@ -634,4 +634,246 @@ class SAr extends S {
   String get noProfile => 'لا يوجد خادم بعد';
   @override
   String get listSeparator => '، ';
+
+  @override
+  String get localProfiles => 'المضافة هنا';
+  @override
+  String serversCount(int n) => n == 1 ? 'خادم واحد' : n == 2 ? 'خادمان' : n <= 10 ? '$n خوادم' : '$n خادمًا';
+  @override
+  String updatedAgo(Duration d) => d.inMinutes < 1 ? 'حُدِّث للتو' : d.inMinutes < 60 ? 'حُدِّث قبل ${d.inMinutes} ${d.inMinutes >= 3 && d.inMinutes <= 10 ? 'دقائق' : 'دقيقة'}' : d.inHours < 48 ? 'حُدِّث قبل ${d.inHours} ${d.inHours >= 3 && d.inHours <= 10 ? 'ساعات' : 'ساعة'}' : 'حُدِّث قبل ${d.inDays} ${d.inDays <= 10 ? 'أيام' : 'يومًا'}';
+  @override
+  String get pingAll => 'قياس زمن كل الخوادم';
+  @override
+  String get ping => 'قياس الزمن';
+  @override
+  String milliseconds(int ms) => '$ms ms';
+  @override
+  String get pingTimeout => 'لا ردّ';
+  @override
+  String get pingInUse => 'قيد الاستخدام';
+  @override
+  String get pingNoWay => 'لا طريق مفعّل';
+  @override
+  String get pingFailed => 'فشل';
+  @override
+  String get sortBy => 'الترتيب حسب';
+  @override
+  String get sortAdded => 'حسب الإضافة';
+  @override
+  String get sortName => 'الاسم';
+  @override
+  String get sortPing => 'زمن الاستجابة';
+  @override
+  String get updateSubscriptions => 'تحديث كل الاشتراكات';
+  @override
+  String get deleteTimedOut => 'حذف الخوادم التي لا تردّ';
+  @override
+  String deleteTimedOutQuestion(int n) => 'لم يردّ ${serversCount(n)} في الوقت. هل تحذفها؟';
+  @override
+  String get editSubscription => 'إعدادات الاشتراك';
+  @override
+  String get subscriptionName => 'الاسم';
+  @override
+  String get subscriptionNameHelp => 'اختياري: إن بقي فارغًا، فالاسم الذي يعطيه المزوّد أو عنوانه.';
+  @override
+  String get subscriptionAddress => 'العنوان (URL)';
+  @override
+  String get autoUpdate => 'التحديث التلقائي';
+  @override
+  String get autoUpdateOff => 'معطّل';
+  @override
+  String get autoUpdateFromPanel => 'كما يقول المزوّد';
+  @override
+  String autoUpdateFromPanelEvery(String every) => 'كما يقول المزوّد ($every)';
+  @override
+  String everyHours(int n) => n == 1 ? 'كل ساعة' : n == 2 ? 'كل ساعتين' : n <= 10 ? 'كل $n ساعات' : 'كل $n ساعة';
+  @override
+  String get updateNow => 'حدّث الآن';
+  @override
+  String get deleteSubscription => 'حذف الاشتراك';
+  @override
+  String deleteSubscriptionQuestion(String name, int n) => 'حذف $name مع ${serversCount(n)}؟';
+  @override
+  String get subscriptionGone => 'لم يعد هذا الاشتراك موجودًا.';
+  @override
+  String get badPage => 'هذا ليس عنوانًا: يبدأ بـ https://';
+  @override
+  String connectedOver(String way) => 'متصل عبر $way';
+  @override
+  String get exitAddress => 'من أين تخرج';
+  @override
+  String get askingAddress => 'جارٍ السؤال عن مكان الخروج…';
+  @override
+  String get addressUnknown => 'تعذّر السؤال عن مكان الخروج.';
+  @override
+  String get addressNetwork => 'الشبكة';
+  @override
+  String get addressCountry => 'البلد';
+  @override
+  String get addressPlace => 'المدينة';
+  @override
+  String get addressCoordinates => 'خط العرض، خط الطول';
+  @override
+  String get geoFiles => 'القوائم الجغرافية';
+  @override
+  String get geoFilesSummary => 'مواقع كل بلد وعناوينه، للقواعد';
+  @override
+  String get geoFilesBody => 'تعرف القواعد مواقع البلد وعناوينه، وقوائم مثل الإعلانات، من هذين الملفين. يأتي Novra بهما؛ وإن نُزّلا من جديد كانا أحدث.';
+  @override
+  String get geoSites => 'المواقع (geosite)';
+  @override
+  String get geoAddresses => 'العناوين (geoip)';
+  @override
+  String get geoBuiltIn => 'مدمج';
+  @override
+  String geoDownloaded(String date) => 'نُزّل $date';
+  @override
+  String geoLists(int n) => n >= 3 && n <= 10 ? '$n قوائم' : '$n قائمة';
+  @override
+  String get geoUpdateBoth => 'تنزيل الاثنين من جديد';
+  @override
+  String get geoNext => 'عبر النفق أثناء الاتصال، ومباشرة في غير ذلك. تقرؤها القواعد من الاتصال التالي.';
+  @override
+  String get tunnelDns => 'DNS';
+  @override
+  String get tunnelDnsBody => 'حيث تُسأل الأسماء التي تطلبها التطبيقات، عبر النفق: بـ HTTPS (DoH) أو TLS (DoT)، فلا يقرؤها أحد في الطريق.';
+  @override
+  String get dnsOwn => 'خوادمك الخاصة';
+  @override
+  String get dnsOwnHint => 'https://1.1.1.1/dns-query';
+  @override
+  String get dnsOwnHelp => 'واحد في كل سطر، تُسأل بالترتيب: https://… (DoH) أو tls://… (DoT) أو tcp://…';
+  @override
+  String get byDefault => 'الافتراضي';
+  @override
+  String get ipVersion => 'إصدار IP';
+  @override
+  String get ipv4And6 => 'IPv4 وIPv6';
+  @override
+  String get ipv4Only => 'IPv4 فقط';
+  @override
+  String get ipv4OnlyBody => 'للخوادم التي بلا IPv6، والتطبيقات التي لا تعمل معه جيدًا. يُحجز IPv6 داخل النفق فلا يلتفّ حوله.';
+  @override
+  String get keepTunnel => 'إبقاء النفق عند التبديل';
+  @override
+  String get keepTunnelBody => 'ريثما يتصل خادم آخر، لا يخرج شيء من خارج النفق.';
+  @override
+  String get alwaysOn => 'VPN دائم التشغيل';
+  @override
+  String get alwaysOnBody => 'إعدادات VPN في الهاتف، لإبقاء Novra يعمل دائمًا وحظر ما يمرّ دونه';
+  @override
+  String get pingSettings => 'قياس الزمن';
+  @override
+  String secondsShort(int n) => '$n ث';
+  @override
+  String get pingBody => 'يطلب القياس صفحة صغيرة عبر كل خادم، كما يفعل الاتصال، ويقول كم استغرق الردّ.';
+  @override
+  String get pingWait => 'الانتظار بحد أقصى';
+  @override
+  String get pingTogether => 'خوادم في آن واحد';
+  @override
+  String get pingPage => 'الصفحة المطلوبة';
+  @override
+  String get pingPageHelp => 'فارغ: صفحة صُنعت لهذا ولا تردّ بشيء.';
+  @override
+  String get subscriptionsSettings => 'الاشتراكات';
+  @override
+  String get subscriptionsSettingsSummary => 'تحديثها، وكيف يسمّي التطبيق نفسه';
+  @override
+  String get updateOnOpen => 'التحديث عند فتح التطبيق';
+  @override
+  String get updateOnOpenBody => 'يُجلب كل اشتراك من جديد في كل مرة يُفتح فيها Novra، إلى جانب مدته الخاصة.';
+  @override
+  String get userAgent => 'الاسم الذي يعطيه التطبيق (User-Agent)';
+  @override
+  String get userAgentBody => 'يعطي بعض المزوّدين ما يعطونه بحسب التطبيق الذي يسأل. لوحة Novra نفسها لا تحتاج اسمًا آخر.';
+  @override
+  String get userAgentOwn => 'اسم آخر';
+  @override
+  String get share => 'المشاركة على هذه الشبكة';
+  @override
+  String get shareBody => 'يمكن للأجهزة الأخرى على شبكة Wi-Fi هذه، أو على نقطة اتصال هذا الهاتف، المرور عبر النفق بهذه الوكلاء، بالاسم وكلمة المرور أدناه.';
+  @override
+  String get shareWhere => 'اضبط على الجهاز الآخر';
+  @override
+  String get shareNoNetwork => 'هذا الهاتف ليس على أي Wi-Fi ولا يشغّل نقطة اتصال.';
+  @override
+  String get shareNext => 'يُطبَّق في الاتصال التالي.';
+  @override
+  String get newPassword => 'إنشاء كلمة مرور جديدة';
+  @override
+  String get userName => 'اسم المستخدم';
+  @override
+  String get password => 'كلمة المرور';
+  @override
+  String get copied => 'نُسخ';
+  @override
+  String get on => 'مفعّل';
+  @override
+  String get backup => 'النسخ الاحتياطي';
+  @override
+  String get backupSummary => 'الخوادم والإعدادات، في ملف';
+  @override
+  String get backupBody => 'تضمّ النسخة الاحتياطية كل خادم، والاشتراكات التي جاء منها، والإعدادات: للحفظ أو للنقل إلى هاتف آخر.';
+  @override
+  String get exportBackup => 'حفظ نسخة احتياطية';
+  @override
+  String get importBackup => 'استعادة نسخة احتياطية';
+  @override
+  String get backupBeside => 'إلى جانب الخوادم هنا';
+  @override
+  String get backupInPlace => 'بدلًا من الخوادم هنا';
+  @override
+  String get backupSaved => 'حُفظت النسخة الاحتياطية.';
+  @override
+  String backupTaken(int n) => 'استُعيدت: ${serversCount(n)}.';
+  @override
+  String get backupSecret => 'تحمل النسخة الاحتياطية مفاتيح الخوادم كما تحملها روابطها: احتفظ بها لنفسك.';
+  @override
+  String get savedInDownloads => 'في مجلد التنزيلات';
+  @override
+  String get noFiles => 'لا توجد طريقة لاختيار ملف هنا.';
+  @override
+  String get reset => 'إعادة الضبط';
+  @override
+  String get resetBody => 'أعِد كل واحد كما كان أولًا، كلًّا على حدة.';
+  @override
+  String get resetServers => 'حذف كل الخوادم';
+  @override
+  String get resetServersBody => 'والاشتراكات؛ يبقى الخادم المستخدم';
+  @override
+  String get resetServersQuestion => 'حذف كل الخوادم والاشتراكات؟';
+  @override
+  String get resetRouting => 'قواعد التوجيه';
+  @override
+  String get resetRoutingBody => 'كما في تثبيت جديد';
+  @override
+  String get resetRoutingQuestion => 'إعادة قواعد التوجيه كما كانت أولًا؟';
+  @override
+  String get resetGeo => 'القوائم الجغرافية';
+  @override
+  String get resetGeoBody => 'التي جاءت مع Novra، بدل المنزّلة';
+  @override
+  String get resetGeoQuestion => 'إزالة القوائم المنزّلة؟';
+  @override
+  String get resetDns => 'DNS';
+  @override
+  String get resetDnsBody => 'عبر النفق وعبر DNS، كما كانت';
+  @override
+  String get resetDnsQuestion => 'إعادة إعدادات DNS كما كانت؟';
+  @override
+  String get resetDone => 'تم.';
+  @override
+  String get novraOnTelegram => 'Novra على تيليجرام';
+  @override
+  String get telegramChannel => 'القناة';
+  @override
+  String get telegramChannelBody => 'الأخبار والإصدارات الجديدة';
+  @override
+  String get telegramGroup => 'المجموعة';
+  @override
+  String get telegramGroupBody => 'الأسئلة والمساعدة';
+  @override
+  String get disclaimer => 'لا يقدّم Novra خوادم خاصة به، ولا يجمع شيئًا مما تفعله. الخوادم التي تضيفها لك أو لمزوّدك.';
+
 }

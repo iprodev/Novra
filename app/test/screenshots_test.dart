@@ -139,7 +139,7 @@ void main() {
       await start(tester, language: language, light: light);
       await tester.tap(find.text(language == 'fa' ? 'سرورها' : 'Servers'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>).last);
+      await tester.tap(find.byIcon(Icons.info_outline).last);
       await tester.pumpAndSettle();
       await tester.tap(find.text(ways));
       await tester.pumpAndSettle();
@@ -187,6 +187,43 @@ void main() {
     final (control, state) = await start(tester, language: 'en');
     await connected(control, state, tester);
     await shot(tester, 'en_home_connected');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a subscription and its servers, pinged; its settings; and the new settings, in Persian and by night in English', skip: !_shots, (tester) async {
+    for (final (language, light) in [('fa', Brightness.light), ('en', Brightness.dark)]) {
+      final (control, state) = await start(tester, language: language, light: light);
+      await state.importLink('https://panel.example/sub/token#pin=00');
+      control.pingAnswers['novra-c1-de'] = {'id': 'novra-c1-de', 'reason': 'timeout'};
+      control.pingAnswers['warp'] = {'id': 'warp', 'ms': 342};
+      await state.ping();
+      final fa = language == 'fa';
+      await tester.tap(find.text(fa ? 'سرورها' : 'Servers'));
+      await tester.pumpAndSettle();
+      await shot(tester, '${language}_servers_groups');
+      await tester.tap(find.byTooltip(fa ? 'تنظیمات اشتراک' : 'Subscription settings'));
+      await tester.pumpAndSettle();
+      await shot(tester, '${language}_subscription');
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(fa ? 'تنظیمات' : 'Settings'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, -600));
+      await tester.pumpAndSettle();
+      await shot(tester, '${language}_settings_more');
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, -600));
+      await tester.pumpAndSettle();
+      await shot(tester, '${language}_settings_end');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('where the tunnel comes out, in Persian', skip: !_shots, (tester) async {
+    final (control, state) = await start(tester);
+    await connected(control, state, tester);
+    await tester.tap(find.text('جزئیات و سنجش سرعت'));
+    await tester.pumpAndSettle();
+    await shot(tester, 'fa_details_address');
     await tester.pumpWidget(const SizedBox());
   });
 }

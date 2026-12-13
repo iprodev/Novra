@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -105,12 +106,14 @@ class AppState extends ChangeNotifier {
     language = await control.pref('language') ?? '';
     appsMode = AppsMode.parse(await control.pref(_appsMode));
     appsChosen = _chosenOf(await control.pref(_appsList));
+    await _loadServerPrefs();
     await refresh();
     await _settleRouting();
     pendingLink = await control.initialLink();
     appVersion = await control.appVersion();
     loaded = true;
     notifyListeners();
+    if (updateOnOpen) unawaited(updateSubscriptions().catchError((Object _) => 0));
   }
 
   /// Reads everything again from the engine.
@@ -215,13 +218,13 @@ class AppState extends ChangeNotifier {
   Future<void> disconnect() => control.disconnect();
 
   /// Makes a profile the one that is connected, and, if one is connected
-  /// or connecting, connects it in its place.
+  /// or connecting, connects it in its place: the engine switches, and
+  /// keeps the tunnel up meanwhile unless the settings say not to.
   Future<void> switchTo(String id) async {
     final busy = status.state.busy;
     if (id == chosen && busy) return;
     await choose(id);
     if (!busy) return;
-    await disconnect();
     await connect();
   }
 
@@ -292,16 +295,7 @@ class AppState extends ChangeNotifier {
       if (await control.pref(_routingStarted) != null) return;
       await control.setPref(_routingStarted, '1');
       if (profiles.isNotEmpty || rules.isNotEmpty || routing['default'] != null) return;
-      final country = (await control.country()).toLowerCase();
-      var known = false;
-      if (RegExp(r'^[a-z]{2}$').hasMatch(country)) {
-        await loadCountries();
-        known = engineCountries.contains(country);
-      }
-      await setRules([
-        const RouteRule(kind: RuleKind.home, action: RuleAction.direct),
-        if (known) RouteRule(kind: RuleKind.country, values: [country], action: RuleAction.direct),
-      ]);
+      await setRules(await _usualRules());
     } catch (_) {
       // The routing is as the engine has it; nothing here is needed to
       // connect.
@@ -309,6 +303,21 @@ class AppState extends ChangeNotifier {
   }
 
   static const _routingStarted = 'routing.started';
+
+  /// The rules a new install starts with: the home network, and the sites
+  /// of the phone's country where the engine has a list for it, directly.
+  Future<List<RouteRule>> _usualRules() async {
+    final country = (await control.country()).toLowerCase();
+    var known = false;
+    if (RegExp(r'^[a-z]{2}$').hasMatch(country)) {
+      await loadCountries();
+      known = engineCountries.contains(country);
+    }
+    return [
+      const RouteRule(kind: RuleKind.home, action: RuleAction.direct),
+      if (known) RouteRule(kind: RuleKind.country, values: [country], action: RuleAction.direct),
+    ];
+  }
 
   /// Asks the engine which countries it has a list for, once.
   Future<void> loadCountries() async {
@@ -666,6 +675,343 @@ class AppState extends ChangeNotifier {
     await control.call('profiles.put', {'profile': profile, 'replace': true});
     await refresh();
   }
+
+  // The servers: as groups, pinged, in an order.
+
+  /// The profiles that came from no page.
+  List<ProfileSummary> get localProfiles => _ordered([for (final p in profiles) if (p.page == null) p]);
+
+  /// The pages profiles came from, each with its profiles, in the order
+  /// the pages first come in the list.
+  List<SubscriptionGroup> get subscriptionGroups {
+    final groups = <String, List<ProfileSummary>>{};
+    final pages = <String, Subscription>{};
+    for (final p in profiles) {
+      final page = p.page;
+      if (page == null) continue;
+      (groups[page.url] ??= []).add(p);
+      pages[page.url] ??= page;
+    }
+    return [for (final url in groups.keys) SubscriptionGroup(page: pages[url]!, profiles: _ordered(groups[url]!))];
+  }
+
+  /// The order the servers are listed in: as added, by name, or by ping.
+  String sortBy = 'added';
+
+  /// The groups the user closed, by their page ("" for the local ones).
+  Set<String> closed = {};
+
+  /// What the last ping of each profile found, and the profiles being
+  /// pinged now.
+  Map<String, PingResult> pings = {};
+  Set<String> pinging = {};
+
+  /// How profiles are pinged: how long each may take, how many at once,
+  /// and the page asked for ("" for the engine's).
+  int pingSeconds = 5;
+  int pingParallel = 4;
+  String pingUrl = '';
+
+  static const _sortBy = 'servers.sort';
+  static const _closed = 'servers.closed';
+  static const _pingSeconds = 'ping.seconds';
+  static const _pingParallel = 'ping.parallel';
+  static const _pingUrl = 'ping.url';
+
+  Future<void> _loadServerPrefs() async {
+    sortBy = await control.pref(_sortBy) ?? 'added';
+    final closedText = await control.pref(_closed) ?? '';
+    closed = {for (final c in closedText.split('\n')) if (c.isNotEmpty) c};
+    if (closedText.startsWith('\n')) closed.add('');
+    pingSeconds = int.tryParse(await control.pref(_pingSeconds) ?? '') ?? 5;
+    pingParallel = int.tryParse(await control.pref(_pingParallel) ?? '') ?? 4;
+    pingUrl = await control.pref(_pingUrl) ?? '';
+  }
+
+  List<ProfileSummary> _ordered(List<ProfileSummary> list) {
+    switch (sortBy) {
+      case 'name':
+        list.sort((a, b) => a.shown.toLowerCase().compareTo(b.shown.toLowerCase()));
+      case 'ping':
+        // Those that answered first, the fastest first; then those that
+        // did not, then those not pinged, each as they were.
+        int rank(ProfileSummary p) {
+          final r = pings[p.id];
+          if (r == null) return 1 << 30;
+          return r.answered ? r.ms : (1 << 29);
+        }
+        final index = {for (var i = 0; i < list.length; i++) list[i].id: i};
+        list.sort((a, b) {
+          final c = rank(a).compareTo(rank(b));
+          return c != 0 ? c : index[a.id]!.compareTo(index[b.id]!);
+        });
+    }
+    return list;
+  }
+
+  Future<void> setSortBy(String by) async {
+    sortBy = by;
+    notifyListeners();
+    await control.setPref(_sortBy, by);
+  }
+
+  /// Opens or closes a group of servers: a page's, or "" for the local
+  /// ones.
+  Future<void> toggleGroup(String page) async {
+    if (!closed.remove(page)) closed.add(page);
+    notifyListeners();
+    // The local group, "", is kept as an empty first line.
+    await control.setPref(_closed, [if (closed.contains('')) '', ...closed.where((c) => c.isNotEmpty)].join('\n'));
+  }
+
+  Future<void> setPing({int? seconds, int? parallel, String? url}) async {
+    if (seconds != null) {
+      pingSeconds = seconds;
+      await control.setPref(_pingSeconds, '$seconds');
+    }
+    if (parallel != null) {
+      pingParallel = parallel;
+      await control.setPref(_pingParallel, '$parallel');
+    }
+    if (url != null) {
+      pingUrl = url.trim();
+      await control.setPref(_pingUrl, pingUrl);
+    }
+    notifyListeners();
+  }
+
+  /// Pings profiles, every one unless said which: how long a page takes
+  /// through each.
+  Future<void> ping([List<String>? ids]) async {
+    final asked = ids ?? [for (final p in profiles) p.id];
+    if (asked.isEmpty) return;
+    pinging.addAll(asked);
+    for (final id in asked) {
+      pings.remove(id);
+    }
+    notifyListeners();
+    try {
+      final result = await control.call('profiles.ping', {
+        'ids': asked,
+        if (pingUrl.isNotEmpty) 'url': pingUrl,
+        'timeout_ms': pingSeconds * 1000,
+        'parallel': pingParallel,
+      });
+      for (final r in result as List? ?? const []) {
+        final p = PingResult.fromJson((r as Map).cast<String, Object?>());
+        pings[p.id] = p;
+      }
+    } finally {
+      pinging.removeAll(asked);
+      notifyListeners();
+    }
+  }
+
+  /// The profiles the last ping found no answer through, in time.
+  List<String> get timedOut => [
+        for (final p in profiles)
+          if (pings[p.id]?.reason == 'timeout' && !(status.state.busy && status.profile == p.id)) p.id,
+      ];
+
+  /// Deletes profiles, the one in use aside.
+  Future<void> deleteProfiles(List<String> ids) async {
+    for (final id in ids) {
+      if (status.state.busy && status.profile == id) continue;
+      await control.call('profiles.delete', {'id': id});
+      pings.remove(id);
+    }
+    await refresh();
+  }
+
+  // Subscriptions.
+
+  /// What is asked of the subscriptions' pages (subscriptions).
+  Map<String, Object?> get _subs => ((settings['subscriptions'] as Map?) ?? const {}).cast<String, Object?>();
+
+  /// Whether every subscription is fetched again when the app opens.
+  bool get updateOnOpen => _subs['on_open'] == true;
+
+  /// What the engine calls itself to the pages: "" for Novra.
+  String get userAgent => '${_subs['user_agent'] ?? ''}';
+
+  Future<void> setSubscriptions({bool? onOpen, String? agent}) async {
+    final subs = Map<String, Object?>.from(_subs);
+    if (onOpen != null) {
+      onOpen ? subs['on_open'] = true : subs.remove('on_open');
+    }
+    if (agent != null) {
+      agent.trim().isEmpty ? subs.remove('user_agent') : subs['user_agent'] = agent.trim();
+    }
+    if (subs.isEmpty) {
+      settings.remove('subscriptions');
+    } else {
+      settings['subscriptions'] = subs;
+    }
+    notifyListeners();
+    await _putSettings();
+  }
+
+  /// Fetches every page again; how many gave something new.
+  Future<int> updateSubscriptions() async {
+    var changed = 0;
+    for (final group in subscriptionGroups) {
+      try {
+        final result = (await control.call('profiles.refresh', {'id': group.profiles.first.id}) as Map).cast<String, Object?>();
+        if (result['changed'] == true) changed++;
+      } on ControlError {
+        // A page that cannot be fetched now is fetched again later.
+      }
+    }
+    await refresh();
+    return changed;
+  }
+
+  /// Fetches a page again; whether it gave something new.
+  Future<bool> updateSubscription(SubscriptionGroup group) => refreshSubscription(group.profiles.first.id);
+
+  /// Changes what is asked of a page: its name, how often it is fetched,
+  /// its address.
+  Future<void> setSubscription(String url, {String? name, int? hours, String? newUrl}) async {
+    await control.call('subscriptions.set', {
+      'url': url,
+      'name': ?name,
+      'hours': ?hours,
+      if (newUrl != null && newUrl != url) 'new_url': newUrl,
+    });
+    await refresh();
+  }
+
+  /// Deletes every profile a page gave.
+  Future<void> deleteSubscription(String url) async {
+    await control.call('subscriptions.delete', {'url': url});
+    await refresh();
+  }
+
+  // Where the tunnel comes out.
+
+  Future<ExitAddress> address() async =>
+      ExitAddress.fromJson(((await control.call('engine.address')) as Map).cast<String, Object?>());
+
+  // The tunnel device, as the settings have it.
+
+  Map<String, Object?> get _tun => ((settings['tun'] as Map?) ?? const {}).cast<String, Object?>();
+
+  Future<void> _setTun(void Function(Map<String, Object?> tun) change) async {
+    final tun = Map<String, Object?>.from(_tun);
+    change(tun);
+    settings['tun'] = tun;
+    notifyListeners();
+    await _putSettings();
+  }
+
+  /// The resolvers names are looked up at through the tunnel.
+  List<String> get tunnelDns => [for (final r in (_tun['dns'] as List? ?? const [])) '$r'];
+
+  Future<void> setTunnelDns(List<String> resolvers) => _setTun((tun) => tun['dns'] = resolvers);
+
+  /// IPv4 alone through the tunnel, or IPv6 too.
+  bool get ipv4Only => _tun['ipv4_only'] == true;
+
+  Future<void> setIpv4Only(bool on) => _setTun((tun) => on ? tun['ipv4_only'] = true : tun.remove('ipv4_only'));
+
+  /// Whether the tunnel stays up while another server connects.
+  bool get keepsTunnel => _tun['close_on_switch'] != true;
+
+  Future<void> setKeepsTunnel(bool on) => _setTun((tun) => on ? tun.remove('close_on_switch') : tun['close_on_switch'] = true);
+
+  // Sharing the tunnel with the devices around: SOCKS5 and HTTP on every
+  // address the phone has, with a name and password.
+
+  static const sharePorts = (socks5: 10808, http: 10809);
+
+  Map<String, Object?> get _socks5 => ((settings['socks5'] as Map?) ?? const {}).cast<String, Object?>();
+
+  /// Whether the proxies listen where other devices reach them.
+  bool get sharing => '${_socks5['listen'] ?? ''}'.startsWith('0.0.0.0:');
+
+  String get shareUser => '${_socks5['username'] ?? ''}';
+  String get sharePassword => '${_socks5['password'] ?? ''}';
+
+  /// Shares the tunnel, with a name and password made now unless there
+  /// are some, or stops; [newPassword] makes another.
+  Future<void> setSharing(bool on, {bool newPassword = false}) async {
+    if (on) {
+      final user = shareUser.isNotEmpty ? shareUser : 'novra';
+      final password = sharePassword.isNotEmpty && !newPassword ? sharePassword : makePassword();
+      settings['socks5'] = {'listen': '0.0.0.0:${sharePorts.socks5}', 'username': user, 'password': password};
+      settings['http'] = {'listen': '0.0.0.0:${sharePorts.http}', 'username': user, 'password': password};
+    } else {
+      settings['socks5'] = {'listen': onDesktop ? '127.0.0.1:1080' : 'off'};
+      settings.remove('http');
+    }
+    notifyListeners();
+    await _putSettings();
+  }
+
+  /// A password of twelve letters and digits, easy to type on another
+  /// device.
+  static String makePassword() {
+    const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
+    final r = Random.secure();
+    return String.fromCharCodes([for (var i = 0; i < 12; i++) letters.codeUnitAt(r.nextInt(letters.length))]);
+  }
+
+  // A backup: the servers, the pages they came from, and the settings.
+
+  /// Saves a backup where the user chooses; false when they went back.
+  Future<bool> exportBackup() async {
+    final backup = await control.call('backup.export');
+    final day = DateTime.now().toIso8601String().substring(0, 10);
+    return control.saveFile('novra-backup-$day.json', const JsonEncoder.withIndent('  ').convert(backup));
+  }
+
+  /// Takes a backup: its servers beside these or in their place; how
+  /// many servers it held.
+  Future<int> importBackup(String text, {required bool replace}) async {
+    Object? backup;
+    try {
+      backup = jsonDecode(text);
+    } on FormatException {
+      throw ControlError(ControlError.invalid, 'not a Novra backup');
+    }
+    if (backup is! Map || backup['novra_backup'] == null) throw ControlError(ControlError.invalid, 'not a Novra backup');
+    final result = (await control.call('backup.import', {'backup': backup, 'replace': replace}) as Map).cast<String, Object?>();
+    pings.clear();
+    await refresh();
+    return (result['profiles'] as num?)?.toInt() ?? 0;
+  }
+
+  // Putting things back as they were.
+
+  /// Deletes every server, the one in use aside.
+  Future<void> deleteAllServers() => deleteProfiles([for (final p in profiles) p.id]);
+
+  /// The routing as a new install has it: the rules it starts with, and
+  /// nothing else.
+  Future<void> resetRouting() async {
+    settings['routing'] = <String, Object?>{};
+    await _putSettings();
+    await setRules(await _usualRules(), otherwise: RuleAction.parse(null));
+  }
+
+  /// The DNS through the tunnel, and over DNS, as they were first.
+  Future<void> resetDns() async {
+    settings.remove('dns_tunnel');
+    await _setTun((tun) => tun.remove('dns'));
+  }
+
+  // The routing's lists.
+
+  Future<List<GeoFile>> geoFiles() async {
+    final info = ((await control.call('geo.info')) as Map).cast<String, Object?>();
+    return [for (final f in (info['files'] as List? ?? const [])) GeoFile.fromJson((f as Map).cast<String, Object?>())];
+  }
+
+  /// Downloads the lists again, of a kind or both.
+  Future<void> updateGeo([String kind = '']) => control.call('geo.update', {if (kind.isNotEmpty) 'kind': kind}).then((_) {});
+
+  /// The lists built in, in the place of those downloaded.
+  Future<void> resetGeo() => control.call('geo.reset').then((_) {});
 
   @override
   void dispose() {

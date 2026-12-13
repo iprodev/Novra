@@ -44,6 +44,23 @@ class FakeControl implements Control {
   /// What the last routing.import was asked with.
   Map<String, Object?>? xrayAsked;
 
+  /// What the last subscriptions.set, profiles.ping and backup.import
+  /// were asked with; whether geo.reset was asked.
+  Map<String, Object?>? subscriptionAsked;
+  Map<String, Object?>? pingAsked;
+  Map<String, Object?>? backupAsked;
+  bool geoReset = false;
+
+  /// What profiles.ping answers for a profile, where not 120 ms.
+  final pingAnswers = <String, Map<String, Object?>>{};
+
+  /// What the phone saves, and what file it opens; its addresses; whether
+  /// its VPN settings were opened.
+  final saved = <String, String>{};
+  String? fileToOpen;
+  List<String> phoneAddresses = const ['192.168.43.1 wlan0'];
+  bool vpnSettingsOpened = false;
+
   /// What engine.faster answers, and what the speed test waits for
   /// before it answers, if anything.
   Map<String, Object?> fasterAnswer = {
@@ -120,12 +137,77 @@ class FakeControl implements Control {
         settings = (_copy(params!['settings']) as Map).cast<String, Object?>();
         return null;
       case 'profiles.import' when params?['url'] != null:
+        // As a panel gives a customer on two servers: the link with both,
+        // then one for each, under the page's title, with the account.
         final url = '${params!['url']}';
         if (!url.startsWith('https://')) throw ControlError(ControlError.invalid, 'the subscription could not be fetched');
+        final recorded = (engineAnswers['profiles.list, subscription'] as List).cast<Map>().firstWhere((p) => p['subscription'] != null)['subscription'] as Map;
+        final page = {...(_copy(recorded) as Map).cast<String, Object?>(), 'url': url, 'fetched': DateTime.now().toUtc().toIso8601String()};
         final added = _add('novra-c1', 'relay > tls:whole > direct');
-        profiles.last['name'] = 'ali';
-        profiles.last['subscription'] = {'url': url};
-        return {...added, 'name': 'ali'};
+        profiles.last
+          ..['name'] = 'ali'
+          ..['subscription'] = page
+          ..['servers'] = ['de.example.com', 'se.example.com'];
+        (profiles.last['chains'] as List).add('relay > cdn > direct');
+        _add('novra-c1-de', 'relay > tls:whole > direct');
+        profiles.last
+          ..['name'] = 'Frankfurt'
+          ..['subscription'] = {...page}
+          ..['servers'] = ['de.example.com'];
+        return {...added, 'name': 'ali', 'ids': [added['id'], 'novra-c1-de']};
+      case 'subscriptions.set':
+        subscriptionAsked = params;
+        final url = '${params!['url']}';
+        final from = [for (final p in profiles) if ((p['subscription'] as Map?)?['url'] == url) p];
+        if (from.isEmpty) throw ControlError(ControlError.notFound, 'no profile came from that page');
+        for (final p in from) {
+          final page = (p['subscription'] as Map).cast<String, Object?>();
+          if (params['hours'] != null) page['hours'] = params['hours'];
+          if (params['name'] != null) page['name'] = params['name'];
+          if (params['new_url'] != null) page['url'] = params['new_url'];
+        }
+        return null;
+      case 'subscriptions.delete':
+        final url = '${params!['url']}';
+        profiles.removeWhere((p) => (p['subscription'] as Map?)?['url'] == url);
+        return null;
+      case 'profiles.ping':
+        pingAsked = params;
+        return [
+          for (final id in (params!['ids'] as List? ?? [for (final p in profiles) p['id']]))
+            pingAnswers[id] ?? {'id': id, 'ms': 120},
+        ];
+      case 'engine.address':
+        if (status['state'] != 'connected') throw ControlError(ControlError.busy, 'engine: not connected');
+        return {
+          'ipv4': '203.0.113.7',
+          'asn': 'AS13335',
+          'org': 'Cloudflare, Inc.',
+          'country': 'آلمان',
+          'country_code': 'DE',
+          'region': 'Hesse',
+          'city': 'Frankfurt',
+          'lat': 50.1109,
+          'lon': 8.6821,
+          'source': 'ipinfo.io',
+        };
+      case 'backup.export':
+        return _answer('backup.export');
+      case 'backup.import':
+        backupAsked = params;
+        final backup = (params!['backup'] as Map).cast<String, Object?>();
+        if (params['replace'] == true) profiles.clear();
+        for (final bp in (backup['profiles'] as List)) {
+          final p = ((bp as Map)['profile'] as Map).cast<String, Object?>();
+          profiles.removeWhere((x) => x['id'] == p['id']);
+          profiles.add({'id': p['id'], 'name': p['name'], 'chains': ['relay > tls:whole > direct']});
+        }
+        return {'profiles': (backup['profiles'] as List).length, 'settings': true};
+      case 'geo.reset':
+        geoReset = true;
+        return null;
+      case 'geo.update':
+        return {'updated': <Object?>[]};
       case 'profiles.refresh':
         return {'id': params!['id'], 'name': 'ali', 'changed': true};
       case 'releases.latest':
@@ -371,6 +453,21 @@ class FakeControl implements Control {
     if (read is ControlError) throw read;
     return read as String?;
   }
+
+  @override
+  Future<bool> saveFile(String name, String text) async {
+    saved[name] = text;
+    return true;
+  }
+
+  @override
+  Future<String?> openFile() async => fileToOpen;
+
+  @override
+  Future<List<String>> addresses() async => phoneAddresses;
+
+  @override
+  Future<void> openVpnSettings() async => vpnSettingsOpened = true;
 
   /// Tells how a search goes, as the engine would.
   void searchGoes(String profile, String state, {int done = 0, int total = 0, List<Map<String, Object?>> found = const [], String error = ''}) {

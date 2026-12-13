@@ -637,4 +637,246 @@ class STr extends S {
   String get importXrayBody => 'Bir Xray ya da v2rayNG yapılandırmasını, tamamını veya yalnızca yönlendirme bölümünü yapıştır. Kuralları düzenleyicide bunların yerine geçer; kaydetmedikçe hiçbir şey değişmez.';
   @override
   String get noProfile => 'Henüz sunucu yok';
+
+  @override
+  String get localProfiles => 'Burada eklenenler';
+  @override
+  String serversCount(int n) => '$n sunucu';
+  @override
+  String updatedAgo(Duration d) => d.inMinutes < 1 ? 'az önce güncellendi' : d.inMinutes < 60 ? '${d.inMinutes} dk önce güncellendi' : d.inHours < 48 ? '${d.inHours} sa önce güncellendi' : '${d.inDays} gün önce güncellendi';
+  @override
+  String get pingAll => 'Tüm sunuculara ping';
+  @override
+  String get ping => 'Ping';
+  @override
+  String milliseconds(int ms) => '$ms ms';
+  @override
+  String get pingTimeout => 'Zaman aşımı';
+  @override
+  String get pingInUse => 'kullanımda';
+  @override
+  String get pingNoWay => 'açık yol yok';
+  @override
+  String get pingFailed => 'başarısız';
+  @override
+  String get sortBy => 'Sıralama';
+  @override
+  String get sortAdded => 'Eklenme sırası';
+  @override
+  String get sortName => 'Ad';
+  @override
+  String get sortPing => 'Ping';
+  @override
+  String get updateSubscriptions => 'Tüm abonelikleri güncelle';
+  @override
+  String get deleteTimedOut => 'Yanıt vermeyen sunucuları sil';
+  @override
+  String deleteTimedOutQuestion(int n) => '$n sunucu zamanında yanıt vermedi. Silinsin mi?';
+  @override
+  String get editSubscription => 'Abonelik ayarları';
+  @override
+  String get subscriptionName => 'Ad';
+  @override
+  String get subscriptionNameHelp => 'İsteğe bağlı: boşsa sağlayıcının verdiği ad ya da adresi.';
+  @override
+  String get subscriptionAddress => 'Adres (URL)';
+  @override
+  String get autoUpdate => 'Otomatik güncelle';
+  @override
+  String get autoUpdateOff => 'Kapalı';
+  @override
+  String get autoUpdateFromPanel => 'Sağlayıcının dediği gibi';
+  @override
+  String autoUpdateFromPanelEvery(String every) => 'Sağlayıcının dediği gibi ($every)';
+  @override
+  String everyHours(int n) => n == 1 ? 'Her saat' : '$n saatte bir';
+  @override
+  String get updateNow => 'Şimdi güncelle';
+  @override
+  String get deleteSubscription => 'Aboneliği sil';
+  @override
+  String deleteSubscriptionQuestion(String name, int n) => '$name ve ${serversCount(n)} silinsin mi?';
+  @override
+  String get subscriptionGone => 'Bu abonelik artık yok.';
+  @override
+  String get badPage => 'Bu bir adres değil: https:// ile başlar';
+  @override
+  String connectedOver(String way) => '$way üzerinden bağlı';
+  @override
+  String get exitAddress => 'Çıktığınız yer';
+  @override
+  String get askingAddress => 'Çıktığınız yer soruluyor…';
+  @override
+  String get addressUnknown => 'Çıktığınız yer sorulamadı.';
+  @override
+  String get addressNetwork => 'Ağ';
+  @override
+  String get addressCountry => 'Ülke';
+  @override
+  String get addressPlace => 'Şehir';
+  @override
+  String get addressCoordinates => 'Enlem, boylam';
+  @override
+  String get geoFiles => 'Coğrafi listeler';
+  @override
+  String get geoFilesSummary => 'Kurallar için her ülkenin siteleri ve adresleri';
+  @override
+  String get geoFilesBody => 'Kurallar bir ülkenin sitelerini, adreslerini ve reklam gibi listeleri bu iki dosyadan bilir. Novra ile gelirler; yeniden indirilirlerse daha yenidirler.';
+  @override
+  String get geoSites => 'Siteler (geosite)';
+  @override
+  String get geoAddresses => 'Adresler (geoip)';
+  @override
+  String get geoBuiltIn => 'yerleşik';
+  @override
+  String geoDownloaded(String date) => '$date indirildi';
+  @override
+  String geoLists(int n) => '$n liste';
+  @override
+  String get geoUpdateBoth => 'İkisini de yeniden indir';
+  @override
+  String get geoNext => 'Bağlıyken tünel üzerinden, değilse doğrudan. Kurallar onları bir sonraki bağlantıdan itibaren okur.';
+  @override
+  String get tunnelDns => 'DNS';
+  @override
+  String get tunnelDnsBody => 'Uygulamaların sorduğu adların tünel üzerinden sorulduğu yer: yolda kimse okumasın diye HTTPS (DoH) ya da TLS (DoT) ile.';
+  @override
+  String get dnsOwn => 'Kendininki';
+  @override
+  String get dnsOwnHint => 'https://1.1.1.1/dns-query';
+  @override
+  String get dnsOwnHelp => 'Her satıra bir tane, sırayla sorulur: https://… (DoH), tls://… (DoT) ya da tcp://…';
+  @override
+  String get byDefault => 'Varsayılan';
+  @override
+  String get ipVersion => 'IP sürümü';
+  @override
+  String get ipv4And6 => 'IPv4 ve IPv6';
+  @override
+  String get ipv4Only => 'Yalnızca IPv4';
+  @override
+  String get ipv4OnlyBody => 'IPv6 olmayan sunucular ve onunla iyi çalışmayan uygulamalar için. IPv6 tünelin içinde tutulur, böylece onun dışından gitmez.';
+  @override
+  String get keepTunnel => 'Geçerken tüneli koru';
+  @override
+  String get keepTunnelBody => 'Başka bir sunucu bağlanırken hiçbir şey tünelin dışından gitmez.';
+  @override
+  String get alwaysOn => 'Her zaman açık VPN';
+  @override
+  String get alwaysOnBody => 'Telefonun VPN ayarları: Novra’yı hep açık tutmak ve onsuz gideni engellemek için';
+  @override
+  String get pingSettings => 'Ping';
+  @override
+  String secondsShort(int n) => '$n sn';
+  @override
+  String get pingBody => 'Ping, bağlanırken olduğu gibi her sunucu üzerinden küçük bir sayfa ister ve yanıtın ne kadar sürdüğünü söyler.';
+  @override
+  String get pingWait => 'En fazla bekle';
+  @override
+  String get pingTogether => 'Aynı anda sunucu';
+  @override
+  String get pingPage => 'İstenen sayfa';
+  @override
+  String get pingPageHelp => 'Boş: bunun için yapılmış, hiçbir şey döndürmeyen bir sayfa.';
+  @override
+  String get subscriptionsSettings => 'Abonelikler';
+  @override
+  String get subscriptionsSettingsSummary => 'Güncelleme ve uygulamanın kendine verdiği ad';
+  @override
+  String get updateOnOpen => 'Uygulama açılınca güncelle';
+  @override
+  String get updateOnOpenBody => 'Novra her açıldığında, kendi aralığından ayrı olarak her abonelik yeniden alınır.';
+  @override
+  String get userAgent => 'Uygulamanın verdiği ad (User-Agent)';
+  @override
+  String get userAgentBody => 'Bazı sağlayıcılar soran uygulamaya göre farklı verir. Novra’nın kendi paneli başka bir ada ihtiyaç duymaz.';
+  @override
+  String get userAgentOwn => 'Başka bir ad';
+  @override
+  String get share => 'Bu ağda paylaş';
+  @override
+  String get shareBody => 'Bu Wi-Fi’deki ya da bu telefonun erişim noktasındaki diğer cihazlar, aşağıdaki ad ve parolayla bu proxy’ler üzerinden tünelden geçebilir.';
+  @override
+  String get shareWhere => 'Diğer cihazda ayarlayın';
+  @override
+  String get shareNoNetwork => 'Bu telefon hiçbir Wi-Fi’de değil ve erişim noktası açmıyor.';
+  @override
+  String get shareNext => 'Bir sonraki bağlantıda geçerli olur.';
+  @override
+  String get newPassword => 'Yeni parola oluştur';
+  @override
+  String get userName => 'Kullanıcı adı';
+  @override
+  String get password => 'Parola';
+  @override
+  String get copied => 'Kopyalandı';
+  @override
+  String get on => 'Açık';
+  @override
+  String get backup => 'Yedek';
+  @override
+  String get backupSummary => 'Sunucular ve ayarlar, bir dosyada';
+  @override
+  String get backupBody => 'Bir yedek her sunucuyu, geldikleri abonelikleri ve ayarları içerir: saklamak ya da başka bir telefona taşımak için.';
+  @override
+  String get exportBackup => 'Yedek kaydet';
+  @override
+  String get importBackup => 'Yedeği geri yükle';
+  @override
+  String get backupBeside => 'Buradaki sunucuların yanına';
+  @override
+  String get backupInPlace => 'Buradaki sunucuların yerine';
+  @override
+  String get backupSaved => 'Yedek kaydedildi.';
+  @override
+  String backupTaken(int n) => 'Geri yüklendi: ${serversCount(n)}.';
+  @override
+  String get backupSecret => 'Yedek, bağlantılar gibi sunucuların anahtarlarını içerir: kendinize saklayın.';
+  @override
+  String get savedInDownloads => 'İndirilenler klasörüne';
+  @override
+  String get noFiles => 'Burada dosya seçmenin yolu yok.';
+  @override
+  String get reset => 'Sıfırla';
+  @override
+  String get resetBody => 'Her birini ayrı ayrı ilk hâline döndürün.';
+  @override
+  String get resetServers => 'Tüm sunucuları sil';
+  @override
+  String get resetServersBody => 'Ve abonelikler; kullanımdaki kalır';
+  @override
+  String get resetServersQuestion => 'Tüm sunucular ve abonelikler silinsin mi?';
+  @override
+  String get resetRouting => 'Yönlendirme kuralları';
+  @override
+  String get resetRoutingBody => 'Yeni kurulumdaki gibi';
+  @override
+  String get resetRoutingQuestion => 'Yönlendirme kuralları ilk hâline dönsün mü?';
+  @override
+  String get resetGeo => 'Coğrafi listeler';
+  @override
+  String get resetGeoBody => 'İndirilenlerin yerine Novra ile gelenler';
+  @override
+  String get resetGeoQuestion => 'İndirilen listeler kaldırılsın mı?';
+  @override
+  String get resetDns => 'DNS';
+  @override
+  String get resetDnsBody => 'Tünel üzerinden ve DNS üzerinden, geldikleri gibi';
+  @override
+  String get resetDnsQuestion => 'DNS ayarları ilk hâline dönsün mü?';
+  @override
+  String get resetDone => 'Tamam.';
+  @override
+  String get novraOnTelegram => 'Telegram’da Novra';
+  @override
+  String get telegramChannel => 'Kanal';
+  @override
+  String get telegramChannelBody => 'Haberler ve yeni sürümler';
+  @override
+  String get telegramGroup => 'Grup';
+  @override
+  String get telegramGroupBody => 'Sorular ve yardım';
+  @override
+  String get disclaimer => 'Novra kendi sunucusunu vermez ve yaptıklarınızdan hiçbir şey toplamaz. Eklediğiniz sunucular sizin ya da sağlayıcınızındır.';
+
 }

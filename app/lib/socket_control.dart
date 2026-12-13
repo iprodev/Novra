@@ -231,6 +231,41 @@ class SocketControl implements Control {
   @override
   Future<String?> qrInPicture() async => throw ControlError(ControlError.noPictures, 'not on a computer');
 
+  /// Saved in the Downloads folder, or the home folder where there is
+  /// none.
+  @override
+  Future<bool> saveFile(String name, String text) async {
+    final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '.';
+    final downloads = Directory('$home${Platform.pathSeparator}Downloads');
+    final dir = downloads.existsSync() ? downloads.path : home;
+    await File('$dir${Platform.pathSeparator}$name').writeAsString(text);
+    return true;
+  }
+
+  /// Picked with the desktop's own dialog, where it has zenity.
+  @override
+  Future<String?> openFile() async {
+    try {
+      final picked = await Process.run('zenity', ['--file-selection']);
+      if (picked.exitCode != 0) return null;
+      final path = '${picked.stdout}'.trim();
+      return path.isEmpty ? null : await File(path).readAsString();
+    } on ProcessException {
+      throw ControlError(ControlError.noFiles, 'no way to pick a file here');
+    }
+  }
+
+  @override
+  Future<List<String>> addresses() async => [
+        for (final nif in await NetworkInterface.list(type: InternetAddressType.IPv4))
+          if (!nif.name.startsWith('novra') && !nif.name.startsWith('tun'))
+            for (final a in nif.addresses)
+              if (!a.isLoopback && !a.isLinkLocal) '${a.address} ${nif.name}',
+      ];
+
+  @override
+  Future<void> openVpnSettings() async {}
+
   /// Lets go of the engine, which goes on as it was.
   Future<void> close() async {
     _closed = true;

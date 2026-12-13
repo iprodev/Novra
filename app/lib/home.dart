@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'control.dart';
 import 'log.dart';
 import 'models.dart';
-import 'route_view.dart';
+import 'profiles.dart';
 import 'state.dart';
 import 'strings.dart';
 import 'theme.dart';
@@ -365,7 +365,13 @@ Future<void> chooseServer(BuildContext context, AppState state, VoidCallback onS
                       children: [
                         for (final p in state.profiles)
                           GroupTile(
-                            title: p.name.isEmpty ? p.id : p.name,
+                            title: p.shown,
+                            subtitle: p.page != null || p.servers.isNotEmpty
+                                ? [
+                                    if (p.page != null) p.page!.shown,
+                                    if (p.servers.isNotEmpty) serversLine(s, p.servers),
+                                  ].join(s.listSeparator)
+                                : null,
                             leading: Icon(
                               p.id == state.chosen ? Icons.radio_button_checked : Icons.radio_button_unchecked,
                               color: p.id == state.chosen ? theme.colorScheme.primary : theme.colorScheme.outline,
@@ -494,14 +500,11 @@ class DetailsSheet extends StatelessWidget {
                   ),
                 if (stages.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      child: RouteView(
-                        stops: [s.internet, for (final stage in stages) s.stage(stage), s.thisPhone],
-                        mode: status.state == EngineState.connected ? RouteMode.open : RouteMode.progress,
-                      ),
-                    ),
-                  ),
+                  Text(s.connectedOver(s.stage(wayOf(stages))), style: theme.textTheme.bodyMedium),
+                ],
+                if (status.state == EngineState.connected) ...[
+                  const SizedBox(height: 16),
+                  Flexible(child: SingleChildScrollView(child: _ExitAddress(state: state, chain: status.chain))),
                 ],
                 const SizedBox(height: 12),
                 if (status.state == EngineState.connected)
@@ -532,6 +535,100 @@ class DetailsSheet extends StatelessWidget {
       },
     );
   }
+}
+
+/// Where the tunnel comes out, as public pages see it: its addresses, its
+/// network, and its place. Asked once the sheet shows, and again when the
+/// way in use changes.
+class _ExitAddress extends StatefulWidget {
+  const _ExitAddress({required this.state, required this.chain});
+
+  final AppState state;
+  final String chain;
+
+  @override
+  State<_ExitAddress> createState() => _ExitAddressState();
+}
+
+class _ExitAddressState extends State<_ExitAddress> {
+  late Future<ExitAddress> _asked = widget.state.address();
+
+  @override
+  void didUpdateWidget(_ExitAddress old) {
+    super.didUpdateWidget(old);
+    if (old.chain != widget.chain) _asked = widget.state.address();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    return FutureBuilder<ExitAddress>(
+      future: _asked,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return Row(
+            children: [
+              const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 12),
+              Text(s.askingAddress, style: theme.textTheme.bodySmall),
+            ],
+          );
+        }
+        final a = snapshot.data;
+        if (a == null) {
+          return Row(
+            children: [
+              Expanded(child: Text(s.addressUnknown, style: theme.textTheme.bodySmall)),
+              TextButton(onPressed: () => setState(() => _asked = widget.state.address()), child: Text(s.tryAgain)),
+            ],
+          );
+        }
+        final place = [a.city, a.region].where((p) => p.isNotEmpty).join(s.listSeparator);
+        final lat = a.lat, lon = a.lon;
+        // What the pages say is written left to right unless it is in
+        // a script written right to left.
+        bool latin(String v) => !RegExp(r'[\u0590-\u08FF]').hasMatch(v);
+        final rows = <(String, String, bool)>[
+          if (a.ipv4.isNotEmpty) ('IPv4', a.ipv4, true),
+          if (a.ipv6.isNotEmpty) ('IPv6', a.ipv6, true),
+          if (a.asn.isNotEmpty) ('ASN', a.asn, true),
+          if (a.org.isNotEmpty) (s.addressNetwork, a.org, latin(a.org)),
+          if (a.country.isNotEmpty) (s.addressCountry, '${flagOf(a.countryCode)} ${a.country}'.trim(), latin(a.country)),
+          if (place.isNotEmpty)
+            latin('${a.city}${a.region}')
+                ? (s.addressPlace, [a.city, a.region].where((p) => p.isNotEmpty).join(', '), true)
+                : (s.addressPlace, place, false),
+          if (lat != null && lon != null) (s.addressCoordinates, '${lat.toStringAsFixed(4)}, ${lon.toStringAsFixed(4)}', true),
+        ];
+        return Group(
+          heading: s.exitAddress,
+          children: [
+            for (final (label, value, latin) in rows)
+              GroupTile(
+                title: label,
+                chevron: false,
+                trailing: Flexible(
+                  child: SelectableText(
+                    value,
+                    textAlign: TextAlign.end,
+                    textDirection: latin ? TextDirection.ltr : null,
+                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// The flag of a country by its two-letter code, in the regional letters
+/// a phone draws as one; "" for a code that is not one.
+String flagOf(String code) {
+  if (!RegExp(r'^[A-Za-z]{2}$').hasMatch(code)) return '';
+  return String.fromCharCodes([for (final c in code.toUpperCase().codeUnits) 0x1F1E6 + c - 0x41]);
 }
 
 /// A sheet that does one thing when asked, says that it is at it, and then

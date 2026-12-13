@@ -657,4 +657,246 @@ class SRu extends S {
   String get importXrayBody => 'Вставьте конфигурацию Xray или v2rayNG, целиком или только раздел маршрутизации. Её правила заменят эти в редакторе; ничего не изменится, пока вы не сохраните.';
   @override
   String get noProfile => 'Серверов пока нет';
+
+  @override
+  String get localProfiles => 'Добавленные здесь';
+  @override
+  String serversCount(int n) => '${number('$n')} ${_plural(n, 'сервер', 'сервера', 'серверов')}';
+  @override
+  String updatedAgo(Duration d) => d.inMinutes < 1 ? 'обновлено только что' : d.inMinutes < 60 ? 'обновлено ${d.inMinutes} мин назад' : d.inHours < 48 ? 'обновлено ${d.inHours} ч назад' : 'обновлено ${d.inDays} ${_plural(d.inDays, 'день', 'дня', 'дней')} назад';
+  @override
+  String get pingAll => 'Пинг всех серверов';
+  @override
+  String get ping => 'Пинг';
+  @override
+  String milliseconds(int ms) => '$ms мс';
+  @override
+  String get pingTimeout => 'Нет ответа';
+  @override
+  String get pingInUse => 'занят';
+  @override
+  String get pingNoWay => 'нет включённых путей';
+  @override
+  String get pingFailed => 'ошибка';
+  @override
+  String get sortBy => 'Сортировать';
+  @override
+  String get sortAdded => 'По порядку добавления';
+  @override
+  String get sortName => 'Имя';
+  @override
+  String get sortPing => 'Пинг';
+  @override
+  String get updateSubscriptions => 'Обновить все подписки';
+  @override
+  String get deleteTimedOut => 'Удалить серверы без ответа';
+  @override
+  String deleteTimedOutQuestion(int n) => '${number('$n')} ${_plural(n, 'сервер не ответил', 'сервера не ответили', 'серверов не ответили')} вовремя. Удалить?';
+  @override
+  String get editSubscription => 'Настройки подписки';
+  @override
+  String get subscriptionName => 'Название';
+  @override
+  String get subscriptionNameHelp => 'Необязательно: если пусто — имя от поставщика или его адрес.';
+  @override
+  String get subscriptionAddress => 'Адрес (URL)';
+  @override
+  String get autoUpdate => 'Обновлять автоматически';
+  @override
+  String get autoUpdateOff => 'Выключено';
+  @override
+  String get autoUpdateFromPanel => 'Как скажет поставщик';
+  @override
+  String autoUpdateFromPanelEvery(String every) => 'Как скажет поставщик (${every.toLowerCase()})';
+  @override
+  String everyHours(int n) => n == 1 ? 'Каждый час' : 'Каждые ${number('$n')} ${_plural(n, 'час', 'часа', 'часов')}';
+  @override
+  String get updateNow => 'Обновить сейчас';
+  @override
+  String get deleteSubscription => 'Удалить подписку';
+  @override
+  String deleteSubscriptionQuestion(String name, int n) => 'Удалить $name и ${serversCount(n)}?';
+  @override
+  String get subscriptionGone => 'Этой подписки больше нет.';
+  @override
+  String get badPage => 'Это не адрес: он начинается с https://';
+  @override
+  String connectedOver(String way) => 'Подключено через $way';
+  @override
+  String get exitAddress => 'Где вы выходите';
+  @override
+  String get askingAddress => 'Узнаём, где вы выходите…';
+  @override
+  String get addressUnknown => 'Не удалось узнать, где вы выходите.';
+  @override
+  String get addressNetwork => 'Сеть';
+  @override
+  String get addressCountry => 'Страна';
+  @override
+  String get addressPlace => 'Город';
+  @override
+  String get addressCoordinates => 'Широта, долгота';
+  @override
+  String get geoFiles => 'Гео-списки';
+  @override
+  String get geoFilesSummary => 'Сайты и адреса каждой страны для правил';
+  @override
+  String get geoFilesBody => 'Правила узнают сайты и адреса страны и такие списки, как реклама, из этих двух файлов. Они есть в Novra; загруженные заново, они новее.';
+  @override
+  String get geoSites => 'Сайты (geosite)';
+  @override
+  String get geoAddresses => 'Адреса (geoip)';
+  @override
+  String get geoBuiltIn => 'встроенный';
+  @override
+  String geoDownloaded(String date) => 'загружен $date';
+  @override
+  String geoLists(int n) => '${number('$n')} ${_plural(n, 'список', 'списка', 'списков')}';
+  @override
+  String get geoUpdateBoth => 'Загрузить оба заново';
+  @override
+  String get geoNext => 'Через туннель при подключении, иначе напрямую. Правила читают их со следующего подключения.';
+  @override
+  String get tunnelDns => 'DNS';
+  @override
+  String get tunnelDnsBody => 'Где ищутся имена, которые запрашивают приложения, — через туннель, по HTTPS (DoH) или TLS (DoT), чтобы никто в пути их не прочёл.';
+  @override
+  String get dnsOwn => 'Свои';
+  @override
+  String get dnsOwnHint => 'https://1.1.1.1/dns-query';
+  @override
+  String get dnsOwnHelp => 'По одному в строке, по порядку: https://… (DoH), tls://… (DoT) или tcp://…';
+  @override
+  String get byDefault => 'По умолчанию';
+  @override
+  String get ipVersion => 'Версия IP';
+  @override
+  String get ipv4And6 => 'IPv4 и IPv6';
+  @override
+  String get ipv4Only => 'Только IPv4';
+  @override
+  String get ipv4OnlyBody => 'Для серверов без IPv6 и приложений, которые плохо с ним работают. IPv6 задерживается внутри туннеля и не идёт в обход него.';
+  @override
+  String get keepTunnel => 'Не закрывать туннель при смене';
+  @override
+  String get keepTunnelBody => 'Пока подключается другой сервер, ничего не идёт мимо туннеля.';
+  @override
+  String get alwaysOn => 'Постоянная VPN';
+  @override
+  String get alwaysOnBody => 'Настройки VPN телефона: держать Novra всегда включённой и блокировать соединения без неё';
+  @override
+  String get pingSettings => 'Пинг';
+  @override
+  String secondsShort(int n) => '$n с';
+  @override
+  String get pingBody => 'Пинг запрашивает маленькую страницу через каждый сервер, как при подключении, и показывает, сколько занял ответ.';
+  @override
+  String get pingWait => 'Ждать не дольше';
+  @override
+  String get pingTogether => 'Серверов одновременно';
+  @override
+  String get pingPage => 'Запрашиваемая страница';
+  @override
+  String get pingPageHelp => 'Пусто — страница, сделанная для этого и ничего не возвращающая.';
+  @override
+  String get subscriptionsSettings => 'Подписки';
+  @override
+  String get subscriptionsSettingsSummary => 'Обновление и то, как приложение себя называет';
+  @override
+  String get updateOnOpen => 'Обновлять при открытии приложения';
+  @override
+  String get updateOnOpenBody => 'Каждая подписка загружается заново при каждом открытии Novra, помимо её интервала.';
+  @override
+  String get userAgent => 'Имя приложения (User-Agent)';
+  @override
+  String get userAgentBody => 'Некоторые поставщики отдают разное в зависимости от приложения. Собственной панели Novra другое имя не нужно.';
+  @override
+  String get userAgentOwn => 'Другое имя';
+  @override
+  String get share => 'Раздать в этой сети';
+  @override
+  String get shareBody => 'Другие устройства в этой Wi-Fi или в точке доступа телефона могут идти через туннель по этим прокси с именем и паролем ниже.';
+  @override
+  String get shareWhere => 'Укажите на другом устройстве';
+  @override
+  String get shareNoNetwork => 'Телефон не подключён к Wi-Fi и не раздаёт точку доступа.';
+  @override
+  String get shareNext => 'Вступит в силу при следующем подключении.';
+  @override
+  String get newPassword => 'Новый пароль';
+  @override
+  String get userName => 'Имя пользователя';
+  @override
+  String get password => 'Пароль';
+  @override
+  String get copied => 'Скопировано';
+  @override
+  String get on => 'Включено';
+  @override
+  String get backup => 'Резервная копия';
+  @override
+  String get backupSummary => 'Серверы и настройки в файле';
+  @override
+  String get backupBody => 'В копии — все серверы, подписки, из которых они пришли, и настройки: чтобы сохранить или перенести на другой телефон.';
+  @override
+  String get exportBackup => 'Сохранить копию';
+  @override
+  String get importBackup => 'Восстановить из копии';
+  @override
+  String get backupBeside => 'В дополнение к здешним серверам';
+  @override
+  String get backupInPlace => 'Вместо здешних серверов';
+  @override
+  String get backupSaved => 'Копия сохранена.';
+  @override
+  String backupTaken(int n) => 'Восстановлено: ${serversCount(n)}.';
+  @override
+  String get backupSecret => 'В копии есть ключи серверов, как и в ссылках: никому её не давайте.';
+  @override
+  String get savedInDownloads => 'В папку «Загрузки»';
+  @override
+  String get noFiles => 'Здесь нельзя выбрать файл.';
+  @override
+  String get reset => 'Сброс';
+  @override
+  String get resetBody => 'Вернуть как было вначале — каждое по отдельности.';
+  @override
+  String get resetServers => 'Удалить все серверы';
+  @override
+  String get resetServersBody => 'И подписки; используемый остаётся';
+  @override
+  String get resetServersQuestion => 'Удалить все серверы и подписки?';
+  @override
+  String get resetRouting => 'Правила маршрутизации';
+  @override
+  String get resetRoutingBody => 'Как после новой установки';
+  @override
+  String get resetRoutingQuestion => 'Вернуть правила маршрутизации в исходный вид?';
+  @override
+  String get resetGeo => 'Гео-списки';
+  @override
+  String get resetGeoBody => 'Встроенные в Novra вместо загруженных';
+  @override
+  String get resetGeoQuestion => 'Удалить загруженные списки?';
+  @override
+  String get resetDns => 'DNS';
+  @override
+  String get resetDnsBody => 'Через туннель и поверх DNS — как было';
+  @override
+  String get resetDnsQuestion => 'Вернуть настройки DNS по умолчанию?';
+  @override
+  String get resetDone => 'Готово.';
+  @override
+  String get novraOnTelegram => 'Novra в Telegram';
+  @override
+  String get telegramChannel => 'Канал';
+  @override
+  String get telegramChannelBody => 'Новости и новые версии';
+  @override
+  String get telegramGroup => 'Группа';
+  @override
+  String get telegramGroupBody => 'Вопросы и помощь';
+  @override
+  String get disclaimer => 'Novra не даёт своих серверов и ничего не собирает о том, что вы делаете. Добавленные серверы — ваши или вашего поставщика.';
+
 }

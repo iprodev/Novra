@@ -604,4 +604,246 @@ class SZh extends S {
   String get noProfile => '还没有服务器';
   @override
   String get listSeparator => '，';
+
+  @override
+  String get localProfiles => '在此添加的';
+  @override
+  String serversCount(int n) => '$n 台服务器';
+  @override
+  String updatedAgo(Duration d) => d.inMinutes < 1 ? '刚刚更新' : d.inMinutes < 60 ? '${d.inMinutes} 分钟前更新' : d.inHours < 48 ? '${d.inHours} 小时前更新' : '${d.inDays} 天前更新';
+  @override
+  String get pingAll => '测试所有服务器延迟';
+  @override
+  String get ping => '测试延迟';
+  @override
+  String milliseconds(int ms) => '$ms ms';
+  @override
+  String get pingTimeout => '超时';
+  @override
+  String get pingInUse => '使用中';
+  @override
+  String get pingNoWay => '无启用线路';
+  @override
+  String get pingFailed => '失败';
+  @override
+  String get sortBy => '排序方式';
+  @override
+  String get sortAdded => '添加顺序';
+  @override
+  String get sortName => '名称';
+  @override
+  String get sortPing => '延迟';
+  @override
+  String get updateSubscriptions => '更新所有订阅';
+  @override
+  String get deleteTimedOut => '删除无响应的服务器';
+  @override
+  String deleteTimedOutQuestion(int n) => '$n 台服务器未及时响应。要删除吗？';
+  @override
+  String get editSubscription => '订阅设置';
+  @override
+  String get subscriptionName => '名称';
+  @override
+  String get subscriptionNameHelp => '可选：留空则使用提供方给的名称或其地址。';
+  @override
+  String get subscriptionAddress => '地址（URL）';
+  @override
+  String get autoUpdate => '自动更新';
+  @override
+  String get autoUpdateOff => '关闭';
+  @override
+  String get autoUpdateFromPanel => '按提供方设置';
+  @override
+  String autoUpdateFromPanelEvery(String every) => '按提供方设置（$every）';
+  @override
+  String everyHours(int n) => '每 $n 小时';
+  @override
+  String get updateNow => '立即更新';
+  @override
+  String get deleteSubscription => '删除订阅';
+  @override
+  String deleteSubscriptionQuestion(String name, int n) => '删除 $name 及其 ${serversCount(n)}？';
+  @override
+  String get subscriptionGone => '此订阅已不存在。';
+  @override
+  String get badPage => '这不是地址：应以 https:// 开头';
+  @override
+  String connectedOver(String way) => '已通过 $way 连接';
+  @override
+  String get exitAddress => '出口位置';
+  @override
+  String get askingAddress => '正在查询出口位置…';
+  @override
+  String get addressUnknown => '无法查询出口位置。';
+  @override
+  String get addressNetwork => '网络';
+  @override
+  String get addressCountry => '国家';
+  @override
+  String get addressPlace => '城市';
+  @override
+  String get addressCoordinates => '纬度，经度';
+  @override
+  String get geoFiles => '地理列表';
+  @override
+  String get geoFilesSummary => '供规则使用的各国网站和地址';
+  @override
+  String get geoFilesBody => '规则依据这两个文件识别一个国家的网站和地址，以及广告等列表。Novra 自带它们；重新下载可获得更新版本。';
+  @override
+  String get geoSites => '网站（geosite）';
+  @override
+  String get geoAddresses => '地址（geoip）';
+  @override
+  String get geoBuiltIn => '内置';
+  @override
+  String geoDownloaded(String date) => '下载于 $date';
+  @override
+  String geoLists(int n) => '$n 个列表';
+  @override
+  String get geoUpdateBoth => '重新下载两者';
+  @override
+  String get geoNext => '连接时经隧道下载，否则直接下载。规则在下次连接时读取。';
+  @override
+  String get tunnelDns => 'DNS';
+  @override
+  String get tunnelDnsBody => '应用查询的域名经隧道解析的位置：使用 HTTPS（DoH）或 TLS（DoT），途中无人能读取。';
+  @override
+  String get dnsOwn => '自定义';
+  @override
+  String get dnsOwnHint => 'https://1.1.1.1/dns-query';
+  @override
+  String get dnsOwnHelp => '每行一个，按顺序查询：https://…（DoH）、tls://…（DoT）或 tcp://…';
+  @override
+  String get byDefault => '默认';
+  @override
+  String get ipVersion => 'IP 版本';
+  @override
+  String get ipv4And6 => 'IPv4 和 IPv6';
+  @override
+  String get ipv4Only => '仅 IPv4';
+  @override
+  String get ipv4OnlyBody => '适用于不支持 IPv6 的服务器以及与之不兼容的应用。IPv6 会被拦在隧道内，不会绕过隧道。';
+  @override
+  String get keepTunnel => '切换时保持隧道';
+  @override
+  String get keepTunnelBody => '在连接其他服务器期间，任何流量都不会绕过隧道。';
+  @override
+  String get alwaysOn => '始终开启的 VPN';
+  @override
+  String get alwaysOnBody => '手机的 VPN 设置：让 Novra 始终开启，并阻止不经它的连接';
+  @override
+  String get pingSettings => '测速';
+  @override
+  String secondsShort(int n) => '$n 秒';
+  @override
+  String get pingBody => '测速会像连接一样经每台服务器请求一个小页面，并显示响应用时。';
+  @override
+  String get pingWait => '最长等待';
+  @override
+  String get pingTogether => '同时测试的服务器数';
+  @override
+  String get pingPage => '请求的页面';
+  @override
+  String get pingPageHelp => '留空：使用专为此设计、不返回内容的页面。';
+  @override
+  String get subscriptionsSettings => '订阅';
+  @override
+  String get subscriptionsSettingsSummary => '更新方式及应用的自称';
+  @override
+  String get updateOnOpen => '打开应用时更新';
+  @override
+  String get updateOnOpenBody => '每次打开 Novra 都会重新获取所有订阅，另外仍按各自的间隔更新。';
+  @override
+  String get userAgent => '应用的自称（User-Agent）';
+  @override
+  String get userAgentBody => '有些提供方会根据请求的应用返回不同内容。Novra 自己的面板不需要其他名称。';
+  @override
+  String get userAgentOwn => '其他名称';
+  @override
+  String get share => '在此网络中共享';
+  @override
+  String get shareBody => '同一 Wi-Fi 或本机热点上的其他设备，可用下面的用户名和密码通过这些代理使用隧道。';
+  @override
+  String get shareWhere => '在另一台设备上设置';
+  @override
+  String get shareNoNetwork => '本机未连接 Wi-Fi，也未开启热点。';
+  @override
+  String get shareNext => '下次连接时生效。';
+  @override
+  String get newPassword => '生成新密码';
+  @override
+  String get userName => '用户名';
+  @override
+  String get password => '密码';
+  @override
+  String get copied => '已复制';
+  @override
+  String get on => '开启';
+  @override
+  String get backup => '备份';
+  @override
+  String get backupSummary => '服务器和设置，保存在一个文件中';
+  @override
+  String get backupBody => '备份包含所有服务器、其来源订阅以及设置：可用于保存或迁移到另一部手机。';
+  @override
+  String get exportBackup => '保存备份';
+  @override
+  String get importBackup => '恢复备份';
+  @override
+  String get backupBeside => '与此处的服务器并存';
+  @override
+  String get backupInPlace => '替换此处的服务器';
+  @override
+  String get backupSaved => '备份已保存。';
+  @override
+  String backupTaken(int n) => '已恢复：${serversCount(n)}。';
+  @override
+  String get backupSecret => '备份与链接一样包含服务器密钥：请自行妥善保管。';
+  @override
+  String get savedInDownloads => '保存到“下载”文件夹';
+  @override
+  String get noFiles => '此处无法选择文件。';
+  @override
+  String get reset => '重置';
+  @override
+  String get resetBody => '将各项分别恢复为初始状态。';
+  @override
+  String get resetServers => '删除所有服务器';
+  @override
+  String get resetServersBody => '以及订阅；正在使用的保留';
+  @override
+  String get resetServersQuestion => '删除所有服务器和订阅？';
+  @override
+  String get resetRouting => '路由规则';
+  @override
+  String get resetRoutingBody => '恢复为新安装时的状态';
+  @override
+  String get resetRoutingQuestion => '将路由规则恢复为初始状态？';
+  @override
+  String get resetGeo => '地理列表';
+  @override
+  String get resetGeoBody => '使用 Novra 自带的，替换下载的版本';
+  @override
+  String get resetGeoQuestion => '移除下载的列表？';
+  @override
+  String get resetDns => 'DNS';
+  @override
+  String get resetDnsBody => '隧道内及 DNS 隧道的设置恢复为初始';
+  @override
+  String get resetDnsQuestion => '将 DNS 设置恢复为初始状态？';
+  @override
+  String get resetDone => '已完成。';
+  @override
+  String get novraOnTelegram => 'Telegram 上的 Novra';
+  @override
+  String get telegramChannel => '频道';
+  @override
+  String get telegramChannelBody => '新闻和新版本';
+  @override
+  String get telegramGroup => '群组';
+  @override
+  String get telegramGroupBody => '问题与帮助';
+  @override
+  String get disclaimer => 'Novra 不提供自己的服务器，也不收集您的任何活动。您添加的服务器属于您或您的提供方。';
+
 }

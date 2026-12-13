@@ -67,7 +67,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Details and speed test'));
     await tester.pumpAndSettle();
-    expect(find.text('This computer'), findsOneWidget);
+    expect(find.textContaining('Connected over'), findsOneWidget);
   });
 
   testWidgets('on a computer there are no apps to choose and no camera to read QR codes with', (tester) async {

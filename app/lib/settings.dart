@@ -5,13 +5,16 @@ import 'package:material_ui/material_ui.dart';
 import 'control.dart';
 import 'dns.dart';
 import 'log.dart';
+import 'more_settings.dart';
+import 'platform.dart';
 import 'routing.dart';
 import 'state.dart';
 import 'strings.dart';
 import 'ui.dart';
 
-/// The settings, in three groups: what is set most (the language, the
-/// routing), how the connection is kept, and the rest.
+/// The settings, in groups: what is set most (the language, the routing
+/// and its lists), how the connection is kept, the servers (pinging them,
+/// the subscriptions, sharing the tunnel), and the rest.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.state});
 
@@ -41,6 +44,11 @@ class SettingsScreen extends StatelessWidget {
                   value: s.rulesCount(state.rules.length),
                   onTap: () => _open(context, RoutingScreen(state: state)),
                 ),
+                GroupTile(
+                  title: s.geoFiles,
+                  subtitle: s.geoFilesSummary,
+                  onTap: () => _open(context, GeoFilesScreen(state: state)),
+                ),
               ],
             ),
             const SizedBox(height: 24),
@@ -59,11 +67,73 @@ class SettingsScreen extends StatelessWidget {
                 ListenableBuilder(
                   listenable: state,
                   builder: (context, _) => GroupTile(
+                    title: s.tunnelDns,
+                    value: tunnelDnsName(s, state.tunnelDns),
+                    onTap: () => _open(context, TunnelDnsScreen(state: state)),
+                  ),
+                ),
+                ListenableBuilder(
+                  listenable: state,
+                  builder: (context, _) => GroupTile(
+                    title: s.ipVersion,
+                    value: state.ipv4Only ? s.ipv4Only : s.ipv4And6,
+                    onTap: () => chooseIpVersion(context, state),
+                  ),
+                ),
+                ListenableBuilder(
+                  listenable: state,
+                  builder: (context, _) => GroupTile(
+                    title: s.keepTunnel,
+                    subtitle: s.keepTunnelBody,
+                    chevron: false,
+                    trailing: Switch(value: state.keepsTunnel, onChanged: state.setKeepsTunnel),
+                    onTap: () => state.setKeepsTunnel(!state.keepsTunnel),
+                  ),
+                ),
+                ListenableBuilder(
+                  listenable: state,
+                  builder: (context, _) => GroupTile(
                     title: s.sendReports,
                     subtitle: s.sendReportsBody,
                     chevron: false,
                     trailing: Switch(value: state.sendsReports, onChanged: state.setSendsReports),
                     onTap: () => state.setSendsReports(!state.sendsReports),
+                  ),
+                ),
+                if (!onDesktop)
+                  GroupTile(
+                    title: s.alwaysOn,
+                    subtitle: s.alwaysOnBody,
+                    onTap: () => state.control.openVpnSettings(),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            Group(
+              heading: s.servers,
+              children: [
+                ListenableBuilder(
+                  listenable: state,
+                  builder: (context, _) => GroupTile(
+                    title: s.pingSettings,
+                    value: s.secondsShort(state.pingSeconds),
+                    onTap: () => _open(context, PingSettingsScreen(state: state)),
+                  ),
+                ),
+                ListenableBuilder(
+                  listenable: state,
+                  builder: (context, _) => GroupTile(
+                    title: s.subscriptionsSettings,
+                    subtitle: s.subscriptionsSettingsSummary,
+                    onTap: () => _open(context, SubscriptionsSettingsScreen(state: state)),
+                  ),
+                ),
+                ListenableBuilder(
+                  listenable: state,
+                  builder: (context, _) => GroupTile(
+                    title: s.share,
+                    value: state.sharing ? s.on : s.off,
+                    onTap: () => _open(context, ShareScreen(state: state)),
                   ),
                 ),
               ],
@@ -77,6 +147,8 @@ class SettingsScreen extends StatelessWidget {
                   subtitle: s.advancedSummary,
                   onTap: () => _open(context, AdvancedScreen(state: state)),
                 ),
+                GroupTile(title: s.backup, subtitle: s.backupSummary, onTap: () => _open(context, BackupScreen(state: state))),
+                GroupTile(title: s.reset, onTap: () => _open(context, ResetScreen(state: state))),
                 GroupTile(title: s.log, onTap: () => _open(context, LogScreen(state: state))),
                 GroupTile(
                   title: s.aboutAndUpdate,
@@ -249,6 +321,24 @@ class AboutScreen extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _UpdateCheck(state: state),
+        const SizedBox(height: 24),
+        Group(
+          heading: s.novraOnTelegram,
+          children: [
+            for (final (title, body, url) in [
+              (s.telegramChannel, s.telegramChannelBody, 'https://t.me/NovraApp'),
+              (s.telegramGroup, s.telegramGroupBody, 'https://t.me/NovraSupport'),
+            ])
+              GroupTile(
+                leading: Icon(Icons.send_outlined, color: theme.colorScheme.primary),
+                title: title,
+                subtitle: '$body\n${url.replaceFirst('https://', '')}',
+                onTap: () => state.control.openUrl(url),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(s.disclaimer, style: theme.textTheme.bodySmall),
       ],
     );
   }

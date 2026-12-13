@@ -399,6 +399,130 @@ abstract class S {
     final value = bps / 1e6;
     return number(value >= 100 ? value.toStringAsFixed(0) : value.toStringAsFixed(1));
   }
+
+  // The servers in groups, their pings; a subscription's settings;
+  // the address the tunnel comes out at; and the settings for them.
+  String get localProfiles;
+  String serversCount(int n);
+  String updatedAgo(Duration d);
+  String get pingAll;
+  String get ping;
+  String milliseconds(int ms);
+  String get pingTimeout;
+  String get pingInUse;
+  String get pingNoWay;
+  String get pingFailed;
+  String get sortBy;
+  String get sortAdded;
+  String get sortName;
+  String get sortPing;
+  String get updateSubscriptions;
+  String get deleteTimedOut;
+  String deleteTimedOutQuestion(int n);
+  String get editSubscription;
+  String get subscriptionName;
+  String get subscriptionNameHelp;
+  String get subscriptionAddress;
+  String get autoUpdate;
+  String get autoUpdateOff;
+  String get autoUpdateFromPanel;
+  String autoUpdateFromPanelEvery(String every);
+  String everyHours(int n);
+  String get updateNow;
+  String get deleteSubscription;
+  String deleteSubscriptionQuestion(String name, int n);
+  String get subscriptionGone;
+  String get badPage;
+  String connectedOver(String way);
+  String get exitAddress;
+  String get askingAddress;
+  String get addressUnknown;
+  String get addressNetwork;
+  String get addressCountry;
+  String get addressPlace;
+  String get addressCoordinates;
+  String get geoFiles;
+  String get geoFilesSummary;
+  String get geoFilesBody;
+  String get geoSites;
+  String get geoAddresses;
+  String get geoBuiltIn;
+  String geoDownloaded(String date);
+  String geoLists(int n);
+  String get geoUpdateBoth;
+  String get geoNext;
+  String get tunnelDns;
+  String get tunnelDnsBody;
+  String get dnsOwn;
+  String get dnsOwnHint;
+  String get dnsOwnHelp;
+  String get byDefault;
+  String get ipVersion;
+  String get ipv4And6;
+  String get ipv4Only;
+  String get ipv4OnlyBody;
+  String get keepTunnel;
+  String get keepTunnelBody;
+  String get alwaysOn;
+  String get alwaysOnBody;
+  String get pingSettings;
+  String secondsShort(int n);
+  String get pingBody;
+  String get pingWait;
+  String get pingTogether;
+  String get pingPage;
+  String get pingPageHelp;
+  String get subscriptionsSettings;
+  String get subscriptionsSettingsSummary;
+  String get updateOnOpen;
+  String get updateOnOpenBody;
+  String get userAgent;
+  String get userAgentBody;
+  String get userAgentOwn;
+  String get share;
+  String get shareBody;
+  String get shareWhere;
+  String get shareNoNetwork;
+  String get shareNext;
+  String get newPassword;
+  String get userName;
+  String get password;
+  String get copied;
+  String get on;
+  String get backup;
+  String get backupSummary;
+  String get backupBody;
+  String get exportBackup;
+  String get importBackup;
+  String get backupBeside;
+  String get backupInPlace;
+  String get backupSaved;
+  String backupTaken(int n);
+  String get backupSecret;
+  String get savedInDownloads;
+  String get noFiles;
+  String get reset;
+  String get resetBody;
+  String get resetServers;
+  String get resetServersBody;
+  String get resetServersQuestion;
+  String get resetRouting;
+  String get resetRoutingBody;
+  String get resetRoutingQuestion;
+  String get resetGeo;
+  String get resetGeoBody;
+  String get resetGeoQuestion;
+  String get resetDns;
+  String get resetDnsBody;
+  String get resetDnsQuestion;
+  String get resetDone;
+  String get novraOnTelegram;
+  String get telegramChannel;
+  String get telegramChannelBody;
+  String get telegramGroup;
+  String get telegramGroupBody;
+  String get disclaimer;
+
 }
 
 /// The countries the domestic bypass offers by name, in this order: where
@@ -1114,6 +1238,248 @@ class SEn extends S {
   String get importXrayBody => 'Paste an Xray or v2rayNG configuration, whole or its routing section. Its rules take the place of these in the editor; nothing changes until you save.';
   @override
   String get noProfile => 'No server yet';
+
+  @override
+  String get localProfiles => 'Added here';
+  @override
+  String serversCount(int n) => n == 1 ? '1 server' : '$n servers';
+  @override
+  String updatedAgo(Duration d) => d.inMinutes < 1 ? 'updated just now' : d.inMinutes < 60 ? 'updated ${d.inMinutes} min ago' : d.inHours < 48 ? 'updated ${d.inHours} h ago' : 'updated ${d.inDays} days ago';
+  @override
+  String get pingAll => 'Ping every server';
+  @override
+  String get ping => 'Ping';
+  @override
+  String milliseconds(int ms) => '$ms ms';
+  @override
+  String get pingTimeout => 'Timeout';
+  @override
+  String get pingInUse => 'in use';
+  @override
+  String get pingNoWay => 'no way on';
+  @override
+  String get pingFailed => 'failed';
+  @override
+  String get sortBy => 'Sort by';
+  @override
+  String get sortAdded => 'As added';
+  @override
+  String get sortName => 'Name';
+  @override
+  String get sortPing => 'Ping';
+  @override
+  String get updateSubscriptions => 'Update every subscription';
+  @override
+  String get deleteTimedOut => 'Delete the servers without an answer';
+  @override
+  String deleteTimedOutQuestion(int n) => n == 1 ? 'One server gave no answer in time. Delete it?' : '$n servers gave no answer in time. Delete them?';
+  @override
+  String get editSubscription => 'Subscription settings';
+  @override
+  String get subscriptionName => 'Name';
+  @override
+  String get subscriptionNameHelp => 'Optional: empty, the name the provider gives, or its address.';
+  @override
+  String get subscriptionAddress => 'Address (URL)';
+  @override
+  String get autoUpdate => 'Update automatically';
+  @override
+  String get autoUpdateOff => 'Off';
+  @override
+  String get autoUpdateFromPanel => 'As the provider says';
+  @override
+  String autoUpdateFromPanelEvery(String every) => 'As the provider says (${every.toLowerCase()})';
+  @override
+  String everyHours(int n) => n == 1 ? 'Every hour' : 'Every $n hours';
+  @override
+  String get updateNow => 'Update now';
+  @override
+  String get deleteSubscription => 'Delete the subscription';
+  @override
+  String deleteSubscriptionQuestion(String name, int n) => 'Delete $name and its ${serversCount(n)}?';
+  @override
+  String get subscriptionGone => 'This subscription is no longer here.';
+  @override
+  String get badPage => 'That is not an address: it starts with https://';
+  @override
+  String connectedOver(String way) => 'Connected over $way';
+  @override
+  String get exitAddress => 'Where you come out';
+  @override
+  String get askingAddress => 'Asking where you come out…';
+  @override
+  String get addressUnknown => 'Where you come out could not be asked.';
+  @override
+  String get addressNetwork => 'Network';
+  @override
+  String get addressCountry => 'Country';
+  @override
+  String get addressPlace => 'City';
+  @override
+  String get addressCoordinates => 'Latitude, longitude';
+  @override
+  String get geoFiles => 'Geo lists';
+  @override
+  String get geoFilesSummary => 'The sites and addresses of each country, for the rules';
+  @override
+  String get geoFilesBody => 'The rules know the sites and addresses of a country, and lists such as ads, from these two files. Novra comes with them; downloaded again, they are newer.';
+  @override
+  String get geoSites => 'Sites (geosite)';
+  @override
+  String get geoAddresses => 'Addresses (geoip)';
+  @override
+  String get geoBuiltIn => 'built in';
+  @override
+  String geoDownloaded(String date) => 'downloaded $date';
+  @override
+  String geoLists(int n) => '$n lists';
+  @override
+  String get geoUpdateBoth => 'Download both again';
+  @override
+  String get geoNext => 'Through the tunnel while connected, directly otherwise. The rules read them from the next connection.';
+  @override
+  String get tunnelDns => 'DNS';
+  @override
+  String get tunnelDnsBody => 'Where the names apps ask for are looked up, through the tunnel: by HTTPS (DoH) or TLS (DoT), so that no one on the way reads them.';
+  @override
+  String get dnsOwn => 'Your own';
+  @override
+  String get dnsOwnHint => 'https://1.1.1.1/dns-query';
+  @override
+  String get dnsOwnHelp => 'One a line, asked in order: https://… (DoH), tls://… (DoT) or tcp://…';
+  @override
+  String get byDefault => 'As it comes';
+  @override
+  String get ipVersion => 'IP version';
+  @override
+  String get ipv4And6 => 'IPv4 and IPv6';
+  @override
+  String get ipv4Only => 'IPv4 only';
+  @override
+  String get ipv4OnlyBody => 'For servers without IPv6, and apps that do badly with it. IPv6 is held back inside the tunnel, so it does not go around it.';
+  @override
+  String get keepTunnel => 'Keep the tunnel while switching';
+  @override
+  String get keepTunnelBody => 'While another server connects, nothing goes outside the tunnel.';
+  @override
+  String get alwaysOn => 'Always-on VPN';
+  @override
+  String get alwaysOnBody => 'The phone\'s VPN settings, to keep Novra on always and block what goes without it';
+  @override
+  String get pingSettings => 'Ping';
+  @override
+  String secondsShort(int n) => '$n s';
+  @override
+  String get pingBody => 'A ping asks for a small page through each server, as connecting would, and says how long the answer took.';
+  @override
+  String get pingWait => 'Wait at most';
+  @override
+  String get pingTogether => 'Servers at once';
+  @override
+  String get pingPage => 'Page asked for';
+  @override
+  String get pingPageHelp => 'Empty: a page that answers with nothing, made for this.';
+  @override
+  String get subscriptionsSettings => 'Subscriptions';
+  @override
+  String get subscriptionsSettingsSummary => 'Updating them, and how the app names itself';
+  @override
+  String get updateOnOpen => 'Update when the app opens';
+  @override
+  String get updateOnOpenBody => 'Every subscription is fetched again each time Novra opens, beside its own interval.';
+  @override
+  String get userAgent => 'The name the app gives (User-Agent)';
+  @override
+  String get userAgentBody => 'Some providers give what they give by the app that asks. Novra’s own panel needs no other name.';
+  @override
+  String get userAgentOwn => 'Another name';
+  @override
+  String get share => 'Share on this network';
+  @override
+  String get shareBody => 'Other devices on this Wi-Fi, or on this phone\'s hotspot, can go through the tunnel by these proxies, with the name and password below.';
+  @override
+  String get shareWhere => 'Set on the other device';
+  @override
+  String get shareNoNetwork => 'This phone is on no Wi-Fi and makes no hotspot.';
+  @override
+  String get shareNext => 'Taken at the next connection.';
+  @override
+  String get newPassword => 'Make a new password';
+  @override
+  String get userName => 'User name';
+  @override
+  String get password => 'Password';
+  @override
+  String get copied => 'Copied';
+  @override
+  String get on => 'On';
+  @override
+  String get backup => 'Backup';
+  @override
+  String get backupSummary => 'The servers and the settings, in a file';
+  @override
+  String get backupBody => 'A backup holds every server, the subscriptions they came from, and the settings: to keep, or to take to another phone.';
+  @override
+  String get exportBackup => 'Save a backup';
+  @override
+  String get importBackup => 'Take a backup';
+  @override
+  String get backupBeside => 'Beside the servers here';
+  @override
+  String get backupInPlace => 'In place of the servers here';
+  @override
+  String get backupSaved => 'Backup saved.';
+  @override
+  String backupTaken(int n) => 'Taken: ${serversCount(n)}.';
+  @override
+  String get backupSecret => 'A backup holds the servers’ keys, as their links do: keep it to yourself.';
+  @override
+  String get savedInDownloads => 'In the Downloads folder';
+  @override
+  String get noFiles => 'There is no way to pick a file here.';
+  @override
+  String get reset => 'Reset';
+  @override
+  String get resetBody => 'Put back as it was first, each on its own.';
+  @override
+  String get resetServers => 'Delete every server';
+  @override
+  String get resetServersBody => 'And the subscriptions; the one in use stays';
+  @override
+  String get resetServersQuestion => 'Delete every server and subscription?';
+  @override
+  String get resetRouting => 'Routing rules';
+  @override
+  String get resetRoutingBody => 'As a new install has them';
+  @override
+  String get resetRoutingQuestion => 'Put the routing rules back as they were first?';
+  @override
+  String get resetGeo => 'Geo lists';
+  @override
+  String get resetGeoBody => 'Those that came with Novra, in place of those downloaded';
+  @override
+  String get resetGeoQuestion => 'Take the downloaded lists away?';
+  @override
+  String get resetDns => 'DNS';
+  @override
+  String get resetDnsBody => 'Through the tunnel, and over DNS, as they came';
+  @override
+  String get resetDnsQuestion => 'Put the DNS settings back as they came?';
+  @override
+  String get resetDone => 'Done.';
+  @override
+  String get novraOnTelegram => 'Novra on Telegram';
+  @override
+  String get telegramChannel => 'Channel';
+  @override
+  String get telegramChannelBody => 'News and new versions';
+  @override
+  String get telegramGroup => 'Group';
+  @override
+  String get telegramGroupBody => 'Questions and help';
+  @override
+  String get disclaimer => 'Novra gives no servers of its own, and collects nothing of what you do. The servers you add are yours, or your provider’s.';
+
 }
 
 class SFa extends S {
@@ -1732,4 +2098,246 @@ class SFa extends S {
   String get noProfile => 'هنوز سروری نیست';
   @override
   String get listSeparator => '، ';
+
+  @override
+  String get localProfiles => 'افزوده‌شده در اینجا';
+  @override
+  String serversCount(int n) => '${number('$n')} سرور';
+  @override
+  String updatedAgo(Duration d) => d.inMinutes < 1 ? 'همین الان به‌روز شد' : d.inMinutes < 60 ? '${number('${d.inMinutes}')} دقیقه پیش به‌روز شد' : d.inHours < 48 ? '${number('${d.inHours}')} ساعت پیش به‌روز شد' : '${number('${d.inDays}')} روز پیش به‌روز شد';
+  @override
+  String get pingAll => 'پینگ همهٔ سرورها';
+  @override
+  String get ping => 'پینگ';
+  @override
+  String milliseconds(int ms) => '$ms ms';
+  @override
+  String get pingTimeout => 'بی‌پاسخ';
+  @override
+  String get pingInUse => 'در حال استفاده';
+  @override
+  String get pingNoWay => 'راهی روشن نیست';
+  @override
+  String get pingFailed => 'ناموفق';
+  @override
+  String get sortBy => 'مرتب‌سازی بر اساس';
+  @override
+  String get sortAdded => 'به ترتیب افزودن';
+  @override
+  String get sortName => 'نام';
+  @override
+  String get sortPing => 'پینگ';
+  @override
+  String get updateSubscriptions => 'به‌روزرسانی همهٔ اشتراک‌ها';
+  @override
+  String get deleteTimedOut => 'حذف سرورهای بی‌پاسخ';
+  @override
+  String deleteTimedOutQuestion(int n) => '${number('$n')} سرور به‌موقع پاسخ ندادند. حذف شوند؟';
+  @override
+  String get editSubscription => 'تنظیمات اشتراک';
+  @override
+  String get subscriptionName => 'نام';
+  @override
+  String get subscriptionNameHelp => 'اختیاری: اگر خالی بماند، نامی که ارائه‌دهنده می‌دهد یا نشانی آن.';
+  @override
+  String get subscriptionAddress => 'نشانی (URL)';
+  @override
+  String get autoUpdate => 'به‌روزرسانی خودکار';
+  @override
+  String get autoUpdateOff => 'خاموش';
+  @override
+  String get autoUpdateFromPanel => 'طبق ارائه‌دهنده';
+  @override
+  String autoUpdateFromPanelEvery(String every) => 'طبق ارائه‌دهنده ($every)';
+  @override
+  String everyHours(int n) => 'هر ${number('$n')} ساعت';
+  @override
+  String get updateNow => 'همین حالا به‌روز شود';
+  @override
+  String get deleteSubscription => 'حذف اشتراک';
+  @override
+  String deleteSubscriptionQuestion(String name, int n) => '$name و ${serversCount(n)} آن حذف شوند؟';
+  @override
+  String get subscriptionGone => 'این اشتراک دیگر وجود ندارد.';
+  @override
+  String get badPage => 'این نشانی نیست: باید با https:// شروع شود';
+  @override
+  String connectedOver(String way) => 'وصل از راه $way';
+  @override
+  String get exitAddress => 'جایی که بیرون می‌آیید';
+  @override
+  String get askingAddress => 'در حال پرسیدن جای خروج…';
+  @override
+  String get addressUnknown => 'جای خروج را نشد پرسید.';
+  @override
+  String get addressNetwork => 'شبکه';
+  @override
+  String get addressCountry => 'کشور';
+  @override
+  String get addressPlace => 'شهر';
+  @override
+  String get addressCoordinates => 'عرض و طول جغرافیایی';
+  @override
+  String get geoFiles => 'فهرست‌های جغرافیایی';
+  @override
+  String get geoFilesSummary => 'سایت‌ها و نشانی‌های هر کشور، برای قانون‌ها';
+  @override
+  String get geoFilesBody => 'قانون‌ها سایت‌ها و نشانی‌های هر کشور، و فهرست‌هایی مثل تبلیغات را از این دو فایل می‌شناسند. نورا آن‌ها را همراه دارد؛ اگر دوباره دانلود شوند، تازه‌ترند.';
+  @override
+  String get geoSites => 'سایت‌ها (geosite)';
+  @override
+  String get geoAddresses => 'نشانی‌ها (geoip)';
+  @override
+  String get geoBuiltIn => 'همراه برنامه';
+  @override
+  String geoDownloaded(String date) => 'دانلودشده $date';
+  @override
+  String geoLists(int n) => '${number('$n')} فهرست';
+  @override
+  String get geoUpdateBoth => 'دانلود دوبارهٔ هر دو';
+  @override
+  String get geoNext => 'هنگام اتصال از راه تونل و در غیر این صورت مستقیم. قانون‌ها از اتصال بعدی آن‌ها را می‌خوانند.';
+  @override
+  String get tunnelDns => 'DNS';
+  @override
+  String get tunnelDnsBody => 'جایی که نام‌هایی که برنامه‌ها می‌پرسند، از راه تونل پرسیده می‌شوند: با HTTPS (DoH) یا TLS (DoT)، تا کسی در مسیر آن‌ها را نخواند.';
+  @override
+  String get dnsOwn => 'سرورهای خودتان';
+  @override
+  String get dnsOwnHint => 'https://1.1.1.1/dns-query';
+  @override
+  String get dnsOwnHelp => 'هر خط یکی، به ترتیب پرسیده می‌شوند: https://… (DoH)، tls://… (DoT) یا tcp://…';
+  @override
+  String get byDefault => 'پیش‌فرض';
+  @override
+  String get ipVersion => 'نسخهٔ IP';
+  @override
+  String get ipv4And6 => 'IPv4 و IPv6';
+  @override
+  String get ipv4Only => 'فقط IPv4';
+  @override
+  String get ipv4OnlyBody => 'برای سرورهای بدون IPv6 و برنامه‌هایی که با آن خوب کار نمی‌کنند. IPv6 درون تونل نگه داشته می‌شود تا از کنار آن بیرون نرود.';
+  @override
+  String get keepTunnel => 'نگه‌داشتن تونل هنگام عوض کردن سرور';
+  @override
+  String get keepTunnelBody => 'تا سرور دیگر وصل شود، چیزی بیرون از تونل نمی‌رود.';
+  @override
+  String get alwaysOn => 'VPN همیشه روشن';
+  @override
+  String get alwaysOnBody => 'تنظیمات VPN گوشی، برای همیشه روشن نگه‌داشتن نورا و بستن هرچه بی آن می‌رود';
+  @override
+  String get pingSettings => 'پینگ';
+  @override
+  String secondsShort(int n) => '${number('$n')} ثانیه';
+  @override
+  String get pingBody => 'پینگ از راه هر سرور، همان‌طور که اتصال می‌کند، یک صفحهٔ کوچک می‌خواهد و می‌گوید پاسخ چقدر طول کشید.';
+  @override
+  String get pingWait => 'حداکثر صبر';
+  @override
+  String get pingTogether => 'سرورها هم‌زمان';
+  @override
+  String get pingPage => 'صفحهٔ درخواستی';
+  @override
+  String get pingPageHelp => 'خالی: صفحه‌ای که برای همین کار ساخته شده و چیزی برنمی‌گرداند.';
+  @override
+  String get subscriptionsSettings => 'اشتراک‌ها';
+  @override
+  String get subscriptionsSettingsSummary => 'به‌روزرسانی آن‌ها و نامی که برنامه به خود می‌دهد';
+  @override
+  String get updateOnOpen => 'به‌روزرسانی هنگام باز شدن برنامه';
+  @override
+  String get updateOnOpenBody => 'هر بار که نورا باز می‌شود، همهٔ اشتراک‌ها دوباره گرفته می‌شوند، جدا از بازهٔ خودشان.';
+  @override
+  String get userAgent => 'نامی که برنامه می‌دهد (User-Agent)';
+  @override
+  String get userAgentBody => 'برخی ارائه‌دهنده‌ها بسته به برنامه‌ای که می‌پرسد چیز دیگری می‌دهند. پنل خود نورا نام دیگری لازم ندارد.';
+  @override
+  String get userAgentOwn => 'نامی دیگر';
+  @override
+  String get share => 'اشتراک‌گذاری در این شبکه';
+  @override
+  String get shareBody => 'دستگاه‌های دیگر در همین وای‌فای یا هات‌اسپات این گوشی می‌توانند با این پراکسی‌ها و نام و رمز زیر از تونل استفاده کنند.';
+  @override
+  String get shareWhere => 'در دستگاه دیگر وارد کنید';
+  @override
+  String get shareNoNetwork => 'این گوشی به هیچ وای‌فایی وصل نیست و هات‌اسپات هم ندارد.';
+  @override
+  String get shareNext => 'از اتصال بعدی اعمال می‌شود.';
+  @override
+  String get newPassword => 'ساختن رمز تازه';
+  @override
+  String get userName => 'نام کاربری';
+  @override
+  String get password => 'رمز';
+  @override
+  String get copied => 'کپی شد';
+  @override
+  String get on => 'روشن';
+  @override
+  String get backup => 'پشتیبان';
+  @override
+  String get backupSummary => 'سرورها و تنظیمات، در یک فایل';
+  @override
+  String get backupBody => 'پشتیبان همهٔ سرورها، اشتراک‌هایی که از آن آمده‌اند و تنظیمات را دارد: برای نگه‌داشتن یا بردن به گوشی دیگر.';
+  @override
+  String get exportBackup => 'ذخیرهٔ پشتیبان';
+  @override
+  String get importBackup => 'بازگردانی پشتیبان';
+  @override
+  String get backupBeside => 'کنار سرورهای فعلی';
+  @override
+  String get backupInPlace => 'به جای سرورهای فعلی';
+  @override
+  String get backupSaved => 'پشتیبان ذخیره شد.';
+  @override
+  String backupTaken(int n) => 'بازگردانی شد: ${serversCount(n)}.';
+  @override
+  String get backupSecret => 'پشتیبان مثل لینک‌ها کلیدهای سرورها را دارد: آن را پیش خودتان نگه دارید.';
+  @override
+  String get savedInDownloads => 'در پوشهٔ دانلودها';
+  @override
+  String get noFiles => 'اینجا راهی برای انتخاب فایل نیست.';
+  @override
+  String get reset => 'بازنشانی';
+  @override
+  String get resetBody => 'هر کدام را جداگانه به حالت اول برگردانید.';
+  @override
+  String get resetServers => 'حذف همهٔ سرورها';
+  @override
+  String get resetServersBody => 'و اشتراک‌ها؛ سرور در حال استفاده می‌ماند';
+  @override
+  String get resetServersQuestion => 'همهٔ سرورها و اشتراک‌ها حذف شوند؟';
+  @override
+  String get resetRouting => 'قانون‌های مسیریابی';
+  @override
+  String get resetRoutingBody => 'مثل نصب تازه';
+  @override
+  String get resetRoutingQuestion => 'قانون‌های مسیریابی به حالت اول برگردند؟';
+  @override
+  String get resetGeo => 'فهرست‌های جغرافیایی';
+  @override
+  String get resetGeoBody => 'همان‌هایی که با نورا آمده‌اند، به جای دانلودشده‌ها';
+  @override
+  String get resetGeoQuestion => 'فهرست‌های دانلودشده حذف شوند؟';
+  @override
+  String get resetDns => 'DNS';
+  @override
+  String get resetDnsBody => 'از راه تونل و روی DNS، همان‌طور که بودند';
+  @override
+  String get resetDnsQuestion => 'تنظیمات DNS به حالت اول برگردند؟';
+  @override
+  String get resetDone => 'انجام شد.';
+  @override
+  String get novraOnTelegram => 'نورا در تلگرام';
+  @override
+  String get telegramChannel => 'کانال';
+  @override
+  String get telegramChannelBody => 'خبرها و نسخه‌های تازه';
+  @override
+  String get telegramGroup => 'گروه';
+  @override
+  String get telegramGroupBody => 'پرسش و راهنمایی';
+  @override
+  String get disclaimer => 'نورا خودش سروری نمی‌دهد و چیزی از کارهای شما جمع نمی‌کند. سرورهایی که اضافه می‌کنید مال خودتان یا ارائه‌دهندهٔ شماست.';
+
 }
