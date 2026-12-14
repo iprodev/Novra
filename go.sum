@@ -37,12 +37,16 @@ github.com/iprodev/novracore v0.51.1-0.20261214013512-10a1f5c5217b h1:bysyWj5B2l
 github.com/iprodev/novracore v0.51.1-0.20261214013512-10a1f5c5217b/go.mod h1:N3UD8A+GYksQ3PHiYIXqgjnoZpXbRag4nfneDH2q+yk=
 github.com/iprodev/novracore v0.52.0 h1:oRLJ8xjiW+SWWj4AsBEg3P58YJiL/cM016P3edr+ObE=
 github.com/iprodev/novracore v0.52.0/go.mod h1:N3UD8A+GYksQ3PHiYIXqgjnoZpXbRag4nfneDH2q+yk=
+github.com/iprodev/novracore v0.53.0 h1:EqeNqrgN3FZtSW2l31YkcylcnsiyqxTL44ZryNxCeUY=
+github.com/iprodev/novracore v0.53.0/go.mod h1:N3UD8A+GYksQ3PHiYIXqgjnoZpXbRag4nfneDH2q+yk=
 github.com/iprodev/novraserver v0.35.0 h1:5tlv6ibWOSNipgJE9IapWwYFXkogFsobYb7sdI+n6KU=
 github.com/iprodev/novraserver v0.35.0/go.mod h1:2ocDOm2+gu5sZw3Z3SgCqbupIaV5pqw+XwxT839fkG8=
 github.com/iprodev/novraserver v0.37.0 h1:SKhXGqWA16lXHdgT0rsrWGU86oe2UU+XOxjo+urqXiA=
 github.com/iprodev/novraserver v0.37.0/go.mod h1:4Qjrb1E61FbowXQcfeDSJUcled+ZfeTPSv/7lMu0Xuo=
 github.com/iprodev/novraserver v0.38.0 h1:hBBsKtw6EtSlwvZMQpCY1oZwFwbAp0n7cYLfsA1D4cA=
 github.com/iprodev/novraserver v0.38.0/go.mod h1:MAgDxPUSqz+G4zgcm7I92cs85c3hy7Wc+STpuD24I5g=
+github.com/iprodev/novraserver v0.39.0 h1:1T8kYK8urLLFyb/6kO8Ujlv1/Yj5znTRaAmB3jPhiWY=
+github.com/iprodev/novraserver v0.39.0/go.mod h1:3eLtyR5sXnSrJcFYwjMvqtjgPSddB9h5qp6CaeDuMlA=
 github.com/klauspost/compress v1.17.4 h1:Ej5ixsIri7BrIjBkRZLTo6ghwrEtHFk7ijlczPW4fZ4=
 github.com/klauspost/compress v1.17.4/go.mod h1:/dCuZOvVtNoHsyb+cuJD3itjs3NbnF6KH9zAO4BDxPM=
 github.com/klauspost/cpuid/v2 v2.4.2 h1:xRw7IZEsAgVCp6trS/DgWbTAqpixhmywgVgBjYGg1bQ=
