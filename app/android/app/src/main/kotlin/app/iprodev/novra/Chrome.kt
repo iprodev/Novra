@@ -81,16 +81,19 @@ class Chrome private constructor(
             try {
                 start(id, method, url, address, headers, body)
             } catch (e: Exception) {
-                service.webEnd(id, e.message ?: "the request could not be made")
+                Log.w(TAG, "a request could not be made", e)
+                service.webEnd(id, e.toString())
             }
         }
     }
 
     private fun start(id: Long, method: String, url: String, address: String, headers: String, body: ByteArray) {
         val host = android.net.Uri.parse(url).host ?: throw Exception("no host in the request")
+        // Each said to the builder on its own: what its calls answer is
+        // not leant on.
         val builder = engineFor(host, address).newUrlRequestBuilder(url, Callback(id), executor)
-            .setHttpMethod(method)
-            .disableCache()
+        builder.setHttpMethod(method)
+        builder.disableCache()
         builder.addHeader("Accept-Language", languages)
         for (line in headers.split('\n')) {
             val colon = line.indexOf(':')
