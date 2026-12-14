@@ -30,7 +30,9 @@
 #     through a tap here, and checks that the requests are Chrome's
 #     network stack's, built into the app;
 #   - connects over WebRTC, and checks that the WebView's own WebRTC
-#     opened the data channel.
+#     opened the data channel;
+#   - connects over WebRTC through a TURN relay, the way straight to the
+#     server stopped on the phone.
 set -euo pipefail
 
 APK=${1:?the APK to test}
@@ -415,6 +417,43 @@ done
 got=$(ask "$HOST" 8082)
 [ "$got" = "novra-e2e-page" ] || fail "over WebRTC, through the tunnel the web server answered: '$got'"
 echo "over WebRTC, by the WebView's WebRTC: $got"
+disconnect
+
+say "a WebRTC way through a TURN relay"
+# The server's TURN way relays to the WebRTC way at the address the phone
+# knows it by, 10.0.2.2, which this machine is given too. The phone's
+# packets to the WebRTC way itself are stopped, so only the relay carries.
+sudo ip addr add 10.0.2.2/32 dev lo 2> /dev/null || true
+"$WORK/novra-server" ways add turn -port 3478 -peers 10.0.2.2 -config "$wdir/config.json" > /dev/null
+"$WORK/novra-server" ways relay 1 add own -config "$wdir/config.json" > /dev/null
+kill "${pids[-1]}" 2> /dev/null || true
+sleep 1
+"$WORK/novra-server" run -config "$wdir/config.json" > "$WORK/tserver.log" 2>&1 &
+pids+=($!)
+tlink=$("$WORK/novra-server" user show phone -config "$wdir/config.json" | grep -o 'novra://[^ ]*' | head -n 1)
+[ -n "$tlink" ] || fail "the server with a relay gave no link"
+tstore="$WORK/tstore"
+tid=$("$WORK/novra" profile add -dir "$tstore" "$tlink")
+"$WORK/novra" settings set -dir "$tstore" tun.enabled true
+"$WORK/novra" settings set -dir "$tstore" socks5.listen off
+"$WORK/novra" settings set -dir "$tstore" connect_on_start "$tid"
+"$WORK/novra" settings set -dir "$tstore" health.targets "$HOST:8082"
+adb shell iptables -I OUTPUT -p udp -d 10.0.2.2 --dport 7882 -j DROP
+adb shell am force-stop "$PKG"
+adb push "$tstore" /data/local/tmp/novra-tstore > /dev/null
+adb shell "rm -rf /data/data/$PKG/files/novra && cp -r /data/local/tmp/novra-tstore /data/data/$PKG/files/novra && chown -R \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/files && restorecon -R /data/data/$PKG/files"
+adb logcat -c || true
+adb shell am start-foreground-service -n "$PKG/.NovraVpnService" > /dev/null
+for _ in $(seq 1 60); do
+	adb logcat -d -s GoLog:V 2>/dev/null | grep -q "msg=connected" && break
+	sleep 2
+done
+adb logcat -d -s GoLog:V | grep "msg=connected" | tail -n 1 || true
+adb logcat -d -s GoLog:V | grep -q 'msg=connected.*webrtc:relay' || fail "through the relay, the engine did not say it is connected: $(adb logcat -d -s GoLog:V | tail -n 8)"
+got=$(ask "$HOST" 8082)
+[ "$got" = "novra-e2e-page" ] || fail "through the relay, the web server answered: '$got'"
+echo "over WebRTC through a TURN relay, by the WebView's WebRTC: $got"
+adb shell iptables -D OUTPUT -p udp -d 10.0.2.2 --dport 7882 -j DROP
 disconnect
 
 adb shell pidof "$PKG" > /dev/null || fail "the app is gone"
