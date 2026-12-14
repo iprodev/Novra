@@ -620,6 +620,7 @@ const _stagesEn = {
   'reality': 'Reality, as a real web site',
   'cdn': 'WebSocket through a CDN',
   'quic': 'QUIC over UDP',
+  'webrtc': 'WebRTC, as a video call',
   'xhttp': 'HTTP/2, as web requests',
   'xhttp-h3': 'HTTP/3, as web requests',
   'xhttp-plain': 'HTTP, as web requests',
@@ -646,6 +647,7 @@ const _stagesFa = {
   'reality': 'Reality، مثل یک سایت واقعی',
   'cdn': 'وب‌سوکت از راه CDN',
   'quic': 'QUIC روی UDP',
+  'webrtc': 'WebRTC، مثل یک تماس تصویری',
   'xhttp': 'HTTP/2، مثل درخواست‌های وب',
   'xhttp-h3': 'HTTP/3، مثل درخواست‌های وب',
   'xhttp-plain': 'HTTP، مثل درخواست‌های وب',
@@ -1044,9 +1046,9 @@ class SEn extends S {
   @override
   String get renewBody => "Each connection is replaced by a new one every half hour or so, or after about a gigabyte, without a break: one that lasts for hours is easier for a censor to single out. Needs NovraServer 0.33 or later.";
   @override
-  String get browserStackTitle => "Chrome's network stack";
+  String get browserStackTitle => "Chrome's network stack and WebRTC";
   @override
-  String get browserStackBody => "Ways over HTTP/2, HTTP/3 and HTTP whose server has a certificate browsers trust, or that go through a CDN or without TLS, connect with Chrome's own network stack, built into the app: their connections are then Chrome's in every byte, not an imitation of it. Ways whose self-signed certificate is pinned keep the app's own.";
+  String get browserStackBody => "Ways over HTTP/2, HTTP/3 and HTTP whose server has a certificate browsers trust, or that go through a CDN or without TLS, connect with Chrome's own network stack, built into the app: their connections are then Chrome's in every byte, not an imitation of it. Ways whose self-signed certificate is pinned keep the app's own. WebRTC ways open their channels with the phone's own browser (its WebView), every packet Chrome's.";
 
   @override
   String get dnsHeading => 'DNS tunnel';
@@ -1918,9 +1920,9 @@ class SFa extends S {
   @override
   String get renewBody => "هر اتصال حدود هر نیم ساعت، یا بعد از حدود یک گیگابایت، بی‌وقفه با اتصالی تازه عوض می‌شود: اتصالی که ساعت‌ها بماند را سانسورچی راحت‌تر تشخیص می‌دهد. سرور نورا ۰٫۳۳ یا تازه‌تر لازم است.";
   @override
-  String get browserStackTitle => "پشته‌ی شبکه‌ی کروم";
+  String get browserStackTitle => "پشته‌ی شبکه‌ی کروم و WebRTC";
   @override
-  String get browserStackBody => "راه‌های HTTP/2، HTTP/3 و HTTP که گواهی سرورشان را مرورگرها قبول دارند، یا از CDN یا بدون TLS می‌روند، با پشته‌ی شبکه‌ی خود کروم که در اپ هست وصل می‌شوند: اتصالشان آن وقت در تک‌تک بایت‌ها کروم است، نه تقلیدی از آن. راه‌هایی که گواهی خودساخته‌ی pin‌شده دارند با پشته‌ی خود اپ می‌مانند.";
+  String get browserStackBody => "راه‌های HTTP/2، HTTP/3 و HTTP که گواهی سرورشان را مرورگرها قبول دارند، یا از CDN یا بدون TLS می‌روند، با پشته‌ی شبکه‌ی خود کروم که در اپ هست وصل می‌شوند: اتصالشان آن وقت در تک‌تک بایت‌ها کروم است، نه تقلیدی از آن. راه‌هایی که گواهی خودساخته‌ی pin‌شده دارند با پشته‌ی خود اپ می‌مانند. راه‌های WebRTC کانالشان را با مرورگر خود گوشی (WebView آن) باز می‌کنند و هر بسته‌شان مال کروم است.";
 
   @override
   String get dnsHeading => 'تونل DNS';

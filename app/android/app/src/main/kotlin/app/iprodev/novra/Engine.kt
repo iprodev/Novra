@@ -35,8 +35,10 @@ object Engine : Host {
         app = context.applicationContext
         val started = Mobile.start(File(app.filesDir, "novra").absolutePath, this)
         service = started
-        // Chrome's network stack, for the ways that can use it.
+        // Chrome's network stack, for the ways that can use it, and the
+        // WebView's WebRTC, for the WebRTC ways.
         Chrome.give(app, started)
+        Rtc.give(app, started)
         return started
     }
 

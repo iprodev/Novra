@@ -22,6 +22,7 @@ only an Android app can.
      │  Qr                reads the QR code in a picture (ZXing)
      │  Chrome            Chrome's network stack (Cronet) for the XHTTP ways
      │                    that can use it
+     │  Rtc               the WebView's WebRTC for the WebRTC ways
      │  NovraTileService  the quick-settings tile
      │  Engine            the one engine of the process
      │  gomobile          (package app.iprodev.novra.engine.mobile)
@@ -318,6 +319,22 @@ UDP where UDP gets through and over TCP where not. The other engine keeps
 QUIC off, so that a CDN offering HTTP/3 does not take a way over TCP onto
 UDP. The app calls XHTTP ways by what they speak: HTTP/2 (with the form of
 its handshake), HTTP/3, and HTTP for the one without TLS.
+
+## The WebView's WebRTC
+
+A WebRTC way (core v0.54.0, NovraServer v0.40.0) is a data channel to a
+server that answers as a media server in a video call does. The app opens
+it with the phone's own browser: `Rtc.kt` keeps a WebView that is never
+shown, with a page the engine gives (`Mobile.webRTCPage`, nothing from the
+network), and hands the page a port. For each channel the engine posts the
+page the answer its offer is to get (the server's address, ICE name and
+password, and its certificate's fingerprint, from the link); the page makes
+an `RTCPeerConnection` with one data channel, and data goes over the port,
+the app only passing messages on. Every packet is then Chrome's (the
+WebView's, as up to date as the phone keeps it): its ICE checks, its DTLS
+hello, its SCTP. Where there is no WebView, or its page does not load, the
+engine sets the channel up itself, as Chrome 158 does. The same setting as
+Chrome's network stack, *Chrome's network stack and WebRTC*, turns it off.
 
 ## What the app keeps, and where
 

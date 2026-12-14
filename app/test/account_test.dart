@@ -65,6 +65,7 @@ void main() {
     expect(wayOf(['relay', 'tls:pieces', 'direct']), 'tls:pieces');
     expect(wayOf(['relay', 'xhttp:sni', 'direct']), 'xhttp:sni');
     expect(wayOf(['relay', 'ssh', 'direct']), 'ssh');
+    expect(wayOf(['relay', 'webrtc', 'direct']), 'webrtc');
     expect(wayOf(['relay', 'reality:whole', 'direct']), 'reality:whole');
   });
 }

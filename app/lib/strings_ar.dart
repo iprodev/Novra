@@ -16,6 +16,7 @@ const _stages = {
   'reality': 'Reality، كأنه موقع حقيقي',
   'cdn': 'WebSocket عبر CDN',
   'quic': 'QUIC عبر UDP',
+  'webrtc': 'WebRTC، كمكالمة فيديو',
   'xhttp': 'HTTP/2، كطلبات ويب',
   'xhttp-h3': 'HTTP/3، كطلبات ويب',
   'xhttp-plain': 'HTTP، كطلبات ويب',
@@ -398,9 +399,9 @@ class SAr extends S {
   @override
   String get renewBody => "يُستبدل كل اتصال باتصال جديد كل نصف ساعة تقريبًا، أو بعد نحو غيغابايت، دون انقطاع: فالاتصال الذي يدوم ساعات أسهل على الرقيب أن يميّزه. يتطلب NovraServer 0.33 أو أحدث.";
   @override
-  String get browserStackTitle => "مكدس الشبكة في Chrome";
+  String get browserStackTitle => "مكدس الشبكة في Chrome وWebRTC";
   @override
-  String get browserStackBody => "طرق دخول HTTP/2 وHTTP/3 وHTTP التي تثق المتصفحات بشهادة خادمها، أو التي تمر عبر CDN أو بلا TLS، تتصل عبر مكدس شبكة Chrome المدمج في التطبيق: فتكون اتصالاتها Chrome في كل بايت، لا تقليدًا له. أما طرق الدخول ذات الشهادة الذاتية المثبّتة فتبقى على مكدس التطبيق نفسه.";
+  String get browserStackBody => "طرق دخول HTTP/2 وHTTP/3 وHTTP التي تثق المتصفحات بشهادة خادمها، أو التي تمر عبر CDN أو بلا TLS، تتصل عبر مكدس شبكة Chrome المدمج في التطبيق: فتكون اتصالاتها Chrome في كل بايت، لا تقليدًا له. أما طرق الدخول ذات الشهادة الذاتية المثبّتة فتبقى على مكدس التطبيق نفسه. وتفتح طرق WebRTC قنواتها بمتصفح الهاتف نفسه (WebView)، فكل حزمة منها من Chrome.";
 
   @override
   String get dnsHeading => 'نفق DNS';

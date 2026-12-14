@@ -19,7 +19,7 @@ void main() {
         expect(s.countryName(country), isNot(country.toUpperCase()), reason: '$code: $country');
       }
       expect(s.countryName('de'), 'DE', reason: code);
-      for (final stage in ['warp-wg', 'warp-masque', 'warp-masque-h2', 'relay', 'socks5', 'noise-kcp', 'tls', 'reality', 'cdn', 'quic', 'dns', 'direct', 'xhttp', 'ssh']) {
+      for (final stage in ['warp-wg', 'warp-masque', 'warp-masque-h2', 'relay', 'socks5', 'noise-kcp', 'tls', 'reality', 'cdn', 'quic', 'webrtc', 'dns', 'direct', 'xhttp', 'ssh']) {
         expect(s.stage(stage), isNot(stage), reason: '$code: $stage');
       }
       // A way over TLS in each form of its handshake: its name, and the form's.

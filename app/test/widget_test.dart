@@ -1095,7 +1095,7 @@ void main() {
     expect(control.settings.containsKey('ways'), isFalse);
   });
 
-  testWidgets('Chrome\'s network stack is turned off and on again, the others kept', (tester) async {
+  testWidgets('Chrome\'s network stack and WebRTC are turned off and on again, the others kept', (tester) async {
     // It is the Android app's.
     final was = onDesktop;
     onDesktop = false;
@@ -1106,7 +1106,7 @@ void main() {
     await tester.tap(find.text('راه‌ها به سرور نورا'));
     await tester.pumpAndSettle();
     expect(state.waysBrowser, isTrue);
-    final browser = find.widgetWithText(SwitchListTile, 'پشته‌ی شبکه‌ی کروم');
+    final browser = find.widgetWithText(SwitchListTile, 'پشته‌ی شبکه‌ی کروم و WebRTC');
     await tester.scrollUntilVisible(browser, 300, scrollable: find.byType(Scrollable).last);
     await tester.pumpAndSettle();
     await tester.tap(browser);

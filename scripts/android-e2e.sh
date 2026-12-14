@@ -28,7 +28,9 @@
 #     traffic goes in, then around;
 #   - connects to a server of the newer kind over XHTTP without TLS,
 #     through a tap here, and checks that the requests are Chrome's
-#     network stack's, built into the app.
+#     network stack's, built into the app;
+#   - connects over WebRTC, and checks that the WebView's own WebRTC
+#     opened the data channel.
 set -euo pipefail
 
 APK=${1:?the APK to test}
@@ -372,6 +374,47 @@ grep -aq "^Accept-Language: " "$WORK/tap.log" || fail "the XHTTP requests were n
 grep -aiq "^Accept-Encoding: gzip, deflate" "$WORK/tap.log" || fail "the XHTTP requests did not take what Chrome takes: $(head -c 600 "$WORK/tap.log")"
 grep -aq "Chrome/[0-9]" "$WORK/tap.log" || fail "the XHTTP requests did not say they are Chrome's"
 echo "over XHTTP without TLS, by Chrome's network stack: $got"
+disconnect
+
+say "a WebRTC way, by the WebView's WebRTC"
+# A server from its file, with one way: WebRTC, on UDP. The phone opens
+# its data channels with the WebView's own RTCPeerConnection.
+wdir="$WORK/webrtc"
+mkdir "$wdir"
+"$WORK/novra-server" init -bare -config "$wdir/config.json" -address 10.0.2.2 -api 127.0.0.1:5402 -allow-private > /dev/null
+"$WORK/novra-server" ways add webrtc -port 7882 -config "$wdir/config.json" > /dev/null
+wlink=$("$WORK/novra-server" user add phone -config "$wdir/config.json" | grep -o 'novra://[^ ]*' | head -n 1)
+[ -n "$wlink" ] || fail "the WebRTC server gave no link"
+"$WORK/novra-server" run -config "$wdir/config.json" > "$WORK/wserver.log" 2>&1 &
+pids+=($!)
+wstore="$WORK/wstore"
+wid=$("$WORK/novra" profile add -dir "$wstore" "$wlink")
+"$WORK/novra" settings set -dir "$wstore" tun.enabled true
+"$WORK/novra" settings set -dir "$wstore" socks5.listen off
+"$WORK/novra" settings set -dir "$wstore" connect_on_start "$wid"
+"$WORK/novra" settings set -dir "$wstore" health.targets "$HOST:8082"
+"$WORK/novra" settings set -dir "$wstore" routing.rules "[{\"ip\":[\"$HOST\"],\"port\":[\"8083\"],\"action\":\"block\"}]"
+adb shell am force-stop "$PKG"
+adb push "$wstore" /data/local/tmp/novra-wstore > /dev/null
+adb shell "rm -rf /data/data/$PKG/files/novra && cp -r /data/local/tmp/novra-wstore /data/data/$PKG/files/novra && chown -R \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/files && restorecon -R /data/data/$PKG/files"
+adb logcat -c || true
+adb shell am start-foreground-service -n "$PKG/.NovraVpnService" > /dev/null
+for _ in $(seq 1 60); do
+	adb logcat -d -s GoLog:V 2>/dev/null | grep -q "msg=connected" && break
+	sleep 2
+done
+adb logcat -d -s Novra:V | grep "WebRTC" | tail -n 2 || true
+adb logcat -d -s GoLog:V | grep -q "msg=connected" || fail "over WebRTC, the engine did not say it is connected: $(adb logcat -d -s GoLog:V | tail -n 8)"
+adb logcat -d -s Novra:V | grep -q "the WebView's WebRTC (" || fail "the WebView's WebRTC was not given to the engine: $(adb logcat -d -s Novra:V | tail -n 5)"
+adb logcat -d -s GoLog:V | grep -q "the device's own WebRTC opens the data channels" || fail "the WebRTC way did not use the WebView's WebRTC"
+for _ in $(seq 1 20); do
+	[ -z "$(ask "$HOST" 8083)" ] && break
+	sleep 1
+done
+[ -z "$(ask "$HOST" 8083)" ] || fail "over WebRTC, the port the rules refuse answered"
+got=$(ask "$HOST" 8082)
+[ "$got" = "novra-e2e-page" ] || fail "over WebRTC, through the tunnel the web server answered: '$got'"
+echo "over WebRTC, by the WebView's WebRTC: $got"
 disconnect
 
 adb shell pidof "$PKG" > /dev/null || fail "the app is gone"

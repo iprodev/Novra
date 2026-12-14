@@ -16,6 +16,7 @@ const _stages = {
   'reality': 'Reality, gerçek bir web sitesi gibi',
   'cdn': 'CDN üzerinden WebSocket',
   'quic': 'UDP üzerinden QUIC',
+  'webrtc': 'WebRTC, görüntülü görüşme gibi',
   'xhttp': 'HTTP/2, web istekleri gibi',
   'xhttp-h3': 'HTTP/3, web istekleri gibi',
   'xhttp-plain': 'HTTP, web istekleri gibi',
@@ -409,9 +410,9 @@ class STr extends S {
   @override
   String get renewBody => "Her bağlantı yaklaşık yarım saatte bir ya da yaklaşık bir gigabayttan sonra kesintisiz olarak yenisiyle değiştirilir: saatlerce süren bir bağlantıyı sansürcü daha kolay ayırt eder. NovraServer 0.33 veya sonrası gerekir.";
   @override
-  String get browserStackTitle => "Chrome'un ağ yığını";
+  String get browserStackTitle => "Chrome'un ağ yığını ve WebRTC";
   @override
-  String get browserStackBody => "Sunucusunun sertifikasına tarayıcıların güvendiği ya da CDN üzerinden veya TLS'siz giden HTTP/2, HTTP/3 ve HTTP girişleri, uygulamaya gömülü Chrome ağ yığınıyla bağlanır: bağlantıları böylece her baytıyla Chrome olur, bir taklit değil. Kendinden imzalı sertifikası sabitlenmiş girişler uygulamanın kendi yığınında kalır.";
+  String get browserStackBody => "Sunucusunun sertifikasına tarayıcıların güvendiği ya da CDN üzerinden veya TLS'siz giden HTTP/2, HTTP/3 ve HTTP girişleri, uygulamaya gömülü Chrome ağ yığınıyla bağlanır: bağlantıları böylece her baytıyla Chrome olur, bir taklit değil. Kendinden imzalı sertifikası sabitlenmiş girişler uygulamanın kendi yığınında kalır. WebRTC girişleri kanallarını telefonun kendi tarayıcısıyla (WebView) açar, her paketi Chrome'undur.";
 
   @override
   String get dnsHeading => 'DNS tüneli';
