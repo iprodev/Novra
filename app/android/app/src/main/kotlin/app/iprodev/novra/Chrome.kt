@@ -68,7 +68,8 @@ class Chrome private constructor(
         return engine ?: build(context, userAgent, map).also { engine = it }
     }
 
-    override fun request(id: Long, method: String, url: String, address: String, headers: String, body: ByteArray) {
+    // No body comes as null (a nil slice of Go's).
+    override fun request(id: Long, method: String, url: String, address: String, headers: String, body: ByteArray?) {
         // Started once the stack is loaded: the engine may ask before.
         executor.execute {
             ready.await()
@@ -87,7 +88,7 @@ class Chrome private constructor(
         }
     }
 
-    private fun start(id: Long, method: String, url: String, address: String, headers: String, body: ByteArray) {
+    private fun start(id: Long, method: String, url: String, address: String, headers: String, body: ByteArray?) {
         val host = android.net.Uri.parse(url).host ?: throw Exception("no host in the request")
         // Each said to the builder on its own: what its calls answer is
         // not leant on.
@@ -103,7 +104,7 @@ class Chrome private constructor(
             if (name.equals("Host", true) || name.equals("User-Agent", true) || name.equals("Content-Length", true)) continue
             builder.addHeader(name, line.substring(colon + 1).trim())
         }
-        if (body.isNotEmpty()) builder.setUploadDataProvider(UploadDataProviders.create(body), executor)
+        if (body != null && body.isNotEmpty()) builder.setUploadDataProvider(UploadDataProviders.create(body), executor)
         val request = builder.build()
         requests[id] = request
         request.start()
