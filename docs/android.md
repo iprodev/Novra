@@ -336,6 +336,14 @@ hello, its SCTP. Where there is no WebView, or its page does not load, the
 engine sets the channel up itself, as Chrome 158 does. The same setting as
 Chrome's network stack, *Chrome's network stack and WebRTC*, turns it off.
 
+A WebRTC way can also go through a TURN relay (core v0.55.0, NovraServer
+v0.41.0): the server's own, another server's, Cloudflare's or another
+service's, each a way of its own in the link ("WebRTC, as a video call
+(through a relay)"). The engine gives the page the relays with the answer,
+and the peer connection uses them alone (`iceTransportPolicy: "relay"`),
+as a video call's would; without a WebView the engine's own TURN client
+allocates as Chrome's does.
+
 ## What the app keeps, and where
 
 Profiles, settings and the memory of which way connected are files in the
