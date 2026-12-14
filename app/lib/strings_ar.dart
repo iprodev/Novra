@@ -16,7 +16,9 @@ const _stages = {
   'reality': 'Reality، كأنه موقع حقيقي',
   'cdn': 'WebSocket عبر CDN',
   'quic': 'QUIC عبر UDP',
-  'xhttp': 'XHTTP، كطلبات ويب',
+  'xhttp': 'HTTP/2، كطلبات ويب',
+  'xhttp-h3': 'HTTP/3، كطلبات ويب',
+  'xhttp-plain': 'HTTP، كطلبات ويب',
   'ssh': 'SSH، كأنه دخول عن بُعد',
   'dns': 'نفق DNS',
   'direct': 'هذه الشبكة',
@@ -398,7 +400,7 @@ class SAr extends S {
   @override
   String get browserStackTitle => "مكدس الشبكة في Chrome";
   @override
-  String get browserStackBody => "طرق دخول XHTTP التي تثق المتصفحات بشهادة خادمها، أو التي تمر عبر CDN أو بلا TLS، تتصل عبر مكدس شبكة Chrome المدمج في التطبيق: فتكون اتصالاتها Chrome في كل بايت، لا تقليدًا له. أما طرق الدخول ذات الشهادة الذاتية المثبّتة فتبقى على مكدس التطبيق نفسه.";
+  String get browserStackBody => "طرق دخول HTTP/2 وHTTP/3 وHTTP التي تثق المتصفحات بشهادة خادمها، أو التي تمر عبر CDN أو بلا TLS، تتصل عبر مكدس شبكة Chrome المدمج في التطبيق: فتكون اتصالاتها Chrome في كل بايت، لا تقليدًا له. أما طرق الدخول ذات الشهادة الذاتية المثبّتة فتبقى على مكدس التطبيق نفسه.";
 
   @override
   String get dnsHeading => 'نفق DNS';

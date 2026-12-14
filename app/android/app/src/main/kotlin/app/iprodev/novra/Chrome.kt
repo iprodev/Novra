@@ -46,6 +46,16 @@ class Chrome private constructor(
     private val map = LinkedHashMap<String, String>()
     private var engine: CronetEngine? = null
 
+    /**
+     * The origins (name and port) asked for over HTTP/3, and the engine
+     * for them: QUIC on, with a hint for each, as Chrome has for a site it
+     * knows offers HTTP/3. It races TCP, which carries on where UDP does
+     * not get through. The other engine has QUIC off: a CDN that offers
+     * HTTP/3 does not take a way over TCP onto UDP.
+     */
+    private val quic = LinkedHashSet<Pair<String, Int>>()
+    private var engineH3: CronetEngine? = null
+
     /** What Chrome on a phone calls itself (its reduced form), for this Chrome. */
     private val userAgent =
         "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${version.substringBefore('.')}.0.0.0 Mobile Safari/537.36"
@@ -56,20 +66,28 @@ class Chrome private constructor(
         if (locale.language.isEmpty() || locale.language == "en") "en-US,en;q=0.9" else "$tag,${locale.language};q=0.9,en-US;q=0.8,en;q=0.7"
     }
 
-    /** The engine for requests to host connecting to address: built anew when a name is to go somewhere new. */
+    /**
+     * The engine for requests to host:port connecting to address, over
+     * HTTP/3 if http3: built anew when a name is to go somewhere new, or
+     * a new origin is asked for over HTTP/3.
+     */
     @Synchronized
-    private fun engineFor(host: String, address: String): CronetEngine {
+    private fun engineFor(host: String, port: Int, address: String, http3: Boolean): CronetEngine {
         val to = address.substringBeforeLast(':').removePrefix("[").removeSuffix("]")
         if (to.isNotEmpty() && to != host.removePrefix("[").removeSuffix("]") && map[host] != to) {
             map[host] = to
-            // The one before is left to its requests: it ends with them.
+            // The ones before are left to their requests: they end with
+            // them.
             engine = null
+            engineH3 = null
         }
-        return engine ?: build(context, userAgent, map).also { engine = it }
+        if (!http3) return engine ?: build(context, userAgent, map, null).also { engine = it }
+        if (quic.add(host to port)) engineH3 = null
+        return engineH3 ?: build(context, userAgent, map, quic).also { engineH3 = it }
     }
 
     // No body comes as null (a nil slice of Go's).
-    override fun request(id: Long, method: String, url: String, address: String, headers: String, body: ByteArray?) {
+    override fun request(id: Long, method: String, url: String, address: String, headers: String, body: ByteArray?, http3: Boolean) {
         // Started once the stack is loaded: the engine may ask before.
         executor.execute {
             ready.await()
@@ -80,7 +98,7 @@ class Chrome private constructor(
             }
             if (canceled.remove(id)) return@execute
             try {
-                start(id, method, url, address, headers, body)
+                start(id, method, url, address, headers, body, http3)
             } catch (e: Exception) {
                 Log.w(TAG, "a request could not be made", e)
                 service.webEnd(id, e.toString())
@@ -88,11 +106,13 @@ class Chrome private constructor(
         }
     }
 
-    private fun start(id: Long, method: String, url: String, address: String, headers: String, body: ByteArray?) {
-        val host = android.net.Uri.parse(url).host ?: throw Exception("no host in the request")
+    private fun start(id: Long, method: String, url: String, address: String, headers: String, body: ByteArray?, http3: Boolean) {
+        val uri = android.net.Uri.parse(url)
+        val host = uri.host ?: throw Exception("no host in the request")
+        val port = if (uri.port > 0) uri.port else if (uri.scheme == "http") 80 else 443
         // Each said to the builder on its own: what its calls answer is
         // not leant on.
-        val builder = engineFor(host, address).newUrlRequestBuilder(url, Callback(id), executor)
+        val builder = engineFor(host, port, address, http3).newUrlRequestBuilder(url, Callback(id), executor)
         builder.setHttpMethod(method)
         builder.disableCache()
         builder.addHeader("Accept-Language", languages)
@@ -180,7 +200,7 @@ class Chrome private constructor(
             service.setWeb(chrome)
             Thread {
                 try {
-                    chrome.engineFor("", "")
+                    chrome.engineFor("", 443, "", false)
                     Log.i(TAG, "Chrome's network stack ${packaged.version} for the ways that can use it")
                 } catch (e: Throwable) {
                     chrome.failed = e
@@ -192,12 +212,13 @@ class Chrome private constructor(
             }.start()
         }
 
-        private fun build(context: Context, userAgent: String, map: Map<String, String>): CronetEngine {
+        private fun build(context: Context, userAgent: String, map: Map<String, String>, quic: Set<Pair<String, Int>>?): CronetEngine {
             val builder = ExperimentalCronetEngine.Builder(context)
             builder.enableHttp2(true)
-            // The servers speak no HTTP/3, and a CDN's is over UDP, which
-            // networks that filter often slow.
-            builder.enableQuic(false)
+            // QUIC only where asked for: it is over UDP, which networks
+            // that filter often slow.
+            builder.enableQuic(quic != null)
+            for ((host, port) in quic ?: emptySet()) builder.addQuicHint(host.removePrefix("[").removeSuffix("]"), port, port)
             builder.enableBrotli(true)
             builder.setUserAgent(userAgent)
             if (map.isNotEmpty()) {

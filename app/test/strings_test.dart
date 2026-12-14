@@ -29,12 +29,17 @@ void main() {
         expect(name, startsWith(s.stage('tls')), reason: code);
         expect(name, isNot(contains(':')), reason: code);
       }
-      // XHTTP without TLS: its name, and that it has none.
+      // XHTTP ways by what they speak: HTTP/2 in the forms of its
+      // handshake, HTTP/3, and HTTP without TLS, with no form of a
+      // handshake said.
+      expect(s.stage('xhttp'), startsWith('HTTP/2'), reason: code);
+      expect(s.stage('xhttp:whole'), startsWith(s.stage('xhttp')), reason: code);
+      expect(s.stage('xhttp:h3'), startsWith('HTTP/3'), reason: code);
       final plain = s.stage('xhttp:plain');
-      expect(plain, startsWith(s.stage('xhttp')), reason: code);
-      expect(plain, contains('TLS'), reason: code);
+      expect(plain, startsWith('HTTP'), reason: code);
+      expect(plain, isNot(contains('HTTP/')), reason: code);
+      expect(plain, isNot(contains('TLS')), reason: code);
       expect(plain, isNot(contains(':')), reason: code);
-      expect(s.stage('xhttp'), isNot(contains('HTTP/2')), reason: code);
       expect(s.state(EngineState.idle), isNotEmpty);
     }
   });

@@ -603,6 +603,9 @@ String stageWithForm(String type, Map<String, String> stages, Map<String, String
   final at = type.indexOf(':');
   if (at < 0) return stages[type] ?? type;
   final kind = type.substring(0, at), form = type.substring(at + 1);
+  // An XHTTP way is named by what it speaks: HTTP/2 (with the form of
+  // its handshake), HTTP/3, or HTTP without TLS.
+  if (kind == 'xhttp' && (form == 'h3' || form == 'plain')) return stages['xhttp-$form'] ?? type;
   return '${stages[kind] ?? kind} (${forms[form] ?? form})';
 }
 
@@ -617,7 +620,9 @@ const _stagesEn = {
   'reality': 'Reality, as a real web site',
   'cdn': 'WebSocket through a CDN',
   'quic': 'QUIC over UDP',
-  'xhttp': 'XHTTP, as web requests',
+  'xhttp': 'HTTP/2, as web requests',
+  'xhttp-h3': 'HTTP/3, as web requests',
+  'xhttp-plain': 'HTTP, as web requests',
   'ssh': 'SSH, as a remote login',
   'dns': 'DNS tunnel',
   'direct': 'This network',
@@ -641,7 +646,9 @@ const _stagesFa = {
   'reality': 'Reality، مثل یک سایت واقعی',
   'cdn': 'وب‌سوکت از راه CDN',
   'quic': 'QUIC روی UDP',
-  'xhttp': 'XHTTP، مثل درخواست‌های وب',
+  'xhttp': 'HTTP/2، مثل درخواست‌های وب',
+  'xhttp-h3': 'HTTP/3، مثل درخواست‌های وب',
+  'xhttp-plain': 'HTTP، مثل درخواست‌های وب',
   'ssh': 'SSH، مثل ورود از راه دور',
   'dns': 'تونل DNS',
   'direct': 'همین شبکه',
@@ -1039,7 +1046,7 @@ class SEn extends S {
   @override
   String get browserStackTitle => "Chrome's network stack";
   @override
-  String get browserStackBody => "XHTTP ways whose server has a certificate browsers trust, or that go through a CDN or without TLS, connect with Chrome's own network stack, built into the app: their connections are then Chrome's in every byte, not an imitation of it. Ways whose self-signed certificate is pinned keep the app's own.";
+  String get browserStackBody => "Ways over HTTP/2, HTTP/3 and HTTP whose server has a certificate browsers trust, or that go through a CDN or without TLS, connect with Chrome's own network stack, built into the app: their connections are then Chrome's in every byte, not an imitation of it. Ways whose self-signed certificate is pinned keep the app's own.";
 
   @override
   String get dnsHeading => 'DNS tunnel';
@@ -1913,7 +1920,7 @@ class SFa extends S {
   @override
   String get browserStackTitle => "پشته‌ی شبکه‌ی کروم";
   @override
-  String get browserStackBody => "راه‌های XHTTP که گواهی سرورشان را مرورگرها قبول دارند، یا از CDN یا بدون TLS می‌روند، با پشته‌ی شبکه‌ی خود کروم که در اپ هست وصل می‌شوند: اتصالشان آن وقت در تک‌تک بایت‌ها کروم است، نه تقلیدی از آن. راه‌هایی که گواهی خودساخته‌ی pin‌شده دارند با پشته‌ی خود اپ می‌مانند.";
+  String get browserStackBody => "راه‌های HTTP/2، HTTP/3 و HTTP که گواهی سرورشان را مرورگرها قبول دارند، یا از CDN یا بدون TLS می‌روند، با پشته‌ی شبکه‌ی خود کروم که در اپ هست وصل می‌شوند: اتصالشان آن وقت در تک‌تک بایت‌ها کروم است، نه تقلیدی از آن. راه‌هایی که گواهی خودساخته‌ی pin‌شده دارند با پشته‌ی خود اپ می‌مانند.";
 
   @override
   String get dnsHeading => 'تونل DNS';

@@ -16,7 +16,9 @@ const _stages = {
   'reality': 'Reality，像一个真实的网站',
   'cdn': '经 CDN 的 WebSocket',
   'quic': '基于 UDP 的 QUIC',
-  'xhttp': 'XHTTP，作为网页请求',
+  'xhttp': 'HTTP/2，作为网页请求',
+  'xhttp-h3': 'HTTP/3，作为网页请求',
+  'xhttp-plain': 'HTTP，作为网页请求',
   'ssh': 'SSH，像远程登录',
   'dns': 'DNS 隧道',
   'direct': '本网络',
@@ -380,7 +382,7 @@ class SZh extends S {
   @override
   String get browserStackTitle => "Chrome 网络栈";
   @override
-  String get browserStackBody => "服务器证书受浏览器信任、经 CDN 或不使用 TLS 的 XHTTP 入口，会使用应用内置的 Chrome 网络栈连接：这样它们的连接每个字节都是真正的 Chrome，而不是模仿。证书为自签名并被固定的入口仍使用应用自己的网络栈。";
+  String get browserStackBody => "服务器证书受浏览器信任、经 CDN 或不使用 TLS 的 HTTP/2、HTTP/3 和 HTTP 入口，会使用应用内置的 Chrome 网络栈连接：这样它们的连接每个字节都是真正的 Chrome，而不是模仿。证书为自签名并被固定的入口仍使用应用自己的网络栈。";
 
   @override
   String get dnsHeading => 'DNS 隧道';

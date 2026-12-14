@@ -16,7 +16,9 @@ const _stages = {
   'reality': 'Reality, gerçek bir web sitesi gibi',
   'cdn': 'CDN üzerinden WebSocket',
   'quic': 'UDP üzerinden QUIC',
-  'xhttp': 'XHTTP, web istekleri gibi',
+  'xhttp': 'HTTP/2, web istekleri gibi',
+  'xhttp-h3': 'HTTP/3, web istekleri gibi',
+  'xhttp-plain': 'HTTP, web istekleri gibi',
   'ssh': 'SSH, uzaktan oturum gibi',
   'dns': 'DNS tüneli',
   'direct': 'Bu ağ',
@@ -409,7 +411,7 @@ class STr extends S {
   @override
   String get browserStackTitle => "Chrome'un ağ yığını";
   @override
-  String get browserStackBody => "Sunucusunun sertifikasına tarayıcıların güvendiği ya da CDN üzerinden veya TLS'siz giden XHTTP girişleri, uygulamaya gömülü Chrome ağ yığınıyla bağlanır: bağlantıları böylece her baytıyla Chrome olur, bir taklit değil. Kendinden imzalı sertifikası sabitlenmiş girişler uygulamanın kendi yığınında kalır.";
+  String get browserStackBody => "Sunucusunun sertifikasına tarayıcıların güvendiği ya da CDN üzerinden veya TLS'siz giden HTTP/2, HTTP/3 ve HTTP girişleri, uygulamaya gömülü Chrome ağ yığınıyla bağlanır: bağlantıları böylece her baytıyla Chrome olur, bir taklit değil. Kendinden imzalı sertifikası sabitlenmiş girişler uygulamanın kendi yığınında kalır.";
 
   @override
   String get dnsHeading => 'DNS tüneli';

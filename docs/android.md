@@ -311,6 +311,14 @@ the Novra server*, *Chrome's network stack* turns it off
 would otherwise refuse; what they carry is sealed all the same. It makes
 each APK about 7 MB larger.
 
+A way over HTTP/3 (core v0.53.0, NovraServer v0.39.0) is asked of Chrome's
+stack as Chrome goes to a site it knows offers HTTP/3: an engine of its own
+with QUIC on and a hint for that origin, racing TCP, so that it goes over
+UDP where UDP gets through and over TCP where not. The other engine keeps
+QUIC off, so that a CDN offering HTTP/3 does not take a way over TCP onto
+UDP. The app calls XHTTP ways by what they speak: HTTP/2 (with the form of
+its handshake), HTTP/3, and HTTP for the one without TLS.
+
 ## What the app keeps, and where
 
 Profiles, settings and the memory of which way connected are files in the
