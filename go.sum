@@ -33,6 +33,8 @@ github.com/iprodev/novracore v0.51.0 h1:euKsHiKgwIBFV553QHE3Nqxe4sNUoj7N9T5XiVYy
 github.com/iprodev/novracore v0.51.0/go.mod h1:N3UD8A+GYksQ3PHiYIXqgjnoZpXbRag4nfneDH2q+yk=
 github.com/iprodev/novracore v0.51.1-0.20261214004027-34cea07c3e7c h1:AUHYHQr+d+NORNG9yXd26aRoWTR0iCFCZ27wHYvFUbM=
 github.com/iprodev/novracore v0.51.1-0.20261214004027-34cea07c3e7c/go.mod h1:N3UD8A+GYksQ3PHiYIXqgjnoZpXbRag4nfneDH2q+yk=
+github.com/iprodev/novracore v0.51.1-0.20261214013512-10a1f5c5217b h1:bysyWj5B2l9QMHBOeMnfTnb5aKd5Ro+3qQdHyvxYLuA=
+github.com/iprodev/novracore v0.51.1-0.20261214013512-10a1f5c5217b/go.mod h1:N3UD8A+GYksQ3PHiYIXqgjnoZpXbRag4nfneDH2q+yk=
 github.com/iprodev/novraserver v0.35.0 h1:5tlv6ibWOSNipgJE9IapWwYFXkogFsobYb7sdI+n6KU=
 github.com/iprodev/novraserver v0.35.0/go.mod h1:2ocDOm2+gu5sZw3Z3SgCqbupIaV5pqw+XwxT839fkG8=
 github.com/iprodev/novraserver v0.37.0 h1:SKhXGqWA16lXHdgT0rsrWGU86oe2UU+XOxjo+urqXiA=
