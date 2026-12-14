@@ -25,7 +25,10 @@
 #     it and offers the link;
 #   - lets only the shell's apps through the tunnel, then all but them,
 #     as the screen of the apps chooses, and checks that the shell's
-#     traffic goes in, then around.
+#     traffic goes in, then around;
+#   - connects to a server of the newer kind over XHTTP without TLS,
+#     through a tap here, and checks that the requests are Chrome's
+#     network stack's, built into the app.
 set -euo pipefail
 
 APK=${1:?the APK to test}
@@ -279,6 +282,97 @@ done
 echo "the shell left out: its traffic is its own while the tunnel is up"
 disconnect
 adb shell "rm -f /data/data/$PKG/shared_prefs/novra.xml"
+
+say "an XHTTP way, by Chrome's network stack"
+# A server from its file, with one way: XHTTP without TLS. The phone
+# reaches it through a tap here, which keeps the start of what each
+# connection says.
+cat > "$WORK/tap.py" <<'TAP'
+import socket, sys, threading
+listen, to, log = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+lock = threading.Lock()
+def pipe(src, dst, keep):
+    seen = 0
+    try:
+        while True:
+            b = src.recv(65536)
+            if not b:
+                break
+            if keep and seen < 4096:
+                with lock, open(log, "ab") as f:
+                    f.write(b[:4096 - seen])
+                seen += len(b)
+            dst.sendall(b)
+    except OSError:
+        pass
+    for s in (src, dst):
+        try:
+            s.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+server = socket.socket()
+server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+server.bind(("0.0.0.0", listen))
+server.listen(64)
+while True:
+    c, _ = server.accept()
+    u = socket.create_connection(("127.0.0.1", to))
+    threading.Thread(target=pipe, args=(c, u, True), daemon=True).start()
+    threading.Thread(target=pipe, args=(u, c, False), daemon=True).start()
+TAP
+xdir="$WORK/xhttp"
+mkdir "$xdir"
+"$WORK/novra-server" init -bare -config "$xdir/config.json" -address 10.0.2.2 -api 127.0.0.1:5401 -allow-private > /dev/null
+"$WORK/novra-server" ways add xhttp -plain -port 8881 -config "$xdir/config.json" > /dev/null
+# The link sends the phone to the tap, which goes on to the way.
+python3 -I - "$xdir/config.json" <<'PY'
+import json, sys
+path = sys.argv[1]
+f = json.load(open(path))
+f["inbounds"][0]["address"] = "10.0.2.2:8880"
+json.dump(f, open(path, "w"), indent=2)
+PY
+xlink=$("$WORK/novra-server" user add phone -config "$xdir/config.json" | grep -o 'novra://[^ ]*' | head -n 1)
+[ -n "$xlink" ] || fail "the newer server gave no link"
+python3 -I "$WORK/tap.py" 8880 8881 "$WORK/tap.log" &
+pids+=($!)
+"$WORK/novra-server" run -config "$xdir/config.json" > "$WORK/xserver.log" 2>&1 &
+pids+=($!)
+xstore="$WORK/xstore"
+xid=$("$WORK/novra" profile add -dir "$xstore" "$xlink")
+"$WORK/novra" settings set -dir "$xstore" tun.enabled true
+"$WORK/novra" settings set -dir "$xstore" socks5.listen off
+"$WORK/novra" settings set -dir "$xstore" connect_on_start "$xid"
+"$WORK/novra" settings set -dir "$xstore" health.targets "$HOST:8082"
+"$WORK/novra" settings set -dir "$xstore" routing.rules "[{\"ip\":[\"$HOST\"],\"port\":[\"8083\"],\"action\":\"block\"}]"
+adb shell am force-stop "$PKG"
+adb push "$xstore" /data/local/tmp/novra-xstore > /dev/null
+adb shell "rm -rf /data/data/$PKG/files/novra && cp -r /data/local/tmp/novra-xstore /data/data/$PKG/files/novra && chown -R \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/files && restorecon -R /data/data/$PKG/files"
+adb logcat -c || true
+adb shell am start-foreground-service -n "$PKG/.NovraVpnService" > /dev/null
+for _ in $(seq 1 60); do
+	adb logcat -d -s GoLog:V 2>/dev/null | grep -q "msg=connected" && break
+	sleep 2
+done
+adb logcat -d -s GoLog:V | grep -q "msg=connected" || fail "over XHTTP, the engine did not say it is connected"
+adb logcat -d -s Novra:V | grep "Chrome's network stack" | tail -n 1
+adb logcat -d -s Novra:V | grep -q "Chrome's network stack [0-9]" || fail "Chrome's network stack was not given to the engine: $(adb logcat -d -s Novra:V | tail -n 5)"
+for _ in $(seq 1 20); do
+	[ -z "$(ask "$HOST" 8083)" ] && break
+	sleep 1
+done
+[ -z "$(ask "$HOST" 8083)" ] || fail "over XHTTP, the port the rules refuse answered"
+got=$(ask "$HOST" 8082)
+[ "$got" = "novra-e2e-page" ] || fail "over XHTTP, through the tunnel the web server answered: '$got'"
+# What the requests said, as a filter sees them: Chrome's, by the
+# languages it asks for and the encodings it takes (brotli only over
+# HTTPS, as Chrome), which the engine's own client does not say.
+grep -a "^GET \|^POST " "$WORK/tap.log" | head -n 2 || true
+grep -aq "^Accept-Language: " "$WORK/tap.log" || fail "the XHTTP requests were not Chrome's: $(head -c 600 "$WORK/tap.log")"
+grep -aiq "^Accept-Encoding: gzip, deflate" "$WORK/tap.log" || fail "the XHTTP requests did not take what Chrome takes: $(head -c 600 "$WORK/tap.log")"
+grep -aq "Chrome/[0-9]" "$WORK/tap.log" || fail "the XHTTP requests did not say they are Chrome's"
+echo "over XHTTP without TLS, by Chrome's network stack: $got"
+disconnect
 
 adb shell pidof "$PKG" > /dev/null || fail "the app is gone"
 if adb logcat -d -s AndroidRuntime:E | grep -q "$PKG"; then

@@ -377,6 +377,10 @@ class SZh extends S {
   String get renewTitle => "定期更换连接";
   @override
   String get renewBody => "每条连接大约每半小时，或传输约 1 GB 后，会被新的连接无缝替换：持续数小时的连接更容易被审查者识别。需要 NovraServer 0.33 或更新版本。";
+  @override
+  String get browserStackTitle => "Chrome 网络栈";
+  @override
+  String get browserStackBody => "服务器证书受浏览器信任、经 CDN 或不使用 TLS 的 XHTTP 入口，会使用应用内置的 Chrome 网络栈连接：这样它们的连接每个字节都是真正的 Chrome，而不是模仿。证书为自签名并被固定的入口仍使用应用自己的网络栈。";
 
   @override
   String get dnsHeading => 'DNS 隧道';

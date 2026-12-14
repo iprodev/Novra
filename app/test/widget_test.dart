@@ -1095,6 +1095,34 @@ void main() {
     expect(control.settings.containsKey('ways'), isFalse);
   });
 
+  testWidgets('Chrome\'s network stack is turned off and on again, the others kept', (tester) async {
+    // It is the Android app's.
+    final was = onDesktop;
+    onDesktop = false;
+    addTearDown(() => onDesktop = was);
+    final (control, state) = await start(tester);
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('راه‌ها به سرور نورا'));
+    await tester.pumpAndSettle();
+    expect(state.waysBrowser, isTrue);
+    final browser = find.widgetWithText(SwitchListTile, 'پشته‌ی شبکه‌ی کروم');
+    await tester.scrollUntilVisible(browser, 300, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    await tester.tap(browser);
+    await tester.pumpAndSettle();
+    expect(control.settings['ways'], {'browser': 'off'});
+    expect(state.waysBrowser, isFalse);
+    final renew = find.widgetWithText(SwitchListTile, 'تازه کردن اتصال‌ها');
+    await tester.tap(renew);
+    await tester.pumpAndSettle();
+    expect(control.settings['ways'], {'renew': 'off', 'browser': 'off'});
+    await tester.tap(browser);
+    await tester.pumpAndSettle();
+    expect(control.settings['ways'], {'renew': 'off'});
+    expect(state.waysBrowser, isTrue);
+  });
+
   testWidgets('connection reports are on at first, and turned off and on again', (tester) async {
     final (control, state) = await start(tester);
     await tester.tap(find.text('تنظیمات'));

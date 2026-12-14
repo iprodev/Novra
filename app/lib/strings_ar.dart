@@ -395,6 +395,10 @@ class SAr extends S {
   String get renewTitle => "تجديد الاتصالات";
   @override
   String get renewBody => "يُستبدل كل اتصال باتصال جديد كل نصف ساعة تقريبًا، أو بعد نحو غيغابايت، دون انقطاع: فالاتصال الذي يدوم ساعات أسهل على الرقيب أن يميّزه. يتطلب NovraServer 0.33 أو أحدث.";
+  @override
+  String get browserStackTitle => "مكدس الشبكة في Chrome";
+  @override
+  String get browserStackBody => "طرق دخول XHTTP التي تثق المتصفحات بشهادة خادمها، أو التي تمر عبر CDN أو بلا TLS، تتصل عبر مكدس شبكة Chrome المدمج في التطبيق: فتكون اتصالاتها Chrome في كل بايت، لا تقليدًا له. أما طرق الدخول ذات الشهادة الذاتية المثبّتة فتبقى على مكدس التطبيق نفسه.";
 
   @override
   String get dnsHeading => 'نفق DNS';

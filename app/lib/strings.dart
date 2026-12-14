@@ -230,6 +230,8 @@ abstract class S {
   String get lanesBody;
   String get renewTitle;
   String get renewBody;
+  String get browserStackTitle;
+  String get browserStackBody;
 
   // The DNS tunnel's settings
   String get dnsHeading;
@@ -1034,6 +1036,10 @@ class SEn extends S {
   String get renewTitle => "Renew connections";
   @override
   String get renewBody => "Each connection is replaced by a new one every half hour or so, or after about a gigabyte, without a break: one that lasts for hours is easier for a censor to single out. Needs NovraServer 0.33 or later.";
+  @override
+  String get browserStackTitle => "Chrome's network stack";
+  @override
+  String get browserStackBody => "XHTTP ways whose server has a certificate browsers trust, or that go through a CDN or without TLS, connect with Chrome's own network stack, built into the app: their connections are then Chrome's in every byte, not an imitation of it. Ways whose self-signed certificate is pinned keep the app's own.";
 
   @override
   String get dnsHeading => 'DNS tunnel';
@@ -1904,6 +1910,10 @@ class SFa extends S {
   String get renewTitle => "تازه کردن اتصال‌ها";
   @override
   String get renewBody => "هر اتصال حدود هر نیم ساعت، یا بعد از حدود یک گیگابایت، بی‌وقفه با اتصالی تازه عوض می‌شود: اتصالی که ساعت‌ها بماند را سانسورچی راحت‌تر تشخیص می‌دهد. سرور نورا ۰٫۳۳ یا تازه‌تر لازم است.";
+  @override
+  String get browserStackTitle => "پشته‌ی شبکه‌ی کروم";
+  @override
+  String get browserStackBody => "راه‌های XHTTP که گواهی سرورشان را مرورگرها قبول دارند، یا از CDN یا بدون TLS می‌روند، با پشته‌ی شبکه‌ی خود کروم که در اپ هست وصل می‌شوند: اتصالشان آن وقت در تک‌تک بایت‌ها کروم است، نه تقلیدی از آن. راه‌هایی که گواهی خودساخته‌ی pin‌شده دارند با پشته‌ی خود اپ می‌مانند.";
 
   @override
   String get dnsHeading => 'تونل DNS';

@@ -237,6 +237,15 @@ class WaysScreen extends StatelessWidget {
               value: state.waysRenew,
               onChanged: state.setRenew,
             ),
+            // Chrome's network stack is the Android app's.
+            if (!onDesktop)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(s.browserStackTitle, style: theme.textTheme.titleMedium),
+                subtitle: Padding(padding: const EdgeInsets.only(top: 6), child: Text(s.browserStackBody, style: theme.textTheme.bodySmall)),
+                value: state.waysBrowser,
+                onChanged: state.setBrowser,
+              ),
           ],
         );
       },
