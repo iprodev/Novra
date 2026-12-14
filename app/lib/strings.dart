@@ -634,6 +634,7 @@ const _formsEn = {
   'pieces': 'handshake in pieces',
   'sni': 'name in tiny pieces',
   'plain': 'without TLS',
+  'relay': 'through a relay',
 };
 
 const _stagesFa = {
@@ -661,6 +662,7 @@ const _formsFa = {
   'pieces': 'دست‌دادن تکه‌تکه',
   'sni': 'نام در تکه‌های ریز',
   'plain': 'بدون TLS',
+  'relay': 'از راه رله',
 };
 
 const _countriesEn = {

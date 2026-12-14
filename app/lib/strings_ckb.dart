@@ -30,6 +30,7 @@ const _forms = {
   'pieces': 'تەوقەکردن پارچە پارچە',
   'sni': 'ناو لە پارچەی ورددا',
   'plain': 'بێ TLS',
+  'relay': 'لە ڕێگەی ڕیلەوە',
 };
 
 const _countries = {

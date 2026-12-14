@@ -40,6 +40,11 @@ void main() {
       expect(plain, isNot(contains('HTTP/')), reason: code);
       expect(plain, isNot(contains('TLS')), reason: code);
       expect(plain, isNot(contains(':')), reason: code);
+      // A WebRTC way through a relay: WebRTC's name, and the relay's.
+      final relayed = s.stage('webrtc:relay');
+      expect(relayed, startsWith(s.stage('webrtc')), reason: code);
+      expect(relayed, isNot(endsWith('(relay)')), reason: code);
+      expect(relayed, isNot(contains(':')), reason: code);
       expect(s.state(EngineState.idle), isNotEmpty);
     }
   });

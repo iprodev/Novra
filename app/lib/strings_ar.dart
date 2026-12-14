@@ -30,6 +30,7 @@ const _forms = {
   'pieces': 'المصافحة على أجزاء',
   'sni': 'الاسم في أجزاء صغيرة',
   'plain': 'بلا TLS',
+  'relay': 'عبر مُرحِّل',
 };
 
 const _countries = {

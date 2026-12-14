@@ -30,6 +30,7 @@ const _forms = {
   'pieces': 'el sıkışma parça parça',
   'sni': 'ad küçük parçalarda',
   'plain': 'TLS\'siz',
+  'relay': 'bir aktarıcı üzerinden',
 };
 
 const _countries = {

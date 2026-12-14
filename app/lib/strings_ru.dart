@@ -30,6 +30,7 @@ const _forms = {
   'pieces': 'рукопожатие по частям',
   'sni': 'имя мелкими частями',
   'plain': 'без TLS',
+  'relay': 'через ретранслятор',
 };
 
 const _countries = {

@@ -30,6 +30,7 @@ const _forms = {
   'pieces': '握手分段发送',
   'sni': '域名拆成小段',
   'plain': '无 TLS',
+  'relay': '经中继',
 };
 
 const _countries = {
