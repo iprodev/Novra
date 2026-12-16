@@ -148,9 +148,9 @@ jobs:
           apps=$(count 'Novra-*.apk')
           all=$(count '*')
           echo "APKs: $apps, files: $all"
-          if [ "$apps" != 3 ] || [ "$all" != 3 ]; then
+          if [ "$apps" != 4 ] || [ "$all" != 4 ]; then
             ls -l
-            echo "a release has 3 APKs" >&2
+            echo "a release has 4 APKs" >&2
             exit 1
           fi
           # Who signed each of them, once more, here where they are published.
@@ -175,7 +175,7 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "\`Novra-arm64-v8a.apk\` is the one for almost every phone; \`Novra-armeabi-v7a.apk\` is for old 32-bit phones and \`Novra-x86_64.apk\` for emulators. $SIGNING"
+            echo "\`Novra-arm64-v8a.apk\` is the one for almost every phone; \`Novra-armeabi-v7a.apk\` is for old 32-bit phones and \`Novra-x86_64.apk\` for emulators. \`Novra-universal.apk\` holds all three, for whoever does not know which their phone needs: it is larger, and an APK for one processor of the same version installs over it, not it over one. $SIGNING"
             echo
             echo
             echo "For now a release carries the Android app alone. The Linux packages are in [v0.21.0](https://github.com/iprodev/Novra/releases/tag/v0.21.0)."

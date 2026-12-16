@@ -106,4 +106,20 @@ for abi in arm64-v8a armeabi-v7a x86_64; do
 	[ "$by" = "$signer" ] || fail "$apk says it was signed by '$by', not by the key it was to be signed with ($signer)"
 	ls -l "$apk"
 done
+
+# The universal APK, for every processor in one: built after the others,
+# which are already in dist/.
+make android-apk-universal APP_VERSION="$version" APP_BUILD="$number"
+apk=dist/Novra-universal.apk
+cp app/build/app/outputs/flutter-apk/app-release.apk "$apk"
+for abi in arm64-v8a armeabi-v7a x86_64; do
+	for part in "lib/$abi/libgojni.so" "lib/$abi/libflutter.so" "lib/$abi/libapp.so"; do
+		unzip -l "$apk" "$part" > /dev/null || fail "$apk has no $part"
+	done
+done
+unzip -l "$apk" classes.dex > /dev/null || fail "$apk has no classes.dex"
+"${tools}apksigner" verify "$apk" || fail "$apk: its signature does not hold"
+by=$(scripts/apk-signer.py "$apk")
+[ "$by" = "$signer" ] || fail "$apk says it was signed by '$by', not by the key it was to be signed with ($signer)"
+ls -l "$apk"
 echo "each APK is signed by $signer"

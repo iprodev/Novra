@@ -245,36 +245,46 @@ class _SubscriptionCard extends StatelessWidget {
       if (expires != null)
         expires.isAfter(now) ? s.accountUntil(s.date(expires.toLocal()), expires.difference(now).inDays) : s.accountEnded,
     ].join(s.listSeparator);
-    return Group(
+    // What is left of the account goes under the card, not in its head:
+    // the head names the subscription and whose it is.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _GroupHead(
-          title: page.shown,
-          line: page.customer,
-          open: open,
-          onTap: () => state.toggleGroup(page.url),
-          onLongPress: (at) => _menu(context, at),
-          below: usage.isEmpty
-              ? null
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(usage, style: theme.textTheme.bodySmall),
-                    if (left != null) ...[
-                      const SizedBox(height: 6),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(2),
-                        child: LinearProgressIndicator(
-                          value: page.total > 0 ? (page.used / page.total).clamp(0.0, 1.0) : 0,
-                          minHeight: 4,
-                          backgroundColor: scheme.surfaceContainerHighest,
-                          color: left == 0 ? scheme.error : scheme.primary,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+        Group(
+          children: [
+            _GroupHead(
+              title: page.shown,
+              line: page.customer,
+              open: open,
+              onTap: () => state.toggleGroup(page.url),
+              onLongPress: (at) => _menu(context, at),
+            ),
+            if (open) for (final p in group.profiles) _ProfileTile(state: state, profile: p),
+          ],
         ),
-        if (open) for (final p in group.profiles) _ProfileTile(state: state, profile: p),
+        if (usage.isNotEmpty)
+          Padding(
+            key: ValueKey('left-${page.url}'),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(usage, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                if (left != null) ...[
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(
+                      value: page.total > 0 ? (page.used / page.total).clamp(0.0, 1.0) : 0,
+                      minHeight: 4,
+                      backgroundColor: scheme.surfaceContainerHighest,
+                      color: left == 0 ? scheme.error : scheme.primary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -332,14 +342,13 @@ Future<bool> askToDeleteSubscription(BuildContext context, AppState state, Subsc
 /// its servers show; a tap folds them away or opens them, and holding a
 /// finger on it opens its menu where it has one.
 class _GroupHead extends StatelessWidget {
-  const _GroupHead({required this.title, required this.line, required this.open, required this.onTap, this.onLongPress, this.below});
+  const _GroupHead({required this.title, required this.line, required this.open, required this.onTap, this.onLongPress});
 
   final String title;
   final String line;
   final bool open;
   final VoidCallback onTap;
   final ValueChanged<Offset>? onLongPress;
-  final Widget? below;
 
   @override
   Widget build(BuildContext context) {
@@ -374,11 +383,6 @@ class _GroupHead extends StatelessWidget {
                   ),
                 ],
               ),
-              if (below != null)
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(32, 8, 0, 0),
-                  child: below,
-                ),
             ],
           ),
         ),

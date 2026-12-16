@@ -24,7 +24,7 @@ APP_BUILD      ?= 1
 ANSWERS      = $(CORE_DIR)/mobile/testdata/api.json
 ANSWERS_HERE = app/test/fixtures/api.json
 
-.PHONY: all android-engine android-answers android-check android-apk linux-packages clean
+.PHONY: all android-engine android-answers android-check android-apk android-apk-universal linux-packages clean
 
 all: android-check
 
@@ -51,6 +51,13 @@ android-check:
 
 android-apk: android-engine
 	cd app && flutter pub get && flutter build apk --release --split-per-abi \
+	  --target-platform $(ANDROID_APKS) --build-name=$(APP_VERSION) --build-number=$(APP_BUILD)
+
+# One APK for every processor (app-release.apk): larger, for those who do
+# not know which phone they have. Built after the others, from the same
+# engine.
+android-apk-universal: android-engine
+	cd app && flutter build apk --release \
 	  --target-platform $(ANDROID_APKS) --build-name=$(APP_VERSION) --build-number=$(APP_BUILD)
 
 # Novra for Linux, for this machine's processor: a .deb and an .rpm in dist/

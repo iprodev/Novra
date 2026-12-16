@@ -31,7 +31,10 @@ class LogScreen extends StatelessWidget {
                 onPressed: () => chooseLogLevel(context, state),
                 child: Text(logLevelNames[state.logLevel] ?? state.logLevel),
               ),
-              TextButton(
+              IconButton(
+                key: const ValueKey('copy-log'),
+                tooltip: s.copyAll,
+                icon: const Icon(Icons.copy_all_outlined),
                 onPressed: lines.isEmpty
                     ? null
                     : () async {
@@ -42,7 +45,17 @@ class LogScreen extends StatelessWidget {
                         await Clipboard.setData(ClipboardData(text: [head, ...lines].join('\n')));
                         messenger.showSnackBar(SnackBar(content: Text(s.logCopied)));
                       },
-                child: Text(s.copyAll),
+              ),
+              IconButton(
+                key: const ValueKey('clear-log'),
+                tooltip: s.clearLog,
+                icon: const Icon(Icons.delete_sweep_outlined),
+                onPressed: lines.isEmpty
+                    ? null
+                    : () {
+                        state.clearLog();
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.logCleared)));
+                      },
               ),
             ],
           ),

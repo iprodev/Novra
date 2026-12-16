@@ -492,6 +492,10 @@ class STr extends S {
   String get copyAll => 'Tümünü kopyala';
   @override
   String get logCopied => 'Kayıt kopyalandı';
+  @override
+  String get clearLog => "Günlüğü temizle";
+  @override
+  String get logCleared => "Günlük temizlendi";
 
   @override
   String get somethingWrong => 'Olmadı';

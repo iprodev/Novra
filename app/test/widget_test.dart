@@ -1372,7 +1372,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('the connection was lost  err=timeout'), findsOneWidget);
     expect(find.textContaining('WARN  the connection was lost'), findsOneWidget);
-    expect(find.text('کپی همه'), findsOneWidget);
+    expect(find.byTooltip('کپی همه'), findsOneWidget);
+    expect(find.byTooltip('پاک کردن گزارش'), findsOneWidget);
 
     // How much the engine logs: as in v2rayNG, from Debug to None.
     expect(find.text('Info'), findsOneWidget);
@@ -1396,10 +1397,20 @@ void main() {
       return null;
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-    await tester.tap(find.text('کپی همه'));
+    await tester.tap(find.byKey(const ValueKey('copy-log')));
     await tester.pumpAndSettle();
     expect(copied.single.split('\n').first, startsWith('Novra app '));
     expect(copied.single.split('\n').first, endsWith('log level debug'));
+    // Cleared, it is empty, and what comes after shows.
+    await tester.tap(find.byKey(const ValueKey('clear-log')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('DEBUG  a way could not be measured'), findsNothing);
+    expect(find.textContaining('هنوز چیزی نیست'), findsOneWidget);
+    control.emit({
+      'log': {'time': '2026-12-07T19:12:13Z', 'level': 'INFO', 'msg': 'after the clearing'},
+    });
+    await tester.pumpAndSettle();
+    expect(find.textContaining('after the clearing'), findsOneWidget);
     // Back to the default: the setting goes.
     await tester.tap(find.text('Debug'));
     await tester.pumpAndSettle();

@@ -268,6 +268,8 @@ abstract class S {
   String get emptyLog;
   String get copyAll;
   String get logCopied;
+  String get clearLog;
+  String get logCleared;
 
   String get somethingWrong;
 
@@ -1132,6 +1134,10 @@ class SEn extends S {
   String get copyAll => 'Copy all';
   @override
   String get logCopied => 'Log copied';
+  @override
+  String get clearLog => "Clear the log";
+  @override
+  String get logCleared => "The log was cleared";
 
   @override
   String get somethingWrong => 'That did not work';
@@ -2012,6 +2018,10 @@ class SFa extends S {
   String get copyAll => 'کپی همه';
   @override
   String get logCopied => 'گزارش کپی شد';
+  @override
+  String get clearLog => "پاک کردن گزارش";
+  @override
+  String get logCleared => "گزارش پاک شد";
 
   @override
   String get somethingWrong => 'نشد';

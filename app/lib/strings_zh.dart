@@ -460,6 +460,10 @@ class SZh extends S {
   String get copyAll => '全部复制';
   @override
   String get logCopied => '日志已复制';
+  @override
+  String get clearLog => "清空日志";
+  @override
+  String get logCleared => "日志已清空";
 
   @override
   String get somethingWrong => '没有成功';

@@ -481,6 +481,10 @@ class SAr extends S {
   String get copyAll => 'انسخ الكل';
   @override
   String get logCopied => 'نُسخ السجل';
+  @override
+  String get clearLog => "مسح السجل";
+  @override
+  String get logCleared => "مُسح السجل";
 
   @override
   String get somethingWrong => 'لم ينجح ذلك';

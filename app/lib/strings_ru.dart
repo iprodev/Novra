@@ -503,6 +503,10 @@ class SRu extends S {
   String get copyAll => 'Копировать всё';
   @override
   String get logCopied => 'Журнал скопирован';
+  @override
+  String get clearLog => "Очистить журнал";
+  @override
+  String get logCleared => "Журнал очищен";
 
   @override
   String get somethingWrong => 'Не получилось';

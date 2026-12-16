@@ -491,6 +491,10 @@ class SCkb extends S {
   String get copyAll => 'کۆپیکردنی هەموو';
   @override
   String get logCopied => 'تۆمارەکە کۆپی کرا';
+  @override
+  String get clearLog => "پاککردنەوەی تۆمار";
+  @override
+  String get logCleared => "تۆمارەکە پاککرایەوە";
 
   @override
   String get somethingWrong => 'سەرنەکەوت';

@@ -45,6 +45,12 @@ class AppState extends ChangeNotifier {
       };
 
   final List<LogLine> log = [];
+
+  /// Empties the log as the app shows it: what comes after is kept.
+  void clearLog() {
+    log.clear();
+    notifyListeners();
+  }
   static const _logLimit = 2000;
 
   /// A link the app was opened with, waiting to be shown.
