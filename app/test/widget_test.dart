@@ -1121,6 +1121,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(control.settings['ways'], {'renew': 'off'});
     expect(state.waysBrowser, isTrue);
+    // Checking the other ways now and then: on at first.
+    expect(state.waysCheck, isTrue);
+    final check = find.widgetWithText(SwitchListTile, 'هر از گاهی راه‌های دیگر را امتحان کن');
+    await tester.tap(check);
+    await tester.pumpAndSettle();
+    expect(control.settings['ways'], {'renew': 'off', 'check': 'off'});
+    expect(state.waysCheck, isFalse);
   });
 
   testWidgets('connection reports are on at first, and turned off and on again', (tester) async {
@@ -1297,6 +1304,11 @@ void main() {
     control.setState('connected', chain: 'relay > cdn:whole > direct');
     await tester.pump();
     expect(find.byKey(const ValueKey('steadiness')), findsNothing);
+    expect(find.byKey(const ValueKey('guarded')), findsNothing);
+    // Ways kept being lost: two more kept ready, and said so.
+    control.setState('connected', chain: 'relay > cdn:whole > direct', guarded: true);
+    await tester.pump();
+    expect(find.textContaining('دو راه دیگر آماده نگه داشته شده'), findsOneWidget);
     control.setState('connected', chain: 'relay > cdn:whole > direct', steadiness: 'moved');
     await tester.pump();
     expect(find.textContaining('راه دیگری اتصال را نگه داشته است'), findsOneWidget);

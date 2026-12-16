@@ -411,6 +411,10 @@ class STr extends S {
   @override
   String get renewBody => "Her bağlantı yaklaşık yarım saatte bir ya da yaklaşık bir gigabayttan sonra kesintisiz olarak yenisiyle değiştirilir: saatlerce süren bir bağlantıyı sansürcü daha kolay ayırt eder. NovraServer 0.33 veya sonrası gerekir.";
   @override
+  String get checkWaysTitle => "Diğer yolları ara sıra dene";
+  @override
+  String get checkWaysBody => "Bağlıyken uygulama her 20–30 dakikada bir diğer yollarından bir ikisini kısa bir an dener (birkaç kilobayt); böylece kullanılan yol kesilirse burada hangilerinin çalıştığını bilir. Pil tasarrufu veya Veri Tasarrufu açıkken denemez.";
+  @override
   String get browserStackTitle => "Chrome'un ağ yığını ve WebRTC";
   @override
   String get browserStackBody => "Sunucusunun sertifikasına tarayıcıların güvendiği ya da CDN üzerinden veya TLS'siz giden HTTP/2, HTTP/3 ve HTTP girişleri, uygulamaya gömülü Chrome ağ yığınıyla bağlanır: bağlantıları böylece her baytıyla Chrome olur, bir taklit değil. Kendinden imzalı sertifikası sabitlenmiş girişler uygulamanın kendi yığınında kalır. WebRTC girişleri kanallarını telefonun kendi tarayıcısıyla (WebView) açar, her paketi Chrome'undur.";
@@ -925,5 +929,7 @@ class STr extends S {
   String get steadyMoved => 'Bu sunucunun bazı yolları bu ağda bağlandıktan birkaç saniye sonra kesiliyor; bağlantıyı başka bir yol taşıyor.';
   @override
   String get steadyNot => 'Bu sunucunun yolları bu ağda tutunmuyor: her biri bağlandıktan birkaç saniye sonra kesiliyor. Ağ, sunucunun adresini engelliyor olabilir.';
+  @override
+  String get steadyGuarded => "Bu ağda yollar sürekli kesiliyor: iki yol daha hazır tutuluyor, böylece bir kesinti çabuk geçer.";
 
 }

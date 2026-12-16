@@ -6,8 +6,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
@@ -15,6 +17,7 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.VpnService
 import android.os.Build
+import android.os.PowerManager
 import android.util.Log
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -48,6 +51,13 @@ class NovraVpnService : VpnService() {
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = Engine.networkChanged()
     }
 
+    // Battery saver and Data Saver: while either is on, the engine checks
+    // no other ways now and then.
+    private val saving = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = Engine.savingChanged(context)
+    }
+    private var savingWatched = false
+
     override fun onCreate() {
         super.onCreate()
         Engine.vpn = this
@@ -60,6 +70,20 @@ class NovraVpnService : VpnService() {
         } catch (e: Exception) {
             Log.w(TAG, "the phone's network is not watched", e)
         }
+        try {
+            val filter = IntentFilter().apply {
+                addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+                addAction(ConnectivityManager.ACTION_RESTRICT_BACKGROUND_CHANGED)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(saving, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(saving, filter)
+            }
+            savingWatched = true
+        } catch (e: Exception) {
+            Log.w(TAG, "battery and data saving are not watched", e)
+        }
     }
 
     override fun onDestroy() {
@@ -68,6 +92,13 @@ class NovraVpnService : VpnService() {
         if (watching) {
             try {
                 (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(networks)
+            } catch (e: Exception) {
+                // It was not registered after all.
+            }
+        }
+        if (savingWatched) {
+            try {
+                unregisterReceiver(saving)
             } catch (e: Exception) {
                 // It was not registered after all.
             }
@@ -99,6 +130,7 @@ class NovraVpnService : VpnService() {
                 finish()
                 return
             }
+            Engine.savingChanged(this)
             val params = JSONObject().put("profile", profile).put("keep_trying", keepTrying)
             // The way a ping found soonest, tried first; only for the
             // profile it was found for.

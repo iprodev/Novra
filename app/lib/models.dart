@@ -37,6 +37,7 @@ class EngineStatus {
     this.blocked = 0,
     this.refusal = '',
     this.steadiness = '',
+    this.guarded = false,
     this.account,
     this.since,
   });
@@ -59,6 +60,7 @@ class EngineStatus {
         blocked: _int(json['blocked']),
         refusal: '${json['refusal'] ?? ''}',
         steadiness: '${json['steadiness'] ?? ''}',
+        guarded: json['guarded'] == true,
         account: json['account'] is Map ? Account.fromJson((json['account'] as Map).cast<String, Object?>()) : null,
         since: DateTime.tryParse('${json['since'] ?? ''}'),
       );
@@ -94,6 +96,10 @@ class EngineStatus {
   /// else carries it; "" while nothing is known amiss.
   final String steadiness;
 
+  /// Whether ways keep being lost on this network, so that two more are
+  /// kept ready and none is changed for a faster one, until it is calm.
+  final bool guarded;
+
   /// When the engine came into its state: for a connection, since when it
   /// has been up.
   final DateTime? since;
@@ -118,6 +124,7 @@ class EngineStatus {
         blocked: other.blocked,
         refusal: refusal,
         steadiness: steadiness,
+        guarded: guarded,
         account: account,
         since: since,
       );

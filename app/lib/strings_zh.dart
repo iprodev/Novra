@@ -382,6 +382,10 @@ class SZh extends S {
   @override
   String get renewBody => "每条连接大约每半小时，或传输约 1 GB 后，会被新的连接无缝替换：持续数小时的连接更容易被审查者识别。需要 NovraServer 0.33 或更新版本。";
   @override
+  String get checkWaysTitle => "不时检查其他线路";
+  @override
+  String get checkWaysBody => "连接期间，应用每 20 到 30 分钟会短暂尝试一两条其他线路（几 KB），以便在当前线路被切断时知道这里哪些可用。省电模式或流量节省程序开启时不会进行。";
+  @override
   String get browserStackTitle => "Chrome 网络栈与 WebRTC";
   @override
   String get browserStackBody => "服务器证书受浏览器信任、经 CDN 或不使用 TLS 的 HTTP/2、HTTP/3 和 HTTP 入口，会使用应用内置的 Chrome 网络栈连接：这样它们的连接每个字节都是真正的 Chrome，而不是模仿。证书为自签名并被固定的入口仍使用应用自己的网络栈。WebRTC 入口用手机自带的浏览器（WebView）打开通道，每个数据包都是 Chrome 的。";
@@ -892,5 +896,7 @@ class SZh extends S {
   String get steadyMoved => '此服务器的部分线路在此网络上连接几秒后即被切断；连接已由另一条线路承载。';
   @override
   String get steadyNot => '此服务器的线路在此网络上无法保持：每条连接几秒后即被切断。网络可能在干扰服务器的地址。';
+  @override
+  String get steadyGuarded => "此网络上的线路不断被切断：另有两条线路保持就绪，切断很快就能过去。";
 
 }

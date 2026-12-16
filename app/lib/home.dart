@@ -52,6 +52,16 @@ class HomeScreen extends StatelessWidget {
                         _Ring(state: state),
                         const SizedBox(height: 28),
                         _ServerChip(state: state, onServers: onServers),
+                        if (connected && status.steadiness.isEmpty && status.guarded)
+                          Padding(
+                            key: const ValueKey('guarded'),
+                            padding: const EdgeInsets.fromLTRB(32, 14, 32, 0),
+                            child: Text(
+                              s.steadyGuarded,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(color: signal.progress),
+                            ),
+                          ),
                         if (connected && status.steadiness.isNotEmpty)
                           Padding(
                             key: const ValueKey('steadiness'),

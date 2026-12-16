@@ -102,12 +102,18 @@ class FakeControl implements Control {
       List<String> extra = const [],
       String refusal = '',
       String steadiness = '',
+      bool guarded = false,
       Map<String, Object?>? account}) {
     status = {...status, 'state': state, 'chain': chain, 'error': error, 'trying': trying, 'refusal': refusal};
     if (steadiness.isNotEmpty) {
       status['steadiness'] = steadiness;
     } else {
       status.remove('steadiness');
+    }
+    if (guarded) {
+      status['guarded'] = true;
+    } else {
+      status.remove('guarded');
     }
     if (state == 'connected') {
       status['since'] = DateTime.now().subtract(upFor).toIso8601String();

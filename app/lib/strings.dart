@@ -230,6 +230,8 @@ abstract class S {
   String get lanesBody;
   String get renewTitle;
   String get renewBody;
+  String get checkWaysTitle;
+  String get checkWaysBody;
   String get browserStackTitle;
   String get browserStackBody;
 
@@ -547,6 +549,7 @@ abstract class S {
 
   String get steadyMoved;
   String get steadyNot;
+  String get steadyGuarded;
 
 }
 
@@ -1047,6 +1050,10 @@ class SEn extends S {
   String get renewTitle => "Renew connections";
   @override
   String get renewBody => "Each connection is replaced by a new one every half hour or so, or after about a gigabyte, without a break: one that lasts for hours is easier for a censor to single out. Needs NovraServer 0.33 or later.";
+  @override
+  String get checkWaysTitle => "Check the other ways now and then";
+  @override
+  String get checkWaysBody => "While connected, every 20 to 30 minutes the app tries one or two of its other ways for a moment (a few kilobytes), so that it knows which work here when the one in use is cut off. Not while battery saver or Data Saver is on.";
   @override
   String get browserStackTitle => "Chrome's network stack and WebRTC";
   @override
@@ -1559,6 +1566,8 @@ class SEn extends S {
   String get steadyMoved => 'Some of this server\'s ways are cut off seconds after they connect on this network; another way carries the connection.';
   @override
   String get steadyNot => 'This server\'s ways do not hold on this network: each is cut off seconds after it connects. The network may be blocking the server\'s address.';
+  @override
+  String get steadyGuarded => "Ways keep being cut off on this network: two more are kept ready, so a cut passes quickly.";
 
 }
 
@@ -1921,6 +1930,10 @@ class SFa extends S {
   String get renewTitle => "تازه کردن اتصال‌ها";
   @override
   String get renewBody => "هر اتصال حدود هر نیم ساعت، یا بعد از حدود یک گیگابایت، بی‌وقفه با اتصالی تازه عوض می‌شود: اتصالی که ساعت‌ها بماند را سانسورچی راحت‌تر تشخیص می‌دهد. سرور نورا ۰٫۳۳ یا تازه‌تر لازم است.";
+  @override
+  String get checkWaysTitle => "هر از گاهی راه‌های دیگر را امتحان کن";
+  @override
+  String get checkWaysBody => "وقتی وصل است، هر ۲۰ تا ۳۰ دقیقه برنامه یکی دو راه دیگرش را لحظه‌ای امتحان می‌کند (چند کیلوبایت)، تا بداند وقتی راه فعلی قطع شد کدام‌ها اینجا کار می‌کنند. وقتی صرفه‌جویی باتری یا صرفه‌جویی داده روشن است، نه.";
   @override
   String get browserStackTitle => "پشته‌ی شبکه‌ی کروم و WebRTC";
   @override
@@ -2461,5 +2474,7 @@ class SFa extends S {
   String get steadyMoved => 'بعضی راه‌های این سرور روی این شبکه چند ثانیه پس از وصل شدن قطع می‌شوند؛ راه دیگری اتصال را نگه داشته است.';
   @override
   String get steadyNot => 'راه‌های این سرور روی این شبکه نمی‌مانند: هر کدام چند ثانیه پس از وصل شدن قطع می‌شود. شاید شبکه آدرس سرور را مختل کرده باشد.';
+  @override
+  String get steadyGuarded => "روی این شبکه راه‌ها مدام قطع می‌شوند: دو راه دیگر آماده نگه داشته شده تا قطعی زود رد شود.";
 
 }

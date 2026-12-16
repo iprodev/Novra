@@ -237,6 +237,13 @@ class WaysScreen extends StatelessWidget {
               value: state.waysRenew,
               onChanged: state.setRenew,
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(s.checkWaysTitle, style: theme.textTheme.titleMedium),
+              subtitle: Padding(padding: const EdgeInsets.only(top: 6), child: Text(s.checkWaysBody, style: theme.textTheme.bodySmall)),
+              value: state.waysCheck,
+              onChanged: state.setCheck,
+            ),
             // Chrome's network stack is the Android app's.
             if (!onDesktop)
               SwitchListTile(

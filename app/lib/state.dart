@@ -551,6 +551,10 @@ class AppState extends ChangeNotifier {
   /// network stack, in the app on Android, do (the engine's default).
   bool get waysBrowser => (settings['ways'] as Map?)?['browser'] != 'off';
 
+  /// Whether, while connected, the other ways are tried now and then so
+  /// that what is known of them stays fresh (the engine's default).
+  bool get waysCheck => (settings['ways'] as Map?)?['check'] != 'off';
+
   /// Sets how a session with a Novra server is carried, from the next
   /// connection. The engine's defaults are left unsaid.
   Future<void> setWays(String mode, int most) => _setWays(mode: mode, most: most);
@@ -564,18 +568,23 @@ class AppState extends ChangeNotifier {
   /// Sets whether the ways that can use Chrome's network stack do.
   Future<void> setBrowser(bool browser) => _setWays(browser: browser);
 
-  Future<void> _setWays({String? mode, int? most, int? lanes, bool? renew, bool? browser}) async {
+  /// Sets whether the other ways are tried now and then.
+  Future<void> setCheck(bool check) => _setWays(check: check);
+
+  Future<void> _setWays({String? mode, int? most, int? lanes, bool? renew, bool? browser, bool? check}) async {
     mode ??= waysMode;
     most ??= waysMost;
     lanes ??= waysLanes;
     renew ??= waysRenew;
     browser ??= waysBrowser;
+    check ??= waysCheck;
     final ways = <String, Object?>{};
     if (mode != 'standby') ways['mode'] = mode;
     if (mode != 'one' && most > 2) ways['most'] = most.clamp(2, 4);
     if (lanes != 2) ways['lanes'] = lanes.clamp(1, 4);
     if (!renew) ways['renew'] = 'off';
     if (!browser) ways['browser'] = 'off';
+    if (!check) ways['check'] = 'off';
     if (ways.isEmpty) {
       settings.remove('ways');
     } else {

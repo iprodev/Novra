@@ -5,6 +5,7 @@ package app.iprodev.novra
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.PowerManager
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import app.iprodev.novra.engine.mobile.Host
@@ -69,6 +70,25 @@ object Engine : Host {
 
     fun networkChanged() {
         service?.networkChanged()
+    }
+
+    /**
+     * Tells the engine whether the phone saves its battery (battery saver)
+     * or its data (Data Saver, for this app): it checks no other ways
+     * meanwhile. Asked again whenever either changes.
+     */
+    fun savingChanged(context: Context) {
+        val running = service ?: return
+        running.setSaving(saving(context.applicationContext))
+    }
+
+    private fun saving(context: Context): Boolean = try {
+        val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        power.isPowerSaveMode ||
+            connectivity.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+    } catch (e: Exception) {
+        false
     }
 
     fun addListener(listener: (String) -> Unit) = listeners.add(listener)
