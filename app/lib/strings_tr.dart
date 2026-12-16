@@ -936,4 +936,44 @@ class STr extends S {
   @override
   String get steadyGuarded => "Bu ağda yollar sürekli kesiliyor: iki yol daha hazır tutuluyor, böylece bir kesinti çabuk geçer.";
 
+
+  @override
+  String get cdnTitle => 'Temiz IP\'ler';
+  @override
+  String get cdnBody => 'Bir CDN\'nin olağan adresleri engellendiğinde başka adresleri çoğu zaman açıktır. CDN üzerinden geçen yollar önce bunları dener ve yine sunucularının adını ister.';
+  @override
+  String get cdnYours => 'Adresleriniz';
+  @override
+  String get cdnNoneYet => 'Henüz yok: ağınızda çalışanları ekleyin ya da aşağıda bulun.';
+  @override
+  String get cdnAdd => 'Adres ekle';
+  @override
+  String get cdnAddHint => '104.16.0.1 ya da 172.64.0.1:2053; birden çoğu boşlukla ayrılarak';
+  @override
+  String cdnBad(String address) => '\u2066$address\u2069 bir IP adresi değil, ne tek başına ne de portla.';
+  @override
+  String get cdnFind => 'Temiz IP bul';
+  @override
+  String get cdnFindBody => 'Bu ağdan, Cloudflare\'in birkaç yüz adresine sunucunuzun adı sorulur, sonra sunucunuzun CDN yolu en hızlılardan geçirilir. Yolu taşıyanlar adreslerinize eklenir. Yaklaşık bir dakika sürer.';
+  @override
+  String get cdnStart => 'Aramayı başlat';
+  @override
+  String cdnChecking(int done, int total) => 'Yol en hızlılardan geçiriliyor: ${number('$total')} içinden ${number('$done')}.';
+  @override
+  String cdnAdded(int n) => '${number('$n')} adres yolu taşıyor; artık adreslerinizin başında.';
+  @override
+  String get cdnNoneFound => 'Bu ağdan hiçbir adres yolu taşımadı. Yeniden deneyin ya da başka aralıklarda arayın.';
+  @override
+  String get cdnRanges => 'Nerede aranacak';
+  @override
+  String get cdnRangesHint => '104.16.0.0/13 gibi aralıklar; boşsa Cloudflare\'inkiler';
+  @override
+  String get cdnServer => 'Sunucu';
+  @override
+  String get cdnNoWay => 'Sunucularınızın hiçbirinde CDN üzerinden bir yol yok.';
+  @override
+  String get cdnWorks => 'Yolu taşıyor';
+  @override
+  String cdnSummary(int n) => n == 0 ? 'Henüz yok' : '${number('$n')} adres';
+
 }

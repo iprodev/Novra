@@ -234,6 +234,44 @@ void main() {
     }
   });
 
+  testWidgets('clean IPs and a search for them, in Persian and by night in English', skip: !_shots, (tester) async {
+    for (final (language, light) in [('fa', Brightness.light), ('en', Brightness.dark)]) {
+      final (control, state) = await start(tester, language: language, light: light);
+      control.profiles.add({
+        'id': 'edge',
+        'name': 'Frankfurt',
+        'chains': ['relay > tls:whole > direct', 'relay > cdn:whole > direct'],
+      });
+      await state.refresh();
+      await state.setCdnAddresses(['104.18.32.47', '172.67.181.9:2053']);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(language == 'fa' ? 'تنظیمات' : 'Settings').last);
+      await tester.pumpAndSettle();
+      final advanced = find.text(language == 'fa' ? 'پیشرفته' : 'Advanced');
+      await tester.scrollUntilVisible(advanced, 300);
+      // Clear of the bar at the bottom.
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, -300));
+      await tester.pumpAndSettle();
+      await tester.tap(advanced.last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('clean-ips')));
+      await tester.pumpAndSettle();
+      await shot(tester, '${language}_clean_ips');
+      await state.searchCdn('edge');
+      control.cdnGoes('edge', 'checking', done: 3, total: 8, found: [
+        {'address': '104.17.92.140', 'rtt_ms': 38},
+        {'address': '188.114.97.6', 'rtt_ms': 44},
+        {'address': '104.25.11.201', 'rtt_ms': 57},
+        {'address': '172.66.40.8', 'rtt_ms': 61},
+      ]);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('found 104.17.92.140')), 300, scrollable: find.byType(Scrollable).last);
+      await tester.pumpAndSettle();
+      await shot(tester, '${language}_clean_ips_search');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('where the tunnel comes out, in Persian', skip: !_shots, (tester) async {
     final (control, state) = await start(tester);
     await connected(control, state, tester);

@@ -38,6 +38,9 @@ class FakeControl implements Control {
   /// What the last scan.start was asked with.
   Map<String, Object?>? scanAsked;
 
+  /// What the last cdn.scan was asked with.
+  Map<String, Object?>? cdnAsked;
+
   /// What the last profiles.put was asked with.
   Map<String, Object?>? putAsked;
 
@@ -309,6 +312,18 @@ class FakeControl implements Control {
         return <String, Object?>{};
       case 'scan.cancel':
         return <String, Object?>{};
+      case 'cdn.scan':
+        final id = '${params!['profile']}';
+        final profile = profiles.where((p) => p['id'] == id).firstOrNull;
+        if (profile == null) throw ControlError(ControlError.notFound, 'engine: no such profile');
+        if (!(profile['chains'] as List).any((c) => RegExp(r'> cdn[:\s]').hasMatch('$c'))) {
+          throw ControlError(ControlError.invalid, 'engine: no way of the profile goes through a CDN');
+        }
+        cdnAsked = params;
+        cdnGoes(id, 'searching', total: 400);
+        return <String, Object?>{};
+      case 'cdn.cancel':
+        return <String, Object?>{};
       case 'engine.speed':
         if (status['state'] != 'connected') throw ControlError(ControlError.busy, 'engine: not connected');
         await speedGate?.future;
@@ -493,6 +508,21 @@ class FakeControl implements Control {
 
   @override
   Future<void> openVpnSettings() async => vpnSettingsOpened = true;
+
+  /// Tells how a search of a CDN goes, as the engine would; at its end,
+  /// with keep, those that carried the way go first in the settings.
+  void cdnGoes(String profile, String state, {int done = 0, int total = 0, List<Map<String, Object?>> found = const [], String error = ''}) {
+    if (state == 'done' && cdnAsked?['keep'] == true) {
+      final had = [for (final a in (((settings['cdn'] as Map?)?['addresses'] as List?) ?? const [])) '$a'];
+      final kept = [for (final f in found) '${f['address']}'];
+      settings['cdn'] = {
+        'addresses': [...kept, for (final a in had) if (!kept.contains(a)) a],
+      };
+    }
+    emit({
+      'cdn_scan': {'profile': profile, 'chain': 0, 'state': state, 'done': done, 'total': total, 'found': found, 'error': error},
+    });
+  }
 
   /// Tells how a search goes, as the engine would.
   void searchGoes(String profile, String state, {int done = 0, int total = 0, List<Map<String, Object?>> found = const [], String error = ''}) {

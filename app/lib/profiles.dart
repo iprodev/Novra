@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr/qr.dart';
 
+import 'cdn.dart';
 import 'control.dart';
 import 'models.dart';
 import 'platform.dart';
@@ -464,6 +465,7 @@ class _ProfileTile extends StatelessWidget {
       PopupMenuItem(value: 'copy', child: Text(s.copyLink)),
       PopupMenuItem(value: 'qr', child: Text(s.showQr)),
       if (AppState.hasDnsTunnel(profile)) PopupMenuItem(value: 'search', child: Text(s.findResolvers)),
+      if (AppState.hasCdnWay(profile)) PopupMenuItem(value: 'clean', child: Text(s.cdnFind)),
       if (profile.chains.length > 1) PopupMenuItem(value: 'order', child: Text(s.orderOfWays)),
       PopupMenuItem(value: 'delete', enabled: !inUse, child: Text(s.delete)),
     ]);
@@ -484,6 +486,8 @@ class _ProfileTile extends StatelessWidget {
         await showQrDialog(context, state, profile);
       case 'search':
         await showSearchDialog(context, state, profile);
+      case 'clean':
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CdnScreen(state: state, profile: profile.id)));
       case 'order':
         await showOrderDialog(context, state, profile);
       case 'delete':

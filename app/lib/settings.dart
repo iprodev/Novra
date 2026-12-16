@@ -2,6 +2,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import 'cdn.dart';
 import 'control.dart';
 import 'dns.dart';
 import 'log.dart';
@@ -283,6 +284,18 @@ class AdvancedScreen extends StatelessWidget {
                   title: s.dnsTitle,
                   subtitle: s.dnsSummary(state.dnsResolvers.length, state.dnsMode == 'replace', state.dnsRecord),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DnsScreen(state: state))),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            Group(
+              heading: 'CDN',
+              children: [
+                GroupTile(
+                  key: const ValueKey('clean-ips'),
+                  title: s.cdnTitle,
+                  subtitle: s.cdnSummary(state.cdnAddresses.length),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CdnScreen(state: state))),
                 ),
               ],
             ),

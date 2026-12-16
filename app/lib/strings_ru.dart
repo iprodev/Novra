@@ -956,4 +956,44 @@ class SRu extends S {
   @override
   String get steadyGuarded => "В этой сети пути то и дело обрываются: ещё два держатся наготове, чтобы обрыв прошёл быстро.";
 
+
+  @override
+  String get cdnTitle => 'Чистые IP';
+  @override
+  String get cdnBody => 'Там, где обычные адреса CDN заблокированы, другие её адреса часто открыты. Пути через CDN пробуют их первыми и по-прежнему запрашивают имя своего сервера.';
+  @override
+  String get cdnYours => 'Ваши адреса';
+  @override
+  String get cdnNoneYet => 'Пока нет: добавьте те, что работают в вашей сети, или найдите их ниже.';
+  @override
+  String get cdnAdd => 'Добавить адреса';
+  @override
+  String get cdnAddHint => '104.16.0.1 или 172.64.0.1:2053; несколько — через пробел';
+  @override
+  String cdnBad(String address) => '\u2066$address\u2069 — не IP-адрес, ни сам по себе, ни с портом.';
+  @override
+  String get cdnFind => 'Найти чистые IP';
+  @override
+  String get cdnFindBody => 'Из этой сети несколько сотен адресов Cloudflare опрашиваются по имени вашего сервера, затем путь вашего сервера через CDN проверяется через самые быстрые. Те, что его проводят, добавляются к вашим адресам. Это занимает около минуты.';
+  @override
+  String get cdnStart => 'Начать поиск';
+  @override
+  String cdnChecking(int done, int total) => 'Путь проверяется через самые быстрые: ${number('$done')} из ${number('$total')}.';
+  @override
+  String cdnAdded(int n) => 'Путь проводят адресов: ${number('$n')}; теперь они первые среди ваших.';
+  @override
+  String get cdnNoneFound => 'Ни один адрес не провёл путь из этой сети. Попробуйте ещё раз или поищите в других диапазонах.';
+  @override
+  String get cdnRanges => 'Где искать';
+  @override
+  String get cdnRangesHint => 'Диапазоны вроде 104.16.0.0/13; если пусто — Cloudflare';
+  @override
+  String get cdnServer => 'Сервер';
+  @override
+  String get cdnNoWay => 'Ни у одного из ваших серверов нет пути через CDN.';
+  @override
+  String get cdnWorks => 'Проводит путь';
+  @override
+  String cdnSummary(int n) => n == 0 ? 'Пока нет' : 'Адресов: ${number('$n')}';
+
 }

@@ -933,4 +933,44 @@ class SAr extends S {
   @override
   String get steadyGuarded => "الطرق تنقطع باستمرار على هذه الشبكة: يُبقى طريقان آخران جاهزين، فيمرّ الانقطاع سريعًا.";
 
+
+  @override
+  String get cdnTitle => 'عناوين IP النظيفة';
+  @override
+  String get cdnBody => 'حيث تُحجب عناوين شبكة CDN المعتادة، كثيرًا ما تبقى عناوين أخرى لها مفتوحة. الطرق عبر CDN تجرّب هذه أولًا، وتظل تطلب اسم خادمها.';
+  @override
+  String get cdnYours => 'عناوينك';
+  @override
+  String get cdnNoneYet => 'لا شيء بعد: أضف عناوين تعمل على شبكتك، أو ابحث عنها أدناه.';
+  @override
+  String get cdnAdd => 'إضافة عناوين';
+  @override
+  String get cdnAddHint => '104.16.0.1 أو 172.64.0.1:2053؛ وعدّة منها تفصل بينها مسافات';
+  @override
+  String cdnBad(String address) => '\u2066$address\u2069 ليس عنوان IP، لا وحده ولا مع منفذ.';
+  @override
+  String get cdnFind => 'البحث عن عناوين نظيفة';
+  @override
+  String get cdnFindBody => 'من هذه الشبكة، تُسأل بضع مئات من عناوين Cloudflare عن اسم خادمك، ثم يُمرَّر طريق CDN الخاص بخادمك عبر أسرعها. ما يحمل الطريق منها يُضاف إلى عناوينك. يستغرق ذلك نحو دقيقة.';
+  @override
+  String get cdnStart => 'ابدأ البحث';
+  @override
+  String cdnChecking(int done, int total) => 'يُمرَّر الطريق عبر أسرعها: ${number('$done')} من ${number('$total')}.';
+  @override
+  String cdnAdded(int n) => '${number('$n')} من العناوين تحمل الطريق، وهي الآن أول عناوينك.';
+  @override
+  String get cdnNoneFound => 'لم يحمل أيّ عنوان الطريق من هذه الشبكة. أعد المحاولة، أو ابحث في نطاقات أخرى.';
+  @override
+  String get cdnRanges => 'أين يُبحث';
+  @override
+  String get cdnRangesHint => 'نطاقات مثل 104.16.0.0/13؛ نطاقات Cloudflare إن تُرك فارغًا';
+  @override
+  String get cdnServer => 'الخادم';
+  @override
+  String get cdnNoWay => 'لا يملك أيّ من خوادمك طريقًا عبر CDN.';
+  @override
+  String get cdnWorks => 'يحمل الطريق';
+  @override
+  String cdnSummary(int n) => n == 0 ? 'لا شيء بعد' : '${number('$n')} من العناوين';
+
 }

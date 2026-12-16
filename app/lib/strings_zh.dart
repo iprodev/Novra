@@ -903,4 +903,44 @@ class SZh extends S {
   @override
   String get steadyGuarded => "此网络上的线路不断被切断：另有两条线路保持就绪，切断很快就能过去。";
 
+
+  @override
+  String get cdnTitle => '干净 IP';
+  @override
+  String get cdnBody => 'CDN 的常用地址被封锁时，它的其他地址往往仍可用。经 CDN 的线路会先尝试这些地址，并仍请求其服务器的名称。';
+  @override
+  String get cdnYours => '你的地址';
+  @override
+  String get cdnNoneYet => '暂无：添加在你的网络上可用的地址，或在下方查找。';
+  @override
+  String get cdnAdd => '添加地址';
+  @override
+  String get cdnAddHint => '104.16.0.1 或 172.64.0.1:2053；多个用空格分隔';
+  @override
+  String cdnBad(String address) => '\u2066$address\u2069 不是 IP 地址，无论带不带端口。';
+  @override
+  String get cdnFind => '查找干净 IP';
+  @override
+  String get cdnFindBody => '从当前网络，用你服务器的名称向 Cloudflare 的几百个地址发起请求，再让你服务器的 CDN 线路经由其中最快的几个通过。能承载线路的地址会加入你的地址。约需一分钟。';
+  @override
+  String get cdnStart => '开始查找';
+  @override
+  String cdnChecking(int done, int total) => '正在经由最快的地址测试线路：${number('$done')} / ${number('$total')}。';
+  @override
+  String cdnAdded(int n) => '${number('$n')} 个地址可承载线路，现已排在你的地址最前面。';
+  @override
+  String get cdnNoneFound => '在此网络上没有地址能承载线路。请重试，或查找其他地址段。';
+  @override
+  String get cdnRanges => '查找范围';
+  @override
+  String get cdnRangesHint => '如 104.16.0.0/13 的地址段；留空则用 Cloudflare 的';
+  @override
+  String get cdnServer => '服务器';
+  @override
+  String get cdnNoWay => '你的服务器都没有经 CDN 的线路。';
+  @override
+  String get cdnWorks => '可承载线路';
+  @override
+  String cdnSummary(int n) => n == 0 ? '暂无' : '${number('$n')} 个地址';
+
 }

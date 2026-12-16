@@ -195,6 +195,7 @@ class AppState extends ChangeNotifier {
     final link = event['link'];
     final engine = event['engine'];
     final scanJson = event['scan'];
+    final cdnJson = event['cdn_scan'];
     final shared = event['shared'];
     if (engine == 'gone') {
       // With its engine gone, nothing is connected.
@@ -215,6 +216,11 @@ class AppState extends ChangeNotifier {
       pendingLink = link;
     } else if (shared is String) {
       sharedNotice = shared;
+    } else if (cdnJson is Map) {
+      cdnSearch = CdnSearch.fromJson(cdnJson.cast<String, Object?>());
+      // What carried the way is now first among the user's addresses:
+      // the settings are read again with it.
+      if (cdnSearch!.state == 'done') refresh().catchError((Object _) {});
     } else if (scanJson is Map) {
       search = ResolverSearch.fromJson(scanJson.cast<String, Object?>());
       // What was found is now in the profile, first: its link is read
@@ -468,6 +474,51 @@ class AppState extends ChangeNotifier {
   Future<void> stopSearch() async {
     await control.call('scan.cancel');
   }
+
+  /// The search of a CDN under way, or the last one.
+  CdnSearch? cdnSearch;
+
+  /// Starts a search for addresses of a CDN that work on the network the
+  /// phone is on (clean IPs), for a profile's way through it, in [ranges]
+  /// (Cloudflare's if none). Those that carry the way go first among the
+  /// user's own ([cdnAddresses]); how it goes is [cdnSearch].
+  Future<void> searchCdn(String profile, {List<String> ranges = const []}) async {
+    cdnSearch = CdnSearch(profile: profile, state: 'searching');
+    notifyListeners();
+    try {
+      await control.call('cdn.scan', {'profile': profile, if (ranges.isNotEmpty) 'ranges': ranges, 'keep': true});
+    } catch (_) {
+      cdnSearch = null;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// Calls the search of a CDN under way off; the engine says when it has
+  /// ended.
+  Future<void> stopCdnSearch() async {
+    await control.call('cdn.cancel');
+  }
+
+  /// The user's own addresses of a CDN (clean IPs), which every way
+  /// through a CDN tries first.
+  List<String> get cdnAddresses => [for (final a in (((settings['cdn'] as Map?)?['addresses'] as List?) ?? const [])) '$a'];
+
+  /// Puts the user's own addresses of a CDN; the ways built from now on
+  /// take them. It throws what the engine refuses them with.
+  Future<void> setCdnAddresses(List<String> addresses) async {
+    if (addresses.isEmpty) {
+      settings.remove('cdn');
+    } else {
+      settings['cdn'] = {'addresses': addresses};
+    }
+    notifyListeners();
+    await _putSettings();
+  }
+
+  /// Whether a profile has a way through a CDN, whose addresses can be
+  /// looked for.
+  static bool hasCdnWay(ProfileSummary profile) => profile.chains.any((chain) => chain.any((stage) => stage.split(':').first == 'cdn'));
 
   /// Whether a profile has a DNS tunnel, for which resolvers can be
   /// looked for.

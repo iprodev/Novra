@@ -519,6 +519,68 @@ class FoundResolver {
   final int rttMs;
 }
 
+/// A search for addresses of a CDN that work where its name does not
+/// (clean IPs), for a profile's way through it, as the engine tells of it
+/// (the `cdn_scan` events of docs/control-api.md).
+class CdnSearch {
+  const CdnSearch({
+    required this.profile,
+    this.chain = 0,
+    this.state = 'searching',
+    this.done = 0,
+    this.total = 0,
+    this.found = const [],
+    this.error = '',
+  });
+
+  factory CdnSearch.fromJson(Map<String, Object?> json) => CdnSearch(
+        profile: '${json['profile'] ?? ''}',
+        chain: json['chain'] is num ? (json['chain'] as num).toInt() : 0,
+        state: '${json['state'] ?? ''}',
+        done: json['done'] is num ? (json['done'] as num).toInt() : 0,
+        total: json['total'] is num ? (json['total'] as num).toInt() : 0,
+        found: [
+          for (final f in (json['found'] is List ? json['found'] as List : const []))
+            if (f is Map) FoundAddress.fromJson(f.cast<String, Object?>()),
+        ],
+        error: '${json['error'] ?? ''}',
+      );
+
+  final String profile;
+  final int chain;
+
+  /// "searching" (the CDN's addresses are tried), "checking" (the way is
+  /// carried through the soonest), then "done", "cancelled" or "failed".
+  final String state;
+
+  /// How many of the [total] have been tried, in the state there is.
+  final int done;
+  final int total;
+
+  /// The addresses the CDN answered at, the soonest first; at the end,
+  /// those that carried the way.
+  final List<FoundAddress> found;
+  final String error;
+
+  bool get running => state == 'searching' || state == 'checking';
+}
+
+/// An address of a CDN a search found: how long the CDN took to answer
+/// there, and whether the way was carried through it.
+class FoundAddress {
+  const FoundAddress({required this.address, this.rttMs = 0, this.works = false});
+
+  factory FoundAddress.fromJson(Map<String, Object?> json) => FoundAddress(
+        address: '${json['address'] ?? ''}',
+        rttMs: json['rtt_ms'] is num ? (json['rtt_ms'] as num).toInt() : 0,
+        works: json['works'] == true,
+      );
+
+  final String address;
+  final int rttMs;
+  final bool works;
+}
+
 /// An app of the phone, which may be chosen to go through the tunnel or
 /// not.
 class PhoneApp {

@@ -961,4 +961,44 @@ class SCkb extends S {
   @override
   String get steadyGuarded => "ڕێگاکان لەسەر ئەم تۆڕە بەردەوام دەپچڕێن: دوو ڕێگای تر ئامادە ڕاگیراون، بۆ ئەوەی پچڕانێک زوو تێبپەڕێت.";
 
+
+  @override
+  String get cdnTitle => 'ئایپییە پاکەکان';
+  @override
+  String get cdnBody => 'لەو شوێنەی ناونیشانە ئاساییەکانی CDN داخراون، ناونیشانەکانی تری زۆرجار کراوەن. ڕێگاکانی ناو CDN سەرەتا ئەمانە تاقی دەکەنەوە و هەر ناوی ڕاژەکارەکەیان دەنێرن.';
+  @override
+  String get cdnYours => 'ناونیشانەکانت';
+  @override
+  String get cdnNoneYet => 'هێشتا هیچ: ئەوانەی لەسەر تۆڕەکەت کار دەکەن زیاد بکە، یان لە خوارەوە بیاندۆزەرەوە.';
+  @override
+  String get cdnAdd => 'زیادکردنی ناونیشان';
+  @override
+  String get cdnAddHint => '104.16.0.1 یان 172.64.0.1:2053؛ چەندانێک بە بۆشایی جیا بکەرەوە';
+  @override
+  String cdnBad(String address) => '\u2066$address\u2069 ناونیشانی IP نییە، نە بە تەنها و نە لەگەڵ پۆرت.';
+  @override
+  String get cdnFind => 'دۆزینەوەی ئایپیی پاک';
+  @override
+  String get cdnFindBody => 'لەم تۆڕەوە، چەند سەد ناونیشانی Cloudflare بۆ ناوی ڕاژەکارەکەت تاقی دەکرێنەوە، پاشان ڕێگای CDNی ڕاژەکارەکەت بە خێراترینەکاندا تێدەپەڕێت. ئەوانەی ڕێگاکە دەگەیەنن بۆ ناونیشانەکانت زیاد دەکرێن. نزیکەی خولەکێک دەخایەنێت.';
+  @override
+  String get cdnStart => 'دەستپێکردنی گەڕان';
+  @override
+  String cdnChecking(int done, int total) => 'ڕێگاکە بە خێراترینەکاندا تێدەپەڕێنرێت: ${number('$done')} لە ${number('$total')}.';
+  @override
+  String cdnAdded(int n) => '${number('$n')} ناونیشان ڕێگاکە دەگەیەنن و ئێستا یەکەمی ناونیشانەکانتن.';
+  @override
+  String get cdnNoneFound => 'لەم تۆڕەوە هیچ ناونیشانێک ڕێگاکەی نەگەیاند. دووبارە هەوڵ بدەرەوە، یان لە مەودای تردا بگەڕێ.';
+  @override
+  String get cdnRanges => 'لە کوێ بگەڕێت';
+  @override
+  String get cdnRangesHint => 'مەودای وەک 104.16.0.0/13؛ ئەگەر بەتاڵ بێت، هی Cloudflare';
+  @override
+  String get cdnServer => 'ڕاژەکار';
+  @override
+  String get cdnNoWay => 'هیچ یەک لە ڕاژەکارەکانت ڕێگای ناو CDNی نییە.';
+  @override
+  String get cdnWorks => 'ڕێگاکە دەگەیەنێت';
+  @override
+  String cdnSummary(int n) => n == 0 ? 'هێشتا هیچ' : '${number('$n')} ناونیشان';
+
 }

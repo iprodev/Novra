@@ -553,6 +553,27 @@ abstract class S {
   String get steadyNot;
   String get steadyGuarded;
 
+
+  String get cdnTitle;
+  String get cdnBody;
+  String get cdnYours;
+  String get cdnNoneYet;
+  String get cdnAdd;
+  String get cdnAddHint;
+  String cdnBad(String address);
+  String get cdnFind;
+  String get cdnFindBody;
+  String get cdnStart;
+  String cdnChecking(int done, int total);
+  String cdnAdded(int n);
+  String get cdnNoneFound;
+  String get cdnRanges;
+  String get cdnRangesHint;
+  String get cdnServer;
+  String get cdnNoWay;
+  String get cdnWorks;
+  String cdnSummary(int n);
+
 }
 
 /// The countries the domestic bypass offers by name, in this order: where
@@ -1575,6 +1596,46 @@ class SEn extends S {
   @override
   String get steadyGuarded => "Ways keep being cut off on this network: two more are kept ready, so a cut passes quickly.";
 
+
+  @override
+  String get cdnTitle => 'Clean IPs';
+  @override
+  String get cdnBody => 'Where a CDN\'s usual addresses are blocked, others of its often are not. Ways through a CDN try these first, and still ask for their server\'s name.';
+  @override
+  String get cdnYours => 'Your addresses';
+  @override
+  String get cdnNoneYet => 'None yet: add some that work on your network, or find them below.';
+  @override
+  String get cdnAdd => 'Add addresses';
+  @override
+  String get cdnAddHint => '104.16.0.1 or 172.64.0.1:2053; several with spaces between';
+  @override
+  String cdnBad(String address) => '\u2066$address\u2069 is not an IP address, alone or with a port.';
+  @override
+  String get cdnFind => 'Find clean IPs';
+  @override
+  String get cdnFindBody => 'From this network, a few hundred of Cloudflare\'s addresses are asked for your server\'s name, then your server\'s CDN way is carried through the fastest. Those that carry it are added to your addresses. It takes about a minute.';
+  @override
+  String get cdnStart => 'Start the search';
+  @override
+  String cdnChecking(int done, int total) => 'Carrying the way through the fastest: ${number('$done')} of ${number('$total')}.';
+  @override
+  String cdnAdded(int n) => n == 1 ? 'One address carries the way; it is now first among yours.' : '${number('$n')} addresses carry the way; they are now first among yours.';
+  @override
+  String get cdnNoneFound => 'No address carried the way from this network. Try again, or search other ranges.';
+  @override
+  String get cdnRanges => 'Where to search';
+  @override
+  String get cdnRangesHint => 'Ranges such as 104.16.0.0/13; Cloudflare\'s if empty';
+  @override
+  String get cdnServer => 'Server';
+  @override
+  String get cdnNoWay => 'None of your servers has a way through a CDN.';
+  @override
+  String get cdnWorks => 'Carries the way';
+  @override
+  String cdnSummary(int n) => n == 0 ? 'None yet' : n == 1 ? 'One address' : '${number('$n')} addresses';
+
 }
 
 class SFa extends S {
@@ -2486,5 +2547,45 @@ class SFa extends S {
   String get steadyNot => 'راه‌های این سرور روی این شبکه نمی‌مانند: هر کدام چند ثانیه پس از وصل شدن قطع می‌شود. شاید شبکه آدرس سرور را مختل کرده باشد.';
   @override
   String get steadyGuarded => "روی این شبکه راه‌ها مدام قطع می‌شوند: دو راه دیگر آماده نگه داشته شده تا قطعی زود رد شود.";
+
+
+  @override
+  String get cdnTitle => 'آی‌پی‌های تمیز';
+  @override
+  String get cdnBody => 'جایی که آدرس‌های معمول CDN بسته است، آدرس‌های دیگرش اغلب باز است. راه‌هایی که از CDN می‌گذرند اول این‌ها را امتحان می‌کنند و همچنان نام سرورشان را می‌فرستند.';
+  @override
+  String get cdnYours => 'آدرس‌های شما';
+  @override
+  String get cdnNoneYet => 'هنوز هیچ؛ آدرس‌هایی را که روی شبکه‌تان کار می‌کنند اضافه کنید، یا پایین پیدایشان کنید.';
+  @override
+  String get cdnAdd => 'افزودن آدرس';
+  @override
+  String get cdnAddHint => '104.16.0.1 یا 172.64.0.1:2053؛ چندتا را با فاصله جدا کنید';
+  @override
+  String cdnBad(String address) => '\u2066$address\u2069 آدرس IP نیست، نه تنها و نه با پورت.';
+  @override
+  String get cdnFind => 'پیدا کردن آی‌پی تمیز';
+  @override
+  String get cdnFindBody => 'از همین شبکه، چند صد آدرس کلودفلر برای نام سرور شما امتحان می‌شوند، بعد راه CDN سرورتان از سریع‌ترین‌ها رد می‌شود. آن‌هایی که راه را می‌رسانند به آدرس‌های شما اضافه می‌شوند. حدود یک دقیقه طول می‌کشد.';
+  @override
+  String get cdnStart => 'شروع جست‌وجو';
+  @override
+  String cdnChecking(int done, int total) => 'در حال رد کردن راه از سریع‌ترین‌ها: ${number('$done')} از ${number('$total')}.';
+  @override
+  String cdnAdded(int n) => '${number('$n')} آدرس راه را می‌رساند و حالا اول آدرس‌های شماست.';
+  @override
+  String get cdnNoneFound => 'از این شبکه هیچ آدرسی راه را نرساند. دوباره امتحان کنید، یا محدوده‌های دیگری را بگردید.';
+  @override
+  String get cdnRanges => 'کجا جست‌وجو شود';
+  @override
+  String get cdnRangesHint => 'محدوده‌هایی مثل 104.16.0.0/13؛ اگر خالی باشد، محدوده‌های کلودفلر';
+  @override
+  String get cdnServer => 'سرور';
+  @override
+  String get cdnNoWay => 'هیچ‌کدام از سرورهای شما راهی از CDN ندارد.';
+  @override
+  String get cdnWorks => 'راه را می‌رساند';
+  @override
+  String cdnSummary(int n) => n == 0 ? 'هنوز هیچ' : '${number('$n')} آدرس';
 
 }
