@@ -575,6 +575,37 @@ void main() {
     expect(state.profiles.first.chains.length, 3);
     // Two ways are on, of three.
     expect(find.text('۲ راه'), findsOneWidget);
+
+    // Ping, at the bottom: every way that is on as the screen has them,
+    // saved or not, each on its own; each one's answer beside it.
+    control.wayPingAnswers[1] = {'reason': 'timeout'};
+    await tester.longPress(find.byType(GroupTile).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('راه‌ها'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('on-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('on-0')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('ping-ways')));
+    await tester.pumpAndSettle();
+    expect(control.pingAsked!['only'], [0, 1, 2]);
+    expect(control.pingAsked!['ways'], isTrue);
+    expect(find.descendant(of: find.byKey(const ValueKey('ping-0')), matching: find.text('120 ms')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('ping-1')), matching: find.text('بی‌پاسخ')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('ping-2')), matching: find.text('120 ms')), findsOneWidget);
+    // A way turned off shows no answer, and is not pinged the next time.
+    await tester.ensureVisible(find.byKey(const ValueKey('on-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('on-1')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('ping-1')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('ping-ways')));
+    await tester.pumpAndSettle();
+    expect(control.pingAsked!['only'], [0, 2]);
+    await tester.tap(find.text('انصراف'));
+    await tester.pumpAndSettle();
+    expect(state.profiles.first.off, {0});
   });
 
   testWidgets('what the server says of the account shows, and why it turned the user away', (tester) async {

@@ -887,6 +887,22 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Times each of [ways] of a profile on its own, on or off, as the ways
+  /// screen has them: how each did, by its index in the profile's order.
+  Future<Map<int, WayPing>> pingWays(String id, List<int> ways) async {
+    final result = await control.call('profiles.ping', {
+      'ids': [id],
+      if (pingUrl.isNotEmpty) 'url': pingUrl,
+      'timeout_ms': pingSeconds * 1000,
+      'ways': true,
+      'only': ways,
+    });
+    final list = result as List? ?? const [];
+    if (list.isEmpty) return {};
+    final r = PingResult.fromJson((list.first as Map).cast<String, Object?>());
+    return {for (final w in r.ways) w.way: w};
+  }
+
   /// The profiles the last ping found no answer through, in time.
   List<String> get timedOut => [
         for (final p in profiles)

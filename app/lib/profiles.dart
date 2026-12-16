@@ -543,10 +543,7 @@ class _Ping extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = S.of(context);
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final signal = Signal.of(context);
     if (state.pinging.contains(id)) {
       return const Padding(
         padding: EdgeInsetsDirectional.only(start: 8, end: 4),
@@ -555,13 +552,7 @@ class _Ping extends StatelessWidget {
     }
     final r = state.pings[id];
     if (r == null) return const SizedBox.shrink();
-    final (text, color) = switch (r.reason) {
-      _ when r.answered => (s.milliseconds(r.ms), signal.connectedText),
-      'timeout' => (s.pingTimeout, scheme.error),
-      'in_use' => (s.pingInUse, scheme.onSurfaceVariant),
-      'no_way' => (s.pingNoWay, scheme.onSurfaceVariant),
-      _ => (s.pingFailed, scheme.error),
-    };
+    final (text, color) = pingLook(context, r.ms, r.reason);
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: 8),
       child: Tooltip(
@@ -574,6 +565,20 @@ class _Ping extends StatelessWidget {
       ),
     );
   }
+}
+
+/// How a ping is said: the time it took, green; or why there was no
+/// answer, red, or grey where it was not to be tried.
+(String, Color) pingLook(BuildContext context, int ms, String reason) {
+  final s = S.of(context);
+  final scheme = Theme.of(context).colorScheme;
+  return switch (reason) {
+    _ when ms > 0 => (s.milliseconds(ms), Signal.of(context).connectedText),
+    'timeout' => (s.pingTimeout, scheme.error),
+    'in_use' => (s.pingInUse, scheme.onSurfaceVariant),
+    'no_way' => (s.pingNoWay, scheme.onSurfaceVariant),
+    _ => (s.pingFailed, scheme.error),
+  };
 }
 
 /// Asks for a link and stores its profile. The clipboard's link, if it
@@ -972,6 +977,27 @@ class _OrderDialogState extends State<_OrderDialog> {
   bool _saving = false;
   String? _error;
 
+  // The ways being pinged, and what the last ping found of each.
+  Set<int> _pinging = {};
+  Map<int, WayPing> _pings = {};
+
+  // Pings every way that is on, as the screen has them, each on its own.
+  Future<void> _ping() async {
+    final ways = [for (final c in _order) if (!_off.contains(c)) c];
+    setState(() {
+      _pinging = ways.toSet();
+      _error = null;
+    });
+    try {
+      final found = await widget.state.pingWays(widget.profile.id, ways);
+      if (mounted) setState(() => _pings = {..._pings, ...found});
+    } on ControlError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _pinging = {});
+    }
+  }
+
   // A way dragged from one place to another.
   void _move(int from, int to) => setState(() => _order.insert(to, _order.removeAt(from)));
 
@@ -1041,6 +1067,8 @@ class _OrderDialogState extends State<_OrderDialog> {
                               on: !_off.contains(_order[k]),
                               enabled: !_saving,
                               onTap: () => _toggle(_order[k]),
+                              pinging: _pinging.contains(_order[k]),
+                              ping: _pings[_order[k]],
                             ),
                         ],
                       ),
@@ -1052,8 +1080,15 @@ class _OrderDialogState extends State<_OrderDialog> {
               ),
               const SizedBox(height: 8),
               Row(
-                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
+                  // Every way that is on, tried on its own.
+                  TextButton.icon(
+                    key: const ValueKey('ping-ways'),
+                    onPressed: allOff || _saving || _pinging.isNotEmpty ? null : _ping,
+                    icon: const Icon(Icons.speed, size: 20),
+                    label: Text(s.ping),
+                  ),
+                  const Spacer(),
                   TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: Text(s.cancel)),
                   TextButton(onPressed: !changed || allOff || _saving ? null : _save, child: Text(s.save)),
                 ],
@@ -1077,6 +1112,8 @@ class _WayRow extends StatelessWidget {
     required this.on,
     required this.enabled,
     required this.onTap,
+    this.pinging = false,
+    this.ping,
   });
 
   final int chain;
@@ -1085,6 +1122,10 @@ class _WayRow extends StatelessWidget {
   final bool on;
   final bool enabled;
   final VoidCallback onTap;
+
+  /// Whether the way is being pinged, and what its last ping found.
+  final bool pinging;
+  final WayPing? ping;
 
   @override
   Widget build(BuildContext context) {
@@ -1129,6 +1170,24 @@ class _WayRow extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (on && pinging)
+                        const Padding(
+                          padding: EdgeInsetsDirectional.only(start: 8),
+                          child: SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                        )
+                      else if (on && ping != null)
+                        Builder(builder: (context) {
+                          final (text, color) = pingLook(context, ping!.ms, ping!.reason);
+                          return Padding(
+                            key: ValueKey('ping-$chain'),
+                            padding: const EdgeInsetsDirectional.only(start: 8),
+                            child: Text(
+                              text,
+                              textDirection: ping!.answered ? TextDirection.ltr : null,
+                              style: theme.textTheme.labelMedium?.copyWith(color: color, fontFeatures: const [FontFeature.tabularFigures()]),
+                            ),
+                          );
+                        }),
                       const SizedBox(width: 8),
                       if (on)
                         Icon(Icons.check_circle, color: scheme.primary, size: 22)

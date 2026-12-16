@@ -143,7 +143,7 @@ void main() {
 
   testWidgets('the ways of a server, in Persian and by night in English', skip: !_shots, (tester) async {
     for (final (language, light, ways, name) in [('fa', Brightness.light, 'راه‌ها', 'fa_ways'), ('en', Brightness.dark, 'Ways', 'en_ways_dark')]) {
-      await start(tester, language: language, light: light);
+      final (control, _) = await start(tester, language: language, light: light);
       await tester.tap(find.text(language == 'fa' ? 'سرورها' : 'Servers'));
       await tester.pumpAndSettle();
       await tester.longPress(find.byType(GroupTile).last);
@@ -151,6 +151,12 @@ void main() {
       await tester.tap(find.text(ways));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('on-1')));
+      await tester.pumpAndSettle();
+      // Pinged: one answered soon, one not at all.
+      control.wayPingAnswers
+        ..[0] = {'ms': 342}
+        ..[2] = {'reason': 'timeout'};
+      await tester.tap(find.byKey(const ValueKey('ping-ways')));
       await tester.pumpAndSettle();
       await shot(tester, name);
       await tester.pumpWidget(const SizedBox());

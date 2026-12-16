@@ -54,6 +54,10 @@ class FakeControl implements Control {
   /// What profiles.ping answers for a profile, where not 120 ms.
   final pingAnswers = <String, Map<String, Object?>>{};
 
+  /// What profiles.ping with ways answers for a way, by its index, where
+  /// not 120 ms.
+  final wayPingAnswers = <int, Map<String, Object?>>{};
+
   /// What the phone saves, and what file it opens; its addresses; whether
   /// its VPN settings were opened.
   final saved = <String, String>{};
@@ -186,8 +190,16 @@ class FakeControl implements Control {
         return null;
       case 'profiles.ping':
         pingAsked = params;
+        if (params!['only'] is List) {
+          final ways = [
+            for (final w in params['only'] as List) {'way': w, ...?wayPingAnswers[w], if (!wayPingAnswers.containsKey(w)) 'ms': 120},
+          ];
+          return [
+            {'id': (params['ids'] as List).single, 'ms': 120, 'way': (params['only'] as List).first, 'ways': ways},
+          ];
+        }
         return [
-          for (final id in (params!['ids'] as List? ?? [for (final p in profiles) p['id']]))
+          for (final id in (params['ids'] as List? ?? [for (final p in profiles) p['id']]))
             pingAnswers[id] ?? {'id': id, 'ms': 120, if (params['ways'] == true) 'way': 0},
         ];
       case 'engine.address':

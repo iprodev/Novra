@@ -308,7 +308,7 @@ class SubscriptionGroup {
 /// milliseconds, or why it did not answer (timeout, in_use, no_way,
 /// other).
 class PingResult {
-  const PingResult({required this.id, this.ms = 0, this.reason = '', this.error = '', this.way});
+  const PingResult({required this.id, this.ms = 0, this.reason = '', this.error = '', this.way, this.ways = const []});
 
   factory PingResult.fromJson(Map<String, Object?> json) => PingResult(
         id: '${json['id'] ?? ''}',
@@ -316,6 +316,10 @@ class PingResult {
         reason: '${json['reason'] ?? ''}',
         error: '${json['error'] ?? ''}',
         way: json['way'] is num ? (json['way'] as num).toInt() : null,
+        ways: [
+          for (final w in (json['ways'] is List ? json['ways'] as List : const []))
+            if (w is Map) WayPing.fromJson(w.cast<String, Object?>()),
+        ],
       );
 
   final String id;
@@ -326,6 +330,27 @@ class PingResult {
   /// Where each way was timed: the index of the way that answered
   /// soonest, which [ms] is of.
   final int? way;
+
+  /// Where each way was timed: how each did.
+  final List<WayPing> ways;
+
+  bool get answered => ms > 0;
+}
+
+/// How soon one way of a profile answered, by its index in the profile's
+/// order; or, in a word, why it did not.
+class WayPing {
+  const WayPing({required this.way, this.ms = 0, this.reason = ''});
+
+  factory WayPing.fromJson(Map<String, Object?> json) => WayPing(
+        way: EngineStatus._int(json['way']),
+        ms: EngineStatus._int(json['ms']),
+        reason: '${json['reason'] ?? ''}',
+      );
+
+  final int way;
+  final int ms;
+  final String reason;
 
   bool get answered => ms > 0;
 }
