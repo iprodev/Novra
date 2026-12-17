@@ -237,6 +237,8 @@ class Subscription {
     this.title = '',
     this.name = '',
     this.customer = '',
+    this.support = '',
+    this.announce = '',
     this.hours = 0,
     this.everyHours = 0,
   });
@@ -251,6 +253,8 @@ class Subscription {
         title: '${json['title'] ?? ''}',
         name: '${json['name'] ?? ''}',
         customer: '${json['customer'] ?? ''}',
+        support: '${json['support'] ?? ''}',
+        announce: '${json['announce'] ?? ''}',
         hours: EngineStatus._int(json['hours']),
         everyHours: json['every_h'] is num ? (json['every_h'] as num).toDouble() : 0,
       );
@@ -273,6 +277,11 @@ class Subscription {
 
   /// Whose account it is, as the panel says.
   final String customer;
+
+  /// Where its users are helped (an https, tg or mailto address), and what
+  /// the page has to tell them, as the panel says.
+  final String support;
+  final String announce;
 
   /// How often the user asked it to be fetched again: 0 as the page asks,
   /// -1 never by itself, else every so many hours.

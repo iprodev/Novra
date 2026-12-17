@@ -13,6 +13,16 @@ import 'package:novra/strings_zh.dart';
 void main() {
   const languages = <String, S>{'en': SEn(), 'fa': SFa(), 'zh': SZh(), 'ru': SRu(), 'tr': STr(), 'ar': SAr(), 'ckb': SCkb()};
 
+  test('every language says why the server turned the user away, a blocked device included', () {
+    for (final MapEntry(key: code, value: s) in languages.entries) {
+      final other = s.refusal('something new');
+      for (final reason in ['expired', 'used_up', 'disabled', 'too_many_devices', 'device_blocked']) {
+        expect(s.refusal(reason), isNot(other), reason: '$code: $reason');
+      }
+      expect(s.support, isNotEmpty, reason: code);
+    }
+  });
+
   test('every language has a name for each country offered, and each stage', () {
     for (final MapEntry(key: code, value: s) in languages.entries) {
       for (final country in countries) {

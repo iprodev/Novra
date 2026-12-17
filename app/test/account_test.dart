@@ -52,6 +52,20 @@ void main() {
     expect(s.withCountsOf(const EngineStatus()).account!.name, 'hemn');
   });
 
+  test('what a panel tells its customers comes with the subscription', () {
+    final p = ProfileSummary.fromJson({
+      'id': 'novra-c1',
+      'name': 'ali',
+      'subscription': {'url': 'https://panel.example/sub/x', 'customer': 'ali', 'support': 'https://t.me/help_desk', 'announce': 'Maintenance tonight.\nThanks!'},
+    });
+    expect(p.page!.support, 'https://t.me/help_desk');
+    expect(p.page!.announce, 'Maintenance tonight.\nThanks!');
+    final none = ProfileSummary.fromJson({'id': 'a', 'subscription': {'url': 'https://x/'}});
+    expect(none.page!.support, isEmpty);
+    expect(none.page!.announce, isEmpty);
+    expect(EngineStatus.fromJson({'state': 'failed', 'refusal': 'device_blocked'}).refusal, 'device_blocked');
+  });
+
   test('the ways turned off are read from the engine list, and a way is named by what it is', () {
     final list = (engineAnswers['profiles.list, a way off'] as List).cast<Map>();
     final off = ProfileSummary.fromJson(list.last.cast<String, Object?>());

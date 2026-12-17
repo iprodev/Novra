@@ -122,6 +122,7 @@ class STr extends S {
     'used_up' => 'Bu aboneliğin trafiği bitti. Bağlantıyı size veren kişiden daha fazlasını isteyin.',
     'disabled' => 'Bu abonelik kapatıldı. Bağlantıyı size veren kişiye sorun.',
     'too_many_devices' => 'Bu aboneliğin izin verdiği kadar cihaz zaten bağlı. Birinin bağlantısını kesin ya da bağlantıyı size veren kişiden daha fazlasını isteyin.',
+    'device_blocked' => 'Bu cihaz bu abonelik için engellendi. Bağlantıyı size veren kişiye sorun.',
     _ => 'Sunucu bu aboneliği içeri almadı.',
   };
   @override
@@ -975,5 +976,9 @@ class STr extends S {
   String get cdnWorks => 'Yolu taşıyor';
   @override
   String cdnSummary(int n) => n == 0 ? 'Henüz yok' : '${number('$n')} adres';
+
+
+  @override
+  String get support => 'Destek';
 
 }

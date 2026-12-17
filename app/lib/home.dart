@@ -106,6 +106,7 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             ),
+            if (state.chosenProfile?.page case final page? when page.announce.isNotEmpty || page.support.isNotEmpty) _Notice(page: page, state: state),
             if (connected)
               Padding(
                 padding: const EdgeInsets.fromLTRB(32, 0, 32, 8),
@@ -423,6 +424,57 @@ Future<void> chooseServer(BuildContext context, AppState state, VoidCallback onS
         );
       },
     );
+
+/// What whoever gave the subscription tells its users, and where they are
+/// helped.
+class _Notice extends StatelessWidget {
+  const _Notice({required this.page, required this.state});
+
+  final Subscription page;
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    return Padding(
+      key: const ValueKey('notice'),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (page.announce.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8, bottom: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.campaign_outlined, size: 20, color: theme.colorScheme.primary),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(page.announce, style: theme.textTheme.bodyMedium)),
+                    ],
+                  ),
+                ),
+              if (page.support.isNotEmpty)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton.icon(
+                    onPressed: () => state.control.openUrl(page.support),
+                    icon: const Icon(Icons.support_agent, size: 20),
+                    label: Text(s.support),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// What the server says of the user's account: what is left, and until
 /// when.

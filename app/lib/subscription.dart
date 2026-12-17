@@ -153,6 +153,19 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             style: theme.textTheme.bodySmall,
           ),
         ],
+        if (page.announce.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(page.announce, style: theme.textTheme.bodyMedium),
+        ],
+        if (page.support.isNotEmpty)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: () => widget.state.control.openUrl(page.support),
+              icon: const Icon(Icons.support_agent, size: 20),
+              label: Text(s.support),
+            ),
+          ),
         const SizedBox(height: 20),
         Group(
           heading: s.autoUpdate,

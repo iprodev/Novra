@@ -115,6 +115,7 @@ class SZh extends S {
     'used_up' => '这个订阅的流量已经用完。请联系给你链接的人增加流量。',
     'disabled' => '这个订阅已被关闭。请联系给你链接的人。',
     'too_many_devices' => '已连接的设备数已达到这个订阅允许的上限。请断开一台，或向给你链接的人申请更多。',
+    'device_blocked' => '这台设备已被此订阅阻止。请联系给你链接的人。',
     _ => '服务器拒绝了这个订阅。',
   };
   @override
@@ -942,5 +943,9 @@ class SZh extends S {
   String get cdnWorks => '可承载线路';
   @override
   String cdnSummary(int n) => n == 0 ? '暂无' : '${number('$n')} 个地址';
+
+
+  @override
+  String get support => '获取帮助';
 
 }

@@ -34,6 +34,15 @@ object Engine : Host {
     fun start(context: Context): Service {
         service?.let { return it }
         app = context.applicationContext
+        // What the engine calls itself when it fetches a subscription: the
+        // app and its version, for a panel to see which app its customers
+        // use.
+        val version = try {
+            app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+        Mobile.setAgent("Novra/${version.ifEmpty { "dev" }} (android ${android.os.Build.VERSION.RELEASE})")
         val started = Mobile.start(File(app.filesDir, "novra").absolutePath, this)
         service = started
         // Chrome's network stack, for the ways that can use it, and the

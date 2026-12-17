@@ -574,6 +574,9 @@ abstract class S {
   String get cdnWorks;
   String cdnSummary(int n);
 
+
+  String get support;
+
 }
 
 /// The countries the domestic bypass offers by name, in this order: where
@@ -786,6 +789,7 @@ class SEn extends S {
         'used_up' => 'The traffic of this subscription is used up. Ask whoever gave you the link for more.',
         'disabled' => 'This subscription has been turned off. Ask whoever gave you the link.',
         'too_many_devices' => 'As many devices as this subscription allows are connected already. Disconnect one, or ask whoever gave you the link for more.',
+        'device_blocked' => 'This device has been blocked for this subscription. Ask whoever gave you the link.',
         _ => 'The server would not let this subscription in.',
       };
   @override
@@ -1636,6 +1640,10 @@ class SEn extends S {
   @override
   String cdnSummary(int n) => n == 0 ? 'None yet' : n == 1 ? 'One address' : '${number('$n')} addresses';
 
+
+  @override
+  String get support => 'Get help';
+
 }
 
 class SFa extends S {
@@ -1712,6 +1720,7 @@ class SFa extends S {
         'used_up' => 'حجم این اشتراک تمام شده است. از کسی که لینک را به تو داده بخواه حجم بیشتری بدهد.',
         'disabled' => 'این اشتراک خاموش شده است. با کسی که لینک را به تو داده تماس بگیر.',
         'too_many_devices' => 'به اندازه‌ای که این اشتراک اجازه می‌دهد دستگاه وصل است. یکی را قطع کن، یا از کسی که لینک را به تو داده بیشتر بخواه.',
+        'device_blocked' => 'این دستگاه برای این اشتراک مسدود شده است. با کسی که لینک را به تو داده تماس بگیر.',
         _ => 'سرور این اشتراک را راه نداد.',
       };
   @override
@@ -2587,5 +2596,9 @@ class SFa extends S {
   String get cdnWorks => 'راه را می‌رساند';
   @override
   String cdnSummary(int n) => n == 0 ? 'هنوز هیچ' : '${number('$n')} آدرس';
+
+
+  @override
+  String get support => 'پشتیبانی';
 
 }
