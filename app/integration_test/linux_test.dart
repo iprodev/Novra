@@ -53,6 +53,9 @@ void main() {
     await tester.tap(find.text('Details and speed test'));
     await until(tester, find.textContaining('Connected over'));
     await until(tester, find.textContaining(RegExp(r'Received [1-9]')));
+    // The sheet may be taller than the window: its button is scrolled to.
+    await tester.ensureVisible(find.text('Close'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 
