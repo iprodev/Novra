@@ -662,6 +662,8 @@ const _formsEn = {
   'whole': 'handshake whole',
   'pieces': 'handshake in pieces',
   'sni': 'name in tiny pieces',
+  'stun': 'a STUN request first',
+  'dns': 'a DNS query first',
   'plain': 'without TLS',
   'relay': 'through a relay',
 };
@@ -690,6 +692,8 @@ const _formsFa = {
   'whole': 'دست‌دادن یکجا',
   'pieces': 'دست‌دادن تکه‌تکه',
   'sni': 'نام در تکه‌های ریز',
+  'stun': 'اول یک درخواست STUN',
+  'dns': 'اول یک پرسش DNS',
   'plain': 'بدون TLS',
   'relay': 'از راه رله',
 };

@@ -29,6 +29,8 @@ const _forms = {
   'whole': 'el sıkışma tek parça',
   'pieces': 'el sıkışma parça parça',
   'sni': 'ad küçük parçalarda',
+  'stun': 'önce bir STUN isteği',
+  'dns': 'önce bir DNS sorgusu',
   'plain': 'TLS\'siz',
   'relay': 'bir aktarıcı üzerinden',
 };
