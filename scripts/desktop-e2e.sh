@@ -103,7 +103,9 @@ done
 pids+=($!)
 link=$("$WORK/novra-server$exe" link -zone t.example -key "$WORK/key" -resolver 127.0.0.1:5399 -name CI)
 "$novra" profile add "$link"
-"$novra" settings set health.targets 1.1.1.1:443
+# The check that a way carries asks the server's own port: on this machine
+# the server's own traffic to the internet would go into the device.
+"$novra" settings set health.targets 127.0.0.1:5399
 # 1.0.0.1 answers http with a redirect; the rules refuse it.
 "$novra" settings set routing.rules '[{"ip":["1.0.0.1"],"action":"block"}]'
 
