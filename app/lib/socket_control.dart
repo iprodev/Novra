@@ -172,6 +172,15 @@ class SocketControl implements Control {
       final ps = "\$p = Start-Process -FilePath '${engine.replaceAll("'", "''")}' -ArgumentList 'install' "
           "-Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit \$p.ExitCode";
       r = await Process.run('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps]);
+    } else if (Platform.environment['APPIMAGE'] != null) {
+      // Root may not read inside the AppImage's own mount: a copy in the
+      // user's cache is what installs itself.
+      final env = Platform.environment;
+      final copy = File('${env['XDG_CACHE_HOME'] ?? '${env['HOME'] ?? '/tmp'}/.cache'}/novra/novrad');
+      await copy.parent.create(recursive: true);
+      await File(engine).copy(copy.path);
+      await Process.run('chmod', ['0755', copy.path]);
+      r = await Process.run('pkexec', [copy.path, 'install']);
     } else {
       throw ControlError(ControlError.noEngine, 'On Linux the engine comes with its package.');
     }

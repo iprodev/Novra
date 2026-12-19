@@ -50,7 +50,18 @@ if [ ! -x "$dest/bin/flutter" ]; then
 		fetch_zip "$BASE/macos/flutter_macos_arm64_${VERSION}-stable.zip" "$MACOS_ARM64_SHA256" >&2
 		;;
 	MINGW* | MSYS*)
-		fetch_zip "$BASE/windows/flutter_windows_${VERSION}-stable.zip" "$WINDOWS_SHA256" >&2
+		if [ "${PROCESSOR_ARCHITECTURE:-}" = ARM64 ]; then
+			# Flutter's archive for Windows is for Intel/AMD: on Arm, its
+			# repository at the version's tag, which fetches the Dart for Arm.
+			git -c core.longpaths=true clone -q --depth 1 --branch "$VERSION" https://github.com/flutter/flutter.git "$dest" >&2
+			at=$(git -C "$dest" rev-parse HEAD)
+			if [ "$at" != "$REVISION" ]; then
+				echo "Flutter's tag $VERSION is $at, not $REVISION" >&2
+				exit 1
+			fi
+		else
+			fetch_zip "$BASE/windows/flutter_windows_${VERSION}-stable.zip" "$WINDOWS_SHA256" >&2
+		fi
 		;;
 	*-x86_64)
 		archive=$(mktemp)

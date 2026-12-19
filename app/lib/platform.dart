@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -18,11 +19,17 @@ bool systemProxyHere = !kIsWeb && (Platform.isMacOS || Platform.isWindows);
 String desktopFile = kIsWeb
     ? ''
     : Platform.isWindows
-        ? 'Novra-windows-x64-setup.exe'
+        ? (Abi.current() == Abi.windowsArm64 ? 'Novra-windows-arm64-setup.exe' : 'Novra-windows-x64-setup.exe')
         : Platform.isMacOS
             ? 'Novra-macos-universal.dmg'
-            : '';
+            : _appImage
+                ? (Abi.current() == Abi.linuxArm64 ? 'Novra-linux-arm64.AppImage' : 'Novra-linux-x64.AppImage')
+                : '';
+
+/// Whether the app runs from an AppImage, which carries its engine.
+bool get _appImage => !kIsWeb && Platform.isLinux && (Platform.environment['APPIMAGE'] ?? '').isNotEmpty;
 
 /// Whether the app installs its engine itself (novrad install), asking for
-/// the computer's password: macOS and Windows. On Linux a package does.
-bool installsEngine = !kIsWeb && (Platform.isMacOS || Platform.isWindows);
+/// the computer's password: macOS, Windows, and Linux from the AppImage. A
+/// package installs it otherwise.
+bool installsEngine = !kIsWeb && (Platform.isMacOS || Platform.isWindows || _appImage);

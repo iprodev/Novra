@@ -5,7 +5,7 @@
 ; the tunnel device. scripts/windows-release.sh builds what it packs and
 ; runs it:
 ;
-;   iscc /DVersion=1.2.3 /DSource=<the files> /DOutput=<where> novra.iss
+;   iscc /DVersion=1.2.3 /DArch=x64|arm64 /DSource=<the files> /DOutput=<where> novra.iss
 ;
 ; It is not signed: Windows says so before it runs ("More info", then
 ; "Run anyway").
@@ -18,6 +18,9 @@
 #endif
 #ifndef Output
   #define Output "."
+#endif
+#ifndef Arch
+  #define Arch "x64"
 #endif
 
 [Setup]
@@ -33,12 +36,17 @@ VersionInfoVersion={#Version}
 DefaultDirName={autopf}\Novra
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
+#if Arch == "arm64"
+ArchitecturesAllowed=arm64
+ArchitecturesInstallIn64BitMode=arm64
+#else
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+#endif
 ; Windows 10 1809 or later: the control socket and Wintun need it.
 MinVersion=10.0.17763
 OutputDir={#Output}
-OutputBaseFilename=Novra-windows-x64-setup
+OutputBaseFilename=Novra-windows-{#Arch}-setup
 SetupIconFile={#SourcePath}\..\..\app\windows\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\Novra.exe
 UninstallDisplayName=Novra
