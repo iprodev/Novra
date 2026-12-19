@@ -1336,10 +1336,10 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('steadiness')), findsNothing);
     expect(find.byKey(const ValueKey('guarded')), findsNothing);
-    // Ways kept being lost: two more kept ready, and said so.
+    // Ways kept being lost: no extra way is made, and said so.
     control.setState('connected', chain: 'relay > cdn:whole > direct', guarded: true);
     await tester.pump();
-    expect(find.textContaining('دو راه دیگر آماده نگه داشته شده'), findsOneWidget);
+    expect(find.textContaining('تا شبکه آرام شود، راه اضافه‌ای ساخته نمی‌شود'), findsOneWidget);
     control.setState('connected', chain: 'relay > cdn:whole > direct', steadiness: 'moved');
     await tester.pump();
     expect(find.textContaining('راه دیگری اتصال را نگه داشته است'), findsOneWidget);
