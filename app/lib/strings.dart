@@ -427,6 +427,9 @@ abstract class S {
   String get pingInUse;
   String get pingNoWay;
   String get pingFailed;
+
+  /// A way not timed: another of its kind at its address was, in its place.
+  String get pingSameKind;
   String get sortBy;
   String get sortAdded;
   String get sortName;
@@ -1375,6 +1378,8 @@ class SEn extends S {
   @override
   String get pingFailed => 'failed';
   @override
+  String get pingSameKind => 'same kind';
+  @override
   String get sortBy => 'Sort by';
   @override
   String get sortAdded => 'As added';
@@ -1637,7 +1642,7 @@ class SEn extends S {
   @override
   String get steadyNot => 'This server\'s ways do not hold on this network: each is cut off seconds after it connects. The network may be blocking the server\'s address.';
   @override
-  String get steadyGuarded => "Ways keep being cut off on this network: two more are kept ready, so a cut passes quickly.";
+  String get steadyGuarded => "Ways keep being cut off on this network: no extra way is made until it calms down.";
 
 
   @override
@@ -2356,6 +2361,8 @@ class SFa extends S {
   @override
   String get pingFailed => 'ناموفق';
   @override
+  String get pingSameKind => 'همان نوع';
+  @override
   String get sortBy => 'مرتب‌سازی بر اساس';
   @override
   String get sortAdded => 'به ترتیب افزودن';
@@ -2618,7 +2625,7 @@ class SFa extends S {
   @override
   String get steadyNot => 'راه‌های این سرور روی این شبکه نمی‌مانند: هر کدام چند ثانیه پس از وصل شدن قطع می‌شود. شاید شبکه آدرس سرور را مختل کرده باشد.';
   @override
-  String get steadyGuarded => "روی این شبکه راه‌ها مدام قطع می‌شوند: دو راه دیگر آماده نگه داشته شده تا قطعی زود رد شود.";
+  String get steadyGuarded => "روی این شبکه راه‌ها مدام قطع می‌شوند: تا شبکه آرام شود، راه اضافه‌ای ساخته نمی‌شود.";
 
 
   @override

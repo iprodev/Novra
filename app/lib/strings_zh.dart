@@ -666,6 +666,8 @@ class SZh extends S {
   @override
   String get pingFailed => '失败';
   @override
+  String get pingSameKind => '同类';
+  @override
   String get sortBy => '排序方式';
   @override
   String get sortAdded => '添加顺序';
@@ -928,7 +930,7 @@ class SZh extends S {
   @override
   String get steadyNot => '此服务器的线路在此网络上无法保持：每条连接几秒后即被切断。网络可能在干扰服务器的地址。';
   @override
-  String get steadyGuarded => "此网络上的线路不断被切断：另有两条线路保持就绪，切断很快就能过去。";
+  String get steadyGuarded => "此网络上的线路不断被切断：在网络稳定之前，不再建立额外的线路。";
 
 
   @override

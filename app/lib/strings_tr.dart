@@ -699,6 +699,8 @@ class STr extends S {
   @override
   String get pingFailed => 'başarısız';
   @override
+  String get pingSameKind => 'aynı tür';
+  @override
   String get sortBy => 'Sıralama';
   @override
   String get sortAdded => 'Eklenme sırası';
@@ -961,7 +963,7 @@ class STr extends S {
   @override
   String get steadyNot => 'Bu sunucunun yolları bu ağda tutunmuyor: her biri bağlandıktan birkaç saniye sonra kesiliyor. Ağ, sunucunun adresini engelliyor olabilir.';
   @override
-  String get steadyGuarded => "Bu ağda yollar sürekli kesiliyor: iki yol daha hazır tutuluyor, böylece bir kesinti çabuk geçer.";
+  String get steadyGuarded => "Bu ağda yollar sürekli kesiliyor: ağ sakinleşene kadar fazladan yol kurulmuyor.";
 
 
   @override
