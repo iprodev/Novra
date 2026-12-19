@@ -522,7 +522,9 @@ abstract class S {
   String get resetDnsBody;
   String get resetDnsQuestion;
   String get resetDone;
-  String get novraOnTelegram;
+  String get novraOnline;
+  String get website;
+  String get websiteBody;
   String get telegramChannel;
   String get telegramChannelBody;
   String get telegramGroup;
@@ -1552,7 +1554,11 @@ class SEn extends S {
   @override
   String get resetDone => 'Done.';
   @override
-  String get novraOnTelegram => 'Novra on Telegram';
+  String get novraOnline => 'Novra on the web and Telegram';
+  @override
+  String get website => 'Website';
+  @override
+  String get websiteBody => 'Guides and more about Novra';
   @override
   String get telegramChannel => 'Channel';
   @override
@@ -2509,7 +2515,11 @@ class SFa extends S {
   @override
   String get resetDone => 'انجام شد.';
   @override
-  String get novraOnTelegram => 'نورا در تلگرام';
+  String get novraOnline => 'نورا در وب و تلگرام';
+  @override
+  String get website => 'سایت';
+  @override
+  String get websiteBody => 'راهنماها و معرفی نورا';
   @override
   String get telegramChannel => 'کانال';
   @override

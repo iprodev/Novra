@@ -887,7 +887,11 @@ class STr extends S {
   @override
   String get resetDone => 'Tamam.';
   @override
-  String get novraOnTelegram => 'Telegram’da Novra';
+  String get novraOnline => 'Web’de ve Telegram’da Novra';
+  @override
+  String get website => 'Web sitesi';
+  @override
+  String get websiteBody => 'Kılavuzlar ve Novra hakkında daha fazlası';
   @override
   String get telegramChannel => 'Kanal';
   @override

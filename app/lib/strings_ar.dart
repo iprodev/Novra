@@ -884,7 +884,11 @@ class SAr extends S {
   @override
   String get resetDone => 'تم.';
   @override
-  String get novraOnTelegram => 'Novra على تيليجرام';
+  String get novraOnline => 'Novra على الويب وتيليجرام';
+  @override
+  String get website => 'الموقع';
+  @override
+  String get websiteBody => 'الأدلة والمزيد عن Novra';
   @override
   String get telegramChannel => 'القناة';
   @override

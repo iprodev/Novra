@@ -357,14 +357,16 @@ class AboutScreen extends StatelessWidget {
         _UpdateCheck(state: state),
         const SizedBox(height: 24),
         Group(
-          heading: s.novraOnTelegram,
+          heading: s.novraOnline,
           children: [
-            for (final (title, body, url) in [
-              (s.telegramChannel, s.telegramChannelBody, 'https://t.me/NovraApp'),
-              (s.telegramGroup, s.telegramGroupBody, 'https://t.me/NovraSupport'),
+            for (final (icon, title, body, url) in [
+              // The site shows itself in the visitor's language.
+              (Icons.public, s.website, s.websiteBody, 'https://novragate.com'),
+              (Icons.send_outlined, s.telegramChannel, s.telegramChannelBody, 'https://t.me/NovraApp'),
+              (Icons.send_outlined, s.telegramGroup, s.telegramGroupBody, 'https://t.me/NovraSupport'),
             ])
               GroupTile(
-                leading: Icon(Icons.send_outlined, color: theme.colorScheme.primary),
+                leading: Icon(icon, color: theme.colorScheme.primary),
                 title: title,
                 subtitle: '$body\n${url.replaceFirst('https://', '')}',
                 onTap: () => state.control.openUrl(url),

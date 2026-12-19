@@ -912,7 +912,11 @@ class SCkb extends S {
   @override
   String get resetDone => 'کرا.';
   @override
-  String get novraOnTelegram => 'Novra لە تێلێگرام';
+  String get novraOnline => 'Novra لە وێب و تێلێگرام';
+  @override
+  String get website => 'ماڵپەڕ';
+  @override
+  String get websiteBody => 'ڕێنمایی و زیاتر دەربارەی Novra';
   @override
   String get telegramChannel => 'کەناڵ';
   @override
