@@ -97,6 +97,26 @@ class SAr extends S {
   @override
   String get tryAgain => 'أعد المحاولة';
   @override
+  String get noEngineHere => 'يعمل محرّك Novra خدمةً على هذا الحاسوب، ولم يُثبَّت بعد أو لا يعمل. يطلب تثبيته كلمة مرور الحاسوب مرة واحدة.';
+  @override
+  String get installEngine => 'تثبيت المحرّك';
+  @override
+  String get updateEngine => 'تحديث المحرّك';
+  @override
+  String get connectionMode => 'طريقة الاتصال';
+  @override
+  String get modeVpn => 'VPN';
+  @override
+  String get modeVpnBody => 'تمرّ كل برامج الحاسوب عبر النفق.';
+  @override
+  String get modeProxy => 'وكيل (Proxy)';
+  @override
+  String get engineBehind => 'جاء هذا التطبيق بمحرّك أحدث من المحرّك الذي يعمل على الحاسوب.';
+  @override
+  String get modeProxyBody => systemProxyHere
+      ? 'تمرّ المتصفحات والبرامج التي تتبع إعدادات الوكيل في النظام عبر النفق؛ والباقي كما كان.'
+      : 'تمرّ عبر النفق البرامج المضبوطة على الوكيل 127.0.0.1:1080 (SOCKS5).';
+  @override
   String get engineGone => 'المحرّك لا يجيب؛ ستُعاد المحاولة بعد ثوانٍ.';
   @override
   String stage(String type) => stageWithForm(type, _stages, _forms);

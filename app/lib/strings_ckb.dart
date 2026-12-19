@@ -99,6 +99,26 @@ class SCkb extends S {
   @override
   String get tryAgain => 'دووبارە هەوڵ بدەرەوە';
   @override
+  String get noEngineHere => 'بزوێنەری Novra وەک خزمەتگوزارییەکی ئەم کۆمپیوتەرە کار دەکات و هێشتا دانەمەزراوە یان کار ناکات. دامەزراندنی تەنها یەک جار وشەی نهێنیی کۆمپیوتەرەکە دەخوازێت.';
+  @override
+  String get installEngine => 'دامەزراندنی بزوێنەر';
+  @override
+  String get updateEngine => 'نوێکردنەوەی بزوێنەر';
+  @override
+  String get connectionMode => 'شێوازی پەیوەندی';
+  @override
+  String get modeVpn => 'VPN';
+  @override
+  String get modeVpnBody => 'هەموو بەرنامەکانی کۆمپیوتەرەکە بە تونێلدا دەڕۆن.';
+  @override
+  String get modeProxy => 'پرۆکسی';
+  @override
+  String get engineBehind => 'ئەو بزوێنەرەی لەگەڵ ئەم بەرنامەیە هاتووە، لەوەی لەسەر کۆمپیوتەرەکە کار دەکات نوێترە.';
+  @override
+  String get modeProxyBody => systemProxyHere
+      ? 'وێبگەڕەکان و ئەو بەرنامانەی پەیڕەوی ڕێکخستنەکانی پرۆکسیی سیستەم دەکەن بە تونێلدا دەڕۆن؛ ئەوانی تر وەک پێشوو.'
+      : 'ئەو بەرنامانەی لەسەر پرۆکسیی 127.0.0.1:1080 (SOCKS5) ڕێکخراون بە تونێلدا دەڕۆن.';
+  @override
   String get engineGone => 'بزوێنەر وەڵام ناداتەوە؛ دوای چەند چرکەیەک دووبارە هەوڵ دەدرێتەوە.';
   @override
   String stage(String type) => stageWithForm(type, _stages, _forms);

@@ -61,6 +61,16 @@ class SettingsScreen extends StatelessWidget {
             Group(
               heading: s.connection,
               children: [
+                if (onDesktop)
+                  ListenableBuilder(
+                    listenable: state,
+                    builder: (context, _) => GroupTile(
+                      key: const ValueKey('mode'),
+                      title: s.connectionMode,
+                      value: state.vpnMode ? s.modeVpn : s.modeProxy,
+                      onTap: () => chooseMode(context, state),
+                    ),
+                  ),
                 GroupTile(
                   title: s.waysHeading,
                   value: switch (state.waysMode) {

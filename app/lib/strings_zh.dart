@@ -96,6 +96,26 @@ class SZh extends S {
   @override
   String get tryAgain => '重试';
   @override
+  String get noEngineHere => 'Novra 的引擎作为这台电脑的服务运行，但它还没有安装或没有运行。安装时会要求输入一次电脑密码。';
+  @override
+  String get installEngine => '安装引擎';
+  @override
+  String get updateEngine => '更新引擎';
+  @override
+  String get connectionMode => '连接方式';
+  @override
+  String get modeVpn => 'VPN';
+  @override
+  String get modeVpnBody => '电脑上的所有程序都经过隧道。';
+  @override
+  String get modeProxy => '代理';
+  @override
+  String get engineBehind => '这个应用自带的引擎比电脑上正在运行的更新。';
+  @override
+  String get modeProxyBody => systemProxyHere
+      ? '浏览器以及遵循系统代理设置的程序经过隧道；其余照旧。'
+      : '设置为使用代理 127.0.0.1:1080（SOCKS5）的程序经过隧道。';
+  @override
   String get engineGone => '引擎没有回应，几秒后会再试。';
   @override
   String stage(String type) => stageWithForm(type, _stages, _forms);

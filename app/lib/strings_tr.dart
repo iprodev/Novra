@@ -99,6 +99,26 @@ class STr extends S {
   @override
   String get tryAgain => 'Yeniden dene';
   @override
+  String get noEngineHere => 'Novra\'nın motoru bu bilgisayarın bir hizmeti olarak çalışır; henüz kurulmamış ya da çalışmıyor. Kurulumu bilgisayarın parolasını bir kez ister.';
+  @override
+  String get installEngine => 'Motoru kur';
+  @override
+  String get updateEngine => 'Motoru güncelle';
+  @override
+  String get connectionMode => 'Bağlantı biçimi';
+  @override
+  String get modeVpn => 'VPN';
+  @override
+  String get modeVpnBody => 'Bilgisayardaki her program tünelden geçer.';
+  @override
+  String get modeProxy => 'Proxy';
+  @override
+  String get engineBehind => 'Bu uygulama, bilgisayarda çalışandan daha yeni bir motorla geldi.';
+  @override
+  String get modeProxyBody => systemProxyHere
+      ? 'Tarayıcılar ve sistemin proxy ayarlarına uyan programlar tünelden geçer; geri kalanlar eskisi gibi.'
+      : '127.0.0.1:1080 (SOCKS5) proxy\'sini kullanacak şekilde ayarlanan programlar tünelden geçer.';
+  @override
   String get engineGone => 'Motor yanıt vermiyor; birkaç saniye sonra yeniden denenecek.';
   @override
   String stage(String type) => stageWithForm(type, _stages, _forms);

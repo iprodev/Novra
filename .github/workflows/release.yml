@@ -2,10 +2,10 @@ name: release
 
 # A release is cut from the Actions tab or the REST API (workflow_dispatch).
 # The app is checked, built, signed and run on an emulator by its own
-# workflow, and built, packed and driven on Linux by its own, both called
-# from here with the release's version. Only when that has
-# succeeded is the tag made and the release published, so a run that fails
-# leaves nothing behind. Pushing a tag by hand also works.
+# workflow, and built, packed, installed and driven on Windows and macOS by
+# another (desktop.yml), both called from here with the release's version.
+# Only when that has succeeded is the tag made and the release published,
+# so a run that fails leaves nothing behind. Pushing a tag by hand also works.
 #
 # A release is built on released versions of the core and the server:
 # go.mod has to name ones, not commits between two.
@@ -115,12 +115,18 @@ jobs:
       NOVRA_KEYSTORE_PASSWORD: ${{ secrets.NOVRA_KEYSTORE_PASSWORD }}
       NOVRA_KEY_PASSWORD: ${{ secrets.NOVRA_KEY_PASSWORD }}
 
-  # Since 2026-12-10 a release carries the APKs alone, and the Linux
-  # packages (linux.yml) are built and tested by hand: the owner's choice,
-  # so that the app moves faster. The last release with them is v0.21.0.
+  desktop:
+    needs: version
+    uses: ./.github/workflows/desktop.yml
+    with:
+      version: ${{ needs.version.outputs.tag }}
+
+  # Since 2026-12-10 the Linux packages (linux.yml) are built and tested by
+  # hand: the owner's choice, so that the app moves faster. The last
+  # release with them is v0.21.0.
 
   publish:
-    needs: [version, android]
+    needs: [version, android, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -146,11 +152,13 @@ jobs:
           cd dist
           count() { find . -maxdepth 1 -type f -name "$1" | wc -l; }
           apps=$(count 'Novra-*.apk')
+          windows=$(count 'Novra-windows-x64-setup.exe')
+          macos=$(count 'Novra-macos-universal.dmg')
           all=$(count '*')
-          echo "APKs: $apps, files: $all"
-          if [ "$apps" != 4 ] || [ "$all" != 4 ]; then
+          echo "APKs: $apps, Windows: $windows, macOS: $macos, files: $all"
+          if [ "$apps" != 4 ] || [ "$windows" != 1 ] || [ "$macos" != 1 ] || [ "$all" != 6 ]; then
             ls -l
-            echo "a release has 4 APKs" >&2
+            echo "a release has 4 APKs, the Windows installer and the macOS disk image" >&2
             exit 1
           fi
           # Who signed each of them, once more, here where they are published.
@@ -178,7 +186,9 @@ jobs:
             echo "\`Novra-arm64-v8a.apk\` is the one for almost every phone; \`Novra-armeabi-v7a.apk\` is for old 32-bit phones and \`Novra-x86_64.apk\` for emulators. \`Novra-universal.apk\` holds all three, for whoever does not know which their phone needs: it is larger, and an APK for one processor of the same version installs over it, not it over one. $SIGNING"
             echo
             echo
-            echo "For now a release carries the Android app alone. The Linux packages are in [v0.21.0](https://github.com/iprodev/Novra/releases/tag/v0.21.0)."
+            echo "\`Novra-windows-x64-setup.exe\` installs Novra on Windows 10 (1809) or 11, 64-bit, with its engine as a service of the computer. \`Novra-macos-universal.dmg\` is Novra for macOS 12 or later, on Intel and Apple processors: drag it to Applications; the first time it asks for the computer's password to install its engine. Both connect in two modes, chosen in Settings: VPN (every program) or proxy (the system's proxy settings). Neither is signed by a developer: Windows asks to confirm (\"More info\", then \"Run anyway\"), and macOS to allow the app once in System Settings, Privacy & Security (\"Open Anyway\")."
+            echo
+            echo "The Linux packages are in [v0.21.0](https://github.com/iprodev/Novra/releases/tag/v0.21.0)."
             echo
             echo "The engine inside is [Novra Core](https://github.com/iprodev/NovraCore) $CORE. The command line client is released there, and the server in [NovraServer](https://github.com/iprodev/NovraServer)."
           } > "$RUNNER_TEMP/notes.md"

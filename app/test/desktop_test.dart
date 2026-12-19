@@ -93,4 +93,49 @@ void main() {
     expect(find.text('Apps that use Novra'), findsNothing);
     expect(find.text('Rules'), findsOneWidget);
   });
+
+  testWidgets('where the app installs its engine, a button does it, and the app comes in once it answers', (tester) async {
+    installsEngine = true;
+    addTearDown(() => installsEngine = false);
+    final control = await start(tester, ControlError(ControlError.noEngine, 'The engine is not running: nothing answers at /var/run/novra/novrad.sock.'));
+    expect(find.text('sudo systemctl enable --now novrad'), findsNothing);
+    expect(find.textContaining('asks for the computer\'s password once'), findsOneWidget);
+    control.away = null;
+    await tester.tap(find.text('Install the engine'));
+    await tester.pump();
+    expect(control.enginesInstalled, 1);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Waiting for the engine'), findsNothing);
+  });
+
+  test('the VPN mode turns the device on; the proxy mode points the system at the engine, but not while shared', () async {
+    systemProxyHere = true;
+    addTearDown(() => systemProxyHere = false);
+    final control = FakeControl();
+    final state = AppState(control);
+    await state.load();
+    await state.setVpnMode(true);
+    expect((control.settings['tun'] as Map)['enabled'], true);
+    expect(control.settings.containsKey('system_proxy'), isFalse);
+    expect(state.vpnMode, isTrue);
+
+    await state.setVpnMode(false);
+    expect((control.settings['tun'] as Map).containsKey('enabled'), isFalse);
+    expect(control.settings['system_proxy'], true);
+    expect((control.settings['http'] as Map)['listen'], AppState.systemProxyListen);
+
+    await state.setSharing(true);
+    expect(control.settings.containsKey('system_proxy'), isFalse);
+    await state.setSharing(false);
+    expect(control.settings['system_proxy'], true);
+    expect((control.settings['http'] as Map)['listen'], AppState.systemProxyListen);
+
+    // Where the system has no proxy settings, the mode is the proxy alone.
+    systemProxyHere = false;
+    await state.setVpnMode(true);
+    await state.setVpnMode(false);
+    expect(control.settings.containsKey('system_proxy'), isTrue, reason: 'left as it was');
+  });
 }

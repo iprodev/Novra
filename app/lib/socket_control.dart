@@ -21,22 +21,40 @@ class SocketControl implements Control {
     this.retryEvery = const Duration(seconds: 2),
   }) {
     links?.listen((link) {
-      if (!_events.isClosed) _events.add({'link': link});
+      if (_events.isClosed) return;
+      // Before the screens listen, it is the link the app opens with.
+      if (_events.hasListener) {
+        _events.add({'link': link});
+      } else {
+        _link = link;
+      }
     });
   }
 
-  /// Where the system's engine answers (packaging/linux in NovraCore).
-  static const systemSocket = '/run/novra/novrad.sock';
+  /// Where the system's engine answers on each system (service.SystemSocket
+  /// in NovraCore).
+  static String get systemSocket {
+    if (Platform.isWindows) return r'C:\ProgramData\Novra\novrad.sock';
+    if (Platform.isMacOS) return '/var/run/novra/novrad.sock';
+    return '/run/novra/novrad.sock';
+  }
 
   /// The control of this computer's engine: at NOVRA_SOCKET if it is set,
   /// at [systemSocket] if not; with the app's own settings in its user's
   /// configuration directory, and the link it was started with, if any.
   factory SocketControl.forThisComputer(List<String> args, {Stream<String>? links}) {
     final env = Platform.environment;
-    final config = env['XDG_CONFIG_HOME'] ?? '${env['HOME'] ?? '.'}/.config';
+    final String prefs;
+    if (Platform.isWindows) {
+      prefs = '${env['APPDATA'] ?? env['USERPROFILE'] ?? '.'}\\Novra\\prefs.json';
+    } else if (Platform.isMacOS) {
+      prefs = '${env['HOME'] ?? '.'}/Library/Application Support/Novra/prefs.json';
+    } else {
+      prefs = '${env['XDG_CONFIG_HOME'] ?? '${env['HOME'] ?? '.'}/.config'}/novra-app/prefs.json';
+    }
     return SocketControl(
       socketPath: env['NOVRA_SOCKET'] ?? systemSocket,
-      prefsFile: File('$config/novra-app/prefs.json'),
+      prefsFile: File(prefs),
       version: const String.fromEnvironment('NOVRA_APP_VERSION'),
       link: linkIn(args),
       links: links,
@@ -121,8 +139,48 @@ class SocketControl implements Control {
     if (code == 13) {
       return 'This user may not reach the engine at $socketPath.';
     }
+    if (Platform.isMacOS || Platform.isWindows) {
+      return 'The engine is not running: nothing answers at $socketPath.';
+    }
     return 'The engine is not running: nothing answers at $socketPath. '
         'Start it with: sudo systemctl enable --now novrad';
+  }
+
+  /// The engine that comes with the app: beside its program, in the app
+  /// bundle on macOS.
+  static String get bundledEngine {
+    final dir = File(Platform.resolvedExecutable).parent.path;
+    return Platform.isWindows ? '$dir\\novrad.exe' : '$dir/novrad';
+  }
+
+  /// Makes the engine that comes with the app the system's (novrad
+  /// install), which asks for the computer's password or an
+  /// administrator's yes; throws what went wrong. On macOS the engine is
+  /// copied out of the app, so this is also how a newer app's engine
+  /// takes the place of the one before.
+  @override
+  Future<void> installEngine() async {
+    final engine = bundledEngine;
+    final ProcessResult r;
+    if (Platform.isMacOS) {
+      final quoted = "'${engine.replaceAll("'", "'\\''")}'";
+      final script = 'do shell script "${'$quoted install'.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}" '
+          'with prompt "Novra" with administrator privileges';
+      r = await Process.run('/usr/bin/osascript', ['-e', script]);
+    } else if (Platform.isWindows) {
+      // As an administrator, which Windows asks the user for; waited for.
+      final ps = "\$p = Start-Process -FilePath '${engine.replaceAll("'", "''")}' -ArgumentList 'install' "
+          "-Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit \$p.ExitCode";
+      r = await Process.run('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps]);
+    } else {
+      throw ControlError(ControlError.noEngine, 'On Linux the engine comes with its package.');
+    }
+    if (r.exitCode != 0) {
+      final said = '${r.stderr}'.trim().isNotEmpty ? '${r.stderr}'.trim() : '${r.stdout}'.trim();
+      throw ControlError(ControlError.noEngine, said.isEmpty ? 'The engine was not installed (${r.exitCode}).' : said);
+    }
+    _retry?.cancel();
+    _connection = null;
   }
 
   /// The connection ended: what waits for it is told, the screens are
@@ -214,7 +272,13 @@ class SocketControl implements Control {
   @override
   Future<void> openUrl(String url) async {
     try {
-      await Process.run('xdg-open', [url]);
+      if (Platform.isMacOS) {
+        await Process.run('/usr/bin/open', [url]);
+      } else if (Platform.isWindows) {
+        await Process.run('rundll32', ['url.dll,FileProtocolHandler', url]);
+      } else {
+        await Process.run('xdg-open', [url]);
+      }
     } on ProcessException {
       // No browser to open it with: the page is in the settings to copy.
     }
@@ -242,11 +306,25 @@ class SocketControl implements Control {
     return true;
   }
 
-  /// Picked with the desktop's own dialog, where it has zenity.
+  /// Picked with the system's own dialog: zenity's on Linux.
   @override
   Future<String?> openFile() async {
     try {
-      final picked = await Process.run('zenity', ['--file-selection']);
+      final ProcessResult picked;
+      if (Platform.isMacOS) {
+        picked = await Process.run('/usr/bin/osascript', ['-e', 'POSIX path of (choose file)']);
+      } else if (Platform.isWindows) {
+        picked = await Process.run('powershell', [
+          '-NoProfile',
+          '-STA',
+          '-Command',
+          'Add-Type -AssemblyName System.Windows.Forms; '
+              r'$d = New-Object System.Windows.Forms.OpenFileDialog; '
+              r"if ($d.ShowDialog() -eq 'OK') { $d.FileName } else { exit 1 }",
+        ]);
+      } else {
+        picked = await Process.run('zenity', ['--file-selection']);
+      }
       if (picked.exitCode != 0) return null;
       final path = '${picked.stdout}'.trim();
       return path.isEmpty ? null : await File(path).readAsString();

@@ -106,6 +106,7 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             ),
+            if (state.engineBehind) _EngineBehind(state: state),
             if (state.chosenProfile?.page case final page? when page.announce.isNotEmpty || page.support.isNotEmpty) _Notice(page: page, state: state),
             if (connected)
               Padding(
@@ -427,6 +428,65 @@ Future<void> chooseServer(BuildContext context, AppState state, VoidCallback onS
 
 /// What whoever gave the subscription tells its users, and where they are
 /// helped.
+/// The engine that came with the app is newer than the computer's: a
+/// button puts it in place, asking for the computer's password.
+class _EngineBehind extends StatefulWidget {
+  const _EngineBehind({required this.state});
+
+  final AppState state;
+
+  @override
+  State<_EngineBehind> createState() => _EngineBehindState();
+}
+
+class _EngineBehindState extends State<_EngineBehind> {
+  bool _busy = false;
+
+  Future<void> _update() async {
+    setState(() => _busy = true);
+    try {
+      await widget.state.updateEngine();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    return Padding(
+      key: const ValueKey('engine-behind'),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.system_update_alt, size: 20, color: theme.colorScheme.primary),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(s.engineBehind, style: theme.textTheme.bodyMedium)),
+                ],
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(onPressed: _busy ? null : _update, child: Text(s.updateEngine)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Notice extends StatelessWidget {
   const _Notice({required this.page, required this.state});
 

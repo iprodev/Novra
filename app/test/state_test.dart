@@ -144,6 +144,22 @@ void main() {
       expect(AppState.newer('0.34.0', ''), isTrue);
     });
 
+    test('on a computer, the file that installs it there', () async {
+      final (wasDesktop, wasFile) = (onDesktop, desktopFile);
+      onDesktop = true;
+      desktopFile = 'Novra-windows-x64-setup.exe';
+      addTearDown(() {
+        onDesktop = wasDesktop;
+        desktopFile = wasFile;
+      });
+      state.appVersion = '1.2.3';
+      control.latestRelease = 'v1.3.0';
+      expect((await state.newerApp())?.url, 'https://example.test/Novra-windows-x64-setup.exe');
+      // Where the release has none for this computer, its page.
+      desktopFile = 'Novra-macos-universal.dmg';
+      expect((await state.newerApp())?.url, 'https://github.com/iprodev/Novra/releases/tag/v1.3.0');
+    });
+
     test('the rules are put whole, and keep the rest of the settings', () async {
       await state.setRules([
         const RouteRule(kind: RuleKind.home, action: RuleAction.direct),
