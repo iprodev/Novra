@@ -37,6 +37,8 @@ jobs:
           - {runner: windows-11-arm, arch: arm64}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
+    env:
+      NOVRA_WINDOWS_ARCH: ${{ matrix.arch }}
     defaults:
       run:
         shell: bash

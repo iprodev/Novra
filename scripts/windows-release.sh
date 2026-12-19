@@ -27,11 +27,22 @@ fail() {
 
 version="${TAG#v}"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]] || fail "not a version: $TAG"
-case ${PROCESSOR_ARCHITECTURE:-AMD64} in
-ARM64) arch=arm64 ;;
-AMD64) arch=x64 ;;
-*) fail "Novra for Windows is built for x64 and arm64, not $PROCESSOR_ARCHITECTURE" ;;
-esac
+# The kind of processor Windows runs on: NOVRA_WINDOWS_ARCH if said, else
+# the system's own word for it (Git's shell may run as an Intel/AMD program
+# on an Arm machine, where its PROCESSOR_ARCHITECTURE says AMD64).
+windows_arch() {
+	case "${NOVRA_WINDOWS_ARCH:-}" in
+	x64 | arm64)
+		echo "$NOVRA_WINDOWS_ARCH"
+		return
+		;;
+	esac
+	case $(reg query 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' //v PROCESSOR_ARCHITECTURE 2> /dev/null) in
+	*ARM64*) echo arm64 ;;
+	*) echo x64 ;;
+	esac
+}
+arch=$(windows_arch)
 goarch=${arch/x64/amd64}
 setup="Novra-windows-$arch-setup.exe"
 work=$(mktemp -d)
@@ -60,6 +71,7 @@ cp "$work/wintun/LICENSE.txt" "$root/wintun-LICENSE.txt"
 	flutter build windows --release --build-name="${version%%[-+]*}" \
 		--dart-define=NOVRA_APP_VERSION="$version" --dart-define=NOVRA_ENGINE_VERSION="$engine"
 )
+[ -d "app/build/windows/$arch/runner/Release" ] || fail "Flutter did not build for $arch: $(ls app/build/windows)"
 cp -r "app/build/windows/$arch/runner/Release/." "$root/"
 [ -f "$root/Novra.exe" ] || fail "the app was not built as Novra.exe"
 # What programs built with Visual C++ need to start, for a Windows that has
