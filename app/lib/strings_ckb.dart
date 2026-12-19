@@ -724,6 +724,8 @@ class SCkb extends S {
   @override
   String get pingFailed => 'سەرنەکەوت';
   @override
+  String get pingSameKind => 'هەمان جۆر';
+  @override
   String get sortBy => 'ڕیزکردن بەپێی';
   @override
   String get sortAdded => 'بەپێی زیادکردن';
@@ -986,7 +988,7 @@ class SCkb extends S {
   @override
   String get steadyNot => 'ڕێگاکانی ئەم ڕاژەکارە لەسەر ئەم تۆڕە نامێننەوە: هەر یەکێک چەند چرکەیەک دوای پەیوەستبوون دەپچڕێت. لەوانەیە تۆڕەکە ناونیشانی ڕاژەکارەکە تێکبدات.';
   @override
-  String get steadyGuarded => "ڕێگاکان لەسەر ئەم تۆڕە بەردەوام دەپچڕێن: دوو ڕێگای تر ئامادە ڕاگیراون، بۆ ئەوەی پچڕانێک زوو تێبپەڕێت.";
+  String get steadyGuarded => "ڕێگاکان لەسەر ئەم تۆڕە بەردەوام دەپچڕێن: تا تۆڕەکە ئارام دەبێتەوە، هیچ ڕێگایەکی زیادە دروست ناکرێت.";
 
 
   @override

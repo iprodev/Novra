@@ -585,6 +585,7 @@ class _Ping extends StatelessWidget {
     'timeout' => (s.pingTimeout, scheme.error),
     'in_use' => (s.pingInUse, scheme.onSurfaceVariant),
     'no_way' => (s.pingNoWay, scheme.onSurfaceVariant),
+    'same_kind' => (s.pingSameKind, scheme.onSurfaceVariant),
     _ => (s.pingFailed, scheme.error),
   };
 }

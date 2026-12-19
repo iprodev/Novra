@@ -696,6 +696,8 @@ class SAr extends S {
   @override
   String get pingFailed => 'فشل';
   @override
+  String get pingSameKind => 'النوع نفسه';
+  @override
   String get sortBy => 'الترتيب حسب';
   @override
   String get sortAdded => 'حسب الإضافة';
@@ -958,7 +960,7 @@ class SAr extends S {
   @override
   String get steadyNot => 'طرق هذا الخادم لا تصمد على هذه الشبكة: كل منها ينقطع بعد ثوانٍ من اتصاله. قد تكون الشبكة تعطّل عنوان الخادم.';
   @override
-  String get steadyGuarded => "الطرق تنقطع باستمرار على هذه الشبكة: يُبقى طريقان آخران جاهزين، فيمرّ الانقطاع سريعًا.";
+  String get steadyGuarded => "الطرق تنقطع باستمرار على هذه الشبكة: لا يُنشأ طريق إضافي حتى تهدأ.";
 
 
   @override

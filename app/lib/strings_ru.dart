@@ -719,6 +719,8 @@ class SRu extends S {
   @override
   String get pingFailed => 'ошибка';
   @override
+  String get pingSameKind => 'тот же вид';
+  @override
   String get sortBy => 'Сортировать';
   @override
   String get sortAdded => 'По порядку добавления';
@@ -981,7 +983,7 @@ class SRu extends S {
   @override
   String get steadyNot => 'Пути к этому серверу в этой сети не держатся: каждый обрывается через несколько секунд после подключения. Возможно, сеть блокирует адрес сервера.';
   @override
-  String get steadyGuarded => "В этой сети пути то и дело обрываются: ещё два держатся наготове, чтобы обрыв прошёл быстро.";
+  String get steadyGuarded => "В этой сети пути то и дело обрываются: пока она не успокоится, лишние пути не создаются.";
 
 
   @override
