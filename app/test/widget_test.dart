@@ -1639,9 +1639,11 @@ void main() {
     await tester.tap(find.text('درباره و به‌روزرسانی'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('گروه'), 300);
+    expect(find.text('نورا در وب و تلگرام'), findsOneWidget);
+    await tester.tap(find.text('سایت'));
     await tester.tap(find.text('کانال'));
     await tester.tap(find.text('گروه'));
-    expect(control.openedUrls, ['https://t.me/NovraApp', 'https://t.me/NovraSupport']);
+    expect(control.openedUrls, ['https://novragate.com', 'https://t.me/NovraApp', 'https://t.me/NovraSupport']);
     expect(find.textContaining('نورا خودش سروری نمی‌دهد'), findsOneWidget);
   });
 

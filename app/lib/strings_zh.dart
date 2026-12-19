@@ -854,7 +854,11 @@ class SZh extends S {
   @override
   String get resetDone => '已完成。';
   @override
-  String get novraOnTelegram => 'Telegram 上的 Novra';
+  String get novraOnline => 'Novra 的网站与 Telegram';
+  @override
+  String get website => '网站';
+  @override
+  String get websiteBody => '指南及 Novra 的更多信息';
   @override
   String get telegramChannel => '频道';
   @override

@@ -907,7 +907,11 @@ class SRu extends S {
   @override
   String get resetDone => 'Готово.';
   @override
-  String get novraOnTelegram => 'Novra в Telegram';
+  String get novraOnline => 'Novra в сети и в Telegram';
+  @override
+  String get website => 'Сайт';
+  @override
+  String get websiteBody => 'Руководства и всё о Novra';
   @override
   String get telegramChannel => 'Канал';
   @override
