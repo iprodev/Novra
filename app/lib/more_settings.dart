@@ -158,6 +158,32 @@ Future<void> chooseIpVersion(BuildContext context, AppState state) async {
   if (chosen != null) await state.setIpv4Only(chosen);
 }
 
+/// Asks how the computer's programs reach the tunnel: all of them through
+/// the tunnel device (VPN), or through the proxy.
+Future<void> chooseMode(BuildContext context, AppState state) async {
+  final s = S.of(context);
+  final chosen = await showDialog<bool>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(s.connectionMode),
+      children: [
+        RadioGroup<bool>(
+          groupValue: state.vpnMode,
+          onChanged: (v) => Navigator.pop(context, v),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RadioListTile<bool>(value: true, title: Text(s.modeVpn), subtitle: Text(s.modeVpnBody)),
+              RadioListTile<bool>(value: false, title: Text(s.modeProxy), subtitle: Text(s.modeProxyBody)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+  if (chosen != null && chosen != state.vpnMode) await state.setVpnMode(chosen);
+}
+
 /// How servers are pinged: how long each may take, how many at once, and
 /// the page asked for through each.
 class PingSettingsScreen extends StatefulWidget {

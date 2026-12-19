@@ -509,6 +509,11 @@ class FakeControl implements Control {
   @override
   Future<void> openVpnSettings() async => vpnSettingsOpened = true;
 
+  int enginesInstalled = 0;
+
+  @override
+  Future<void> installEngine() async => enginesInstalled++;
+
   /// Tells how a search of a CDN goes, as the engine would; at its end,
   /// with keep, those that carried the way go first in the settings.
   void cdnGoes(String profile, String state, {int done = 0, int total = 0, List<Map<String, Object?>> found = const [], String error = ''}) {

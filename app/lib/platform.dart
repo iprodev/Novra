@@ -8,3 +8,11 @@ import 'package:flutter/foundation.dart';
 /// service, rather than on a phone, where the engine is in the app. Tests
 /// set it to see the app as either.
 bool onDesktop = !kIsWeb && (Platform.isLinux || Platform.isMacOS || Platform.isWindows);
+
+/// Whether the system's proxy settings can be pointed at the engine, for
+/// the proxy mode: macOS and Windows, where browsers follow them.
+bool systemProxyHere = !kIsWeb && (Platform.isMacOS || Platform.isWindows);
+
+/// Whether the app installs its engine itself (novrad install), asking for
+/// the computer's password: macOS and Windows. On Linux a package does.
+bool installsEngine = !kIsWeb && (Platform.isMacOS || Platform.isWindows);

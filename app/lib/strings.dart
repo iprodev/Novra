@@ -68,6 +68,15 @@ abstract class S {
   String get notAllowed;
   String get engineError;
   String get tryAgain;
+  String get noEngineHere;
+  String get installEngine;
+  String get engineBehind;
+  String get updateEngine;
+  String get connectionMode;
+  String get modeVpn;
+  String get modeVpnBody;
+  String get modeProxy;
+  String get modeProxyBody;
   String get engineGone;
 
   /// What a stage of a chain is, in a user's words.
@@ -769,6 +778,26 @@ class SEn extends S {
   String get engineError => 'The engine did not answer as it should:';
   @override
   String get tryAgain => 'Try again';
+  @override
+  String get noEngineHere => 'Novra\'s engine runs as a service of this computer, and it is not installed yet, or not running. Installing it asks for the computer\'s password once.';
+  @override
+  String get installEngine => 'Install the engine';
+  @override
+  String get updateEngine => 'Update the engine';
+  @override
+  String get connectionMode => 'Connection mode';
+  @override
+  String get modeVpn => 'VPN';
+  @override
+  String get modeVpnBody => 'Every program on the computer goes through the tunnel.';
+  @override
+  String get modeProxy => 'Proxy';
+  @override
+  String get engineBehind => 'This app came with a newer engine than the one running on the computer.';
+  @override
+  String get modeProxyBody => systemProxyHere
+      ? 'Browsers, and the programs that follow the system\'s proxy settings, go through the tunnel; the rest as before.'
+      : 'Programs set to use the proxy at 127.0.0.1:1080 (SOCKS5) go through the tunnel.';
   @override
   String get engineGone => 'The engine is not answering; it is tried again in a few seconds.';
   @override
@@ -1707,6 +1736,26 @@ class SFa extends S {
   String get engineError => 'موتور آن‌طور که باید جواب نداد:';
   @override
   String get tryAgain => 'دوباره امتحان کن';
+  @override
+  String get noEngineHere => 'موتور Novra به شکل سرویسِ این کامپیوتر اجرا می‌شود و هنوز نصب نشده یا روشن نیست. نصبش یک بار رمز کامپیوتر را می‌خواهد.';
+  @override
+  String get installEngine => 'نصب موتور';
+  @override
+  String get updateEngine => 'به‌روزرسانی موتور';
+  @override
+  String get connectionMode => 'حالت اتصال';
+  @override
+  String get modeVpn => 'VPN';
+  @override
+  String get modeVpnBody => 'همه‌ی برنامه‌های کامپیوتر از تونل می‌روند.';
+  @override
+  String get modeProxy => 'پراکسی';
+  @override
+  String get engineBehind => 'موتوری که با این برنامه آمده، از موتوری که روی کامپیوتر کار می‌کند تازه‌تر است.';
+  @override
+  String get modeProxyBody => systemProxyHere
+      ? 'مرورگرها و برنامه‌هایی که از تنظیمات پراکسیِ سیستم پیروی می‌کنند از تونل می‌روند؛ بقیه مثل قبل.'
+      : 'برنامه‌هایی که روی پراکسیِ 127.0.0.1:1080 (SOCKS5) تنظیم شده‌اند از تونل می‌روند.';
   @override
   String get engineGone => 'موتور جواب نمی‌دهد؛ چند ثانیه‌ی دیگر دوباره امتحان می‌شود.';
   @override

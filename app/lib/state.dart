@@ -126,6 +126,7 @@ class AppState extends ChangeNotifier {
     await _loadServerPrefs();
     await refresh();
     await _settleRouting();
+    await _settleMode();
     pendingLink = await control.initialLink();
     appVersion = await control.appVersion();
     loaded = true;
@@ -1045,6 +1046,82 @@ class AppState extends ChangeNotifier {
   Future<ExitAddress> address() async =>
       ExitAddress.fromJson(((await control.call('engine.address')) as Map).cast<String, Object?>());
 
+  // How a computer's programs reach the tunnel: all of them through the
+  // tunnel device (VPN), or those that follow the system's proxy settings
+  // through the engine's proxies (proxy).
+
+  /// Whether the whole computer's traffic goes into the tunnel device.
+  bool get vpnMode => _tun['enabled'] == true;
+
+  /// Where the HTTP proxy the system's settings point at listens, in the
+  /// proxy mode.
+  static const systemProxyListen = '127.0.0.1:10809';
+
+  /// The first time the app meets the engine where it installs it, the
+  /// computer is taken to the VPN mode: what a user of a VPN expects.
+  Future<void> _settleMode() async {
+    if (!installsEngine || await control.pref(_modeChosen) != null) return;
+    await setVpnMode(true);
+  }
+
+  static const _modeChosen = 'mode-chosen';
+
+  /// Takes the computer to the VPN mode, or to the proxy mode; from the
+  /// next connection.
+  Future<void> setVpnMode(bool vpn) async {
+    await control.setPref(_modeChosen, vpn ? 'vpn' : 'proxy');
+    final tun = Map<String, Object?>.from(_tun);
+    if (vpn) {
+      tun['enabled'] = true;
+    } else {
+      tun.remove('enabled');
+    }
+    settings['tun'] = tun;
+    _fitSystemProxy();
+    notifyListeners();
+    await _putSettings();
+  }
+
+  /// Points the system's proxy settings at the engine in the proxy mode,
+  /// where the system has them; not while the proxies are shared, since
+  /// the system's programs are not given their password.
+  void _fitSystemProxy() {
+    if (!systemProxyHere) return;
+    if (vpnMode || sharing) {
+      settings.remove('system_proxy');
+      return;
+    }
+    final listen = '${((settings['http'] as Map?) ?? const {})['listen'] ?? ''}';
+    if (listen.isEmpty || listen == 'off') settings['http'] = {'listen': systemProxyListen};
+    settings['system_proxy'] = true;
+  }
+
+  /// The engine's version the app was built with (NOVRA_ENGINE_VERSION,
+  /// as v1.2.3); empty where unknown.
+  static const engineBuilt = String.fromEnvironment('NOVRA_ENGINE_VERSION');
+
+  /// Whether the computer's engine is not the one that came with the app,
+  /// where the app installs it: after the app was updated on macOS.
+  bool get engineBehind =>
+      installsEngine && engineBuilt.isNotEmpty && version.isNotEmpty && !version.split(' ').contains(engineBuilt);
+
+  /// Puts the engine that came with the app in place of the computer's,
+  /// asking for the computer's password.
+  Future<void> updateEngine() async {
+    await control.installEngine();
+    // The engine starts again: it is waited for, and read again.
+    for (var i = 0; i < 40; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      try {
+        await refresh();
+        if (!engineBehind) break;
+      } catch (_) {
+        // Not answering yet.
+      }
+    }
+    notifyListeners();
+  }
+
   // The tunnel device, as the settings have it.
 
   Map<String, Object?> get _tun => ((settings['tun'] as Map?) ?? const {}).cast<String, Object?>();
@@ -1097,6 +1174,7 @@ class AppState extends ChangeNotifier {
       settings['socks5'] = {'listen': onDesktop ? '127.0.0.1:1080' : 'off'};
       settings.remove('http');
     }
+    _fitSystemProxy();
     notifyListeners();
     await _putSettings();
   }

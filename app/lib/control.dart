@@ -78,6 +78,11 @@ abstract class Control {
   /// Opens the phone's VPN settings, where Novra can be made the VPN that
   /// is always on.
   Future<void> openVpnSettings();
+
+  /// Makes the engine that comes with the app the computer's service, or
+  /// puts it in place of an older one, asking for the computer's password
+  /// (macOS and Windows); throws [ControlError] where it cannot.
+  Future<void> installEngine();
 }
 
 /// An error the control API answered with, or one of the phone's.
@@ -229,4 +234,8 @@ class PlatformControl implements Control {
 
   @override
   Future<void> openVpnSettings() => _invoke<void>('vpn.settings');
+
+  // The engine is in the app.
+  @override
+  Future<void> installEngine() async {}
 }

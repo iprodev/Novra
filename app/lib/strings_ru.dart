@@ -105,6 +105,26 @@ class SRu extends S {
   @override
   String get tryAgain => 'Повторить';
   @override
+  String get noEngineHere => 'Движок Novra работает как служба этого компьютера, и он ещё не установлен или не запущен. Установка один раз спросит пароль компьютера.';
+  @override
+  String get installEngine => 'Установить движок';
+  @override
+  String get updateEngine => 'Обновить движок';
+  @override
+  String get connectionMode => 'Режим подключения';
+  @override
+  String get modeVpn => 'VPN';
+  @override
+  String get modeVpnBody => 'Все программы компьютера идут через туннель.';
+  @override
+  String get modeProxy => 'Прокси';
+  @override
+  String get engineBehind => 'С этим приложением пришёл более новый движок, чем тот, что работает на компьютере.';
+  @override
+  String get modeProxyBody => systemProxyHere
+      ? 'Браузеры и программы, которые следуют системным настройкам прокси, идут через туннель; остальные — как раньше.'
+      : 'Через туннель идут программы, настроенные на прокси 127.0.0.1:1080 (SOCKS5).';
+  @override
   String get engineGone => 'Движок не отвечает; через несколько секунд будет новая попытка.';
   @override
   String stage(String type) => stageWithForm(type, _stages, _forms);

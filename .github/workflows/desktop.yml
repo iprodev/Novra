@@ -1,0 +1,80 @@
+name: desktop
+
+# Novra for Windows and macOS: built as a release builds them
+# (scripts/windows-release.sh, scripts/macos-release.sh), installed on
+# GitHub's real machines as a user installs them, and the app driven
+# against the engine as the system's service in both its modes, the VPN
+# and the proxy (scripts/desktop-e2e.sh).
+on:
+  pull_request:
+    paths:
+      - "app/**"
+      - "packaging/windows/**"
+      - "scripts/*-release.sh"
+      - "scripts/desktop-e2e.sh"
+      - "scripts/install-flutter.sh"
+      - "go.mod"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: The version the app says it is, as v1.2.3
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: flutter
+        run: cygpath -w "$(scripts/install-flutter.sh)" >> "$GITHUB_PATH"
+      - name: Inno Setup
+        run: |
+          command -v iscc || [ -x "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ] || choco install innosetup -y --no-progress
+      - name: the installer, as a release builds it
+        env:
+          VERSION: ${{ inputs.version }}
+        run: scripts/windows-release.sh "${VERSION:-v0.0.1}"
+      - name: installed, and driven as its user drives it
+        run: scripts/desktop-e2e.sh dist/Novra-windows-x64-setup.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: novra-windows
+          path: dist/Novra-windows-x64-setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: flutter
+        run: scripts/install-flutter.sh >> "$GITHUB_PATH"
+      - name: the disk image, as a release builds it
+        env:
+          VERSION: ${{ inputs.version }}
+        run: scripts/macos-release.sh "${VERSION:-v0.0.1}"
+      - name: installed, and driven as its user drives it
+        run: scripts/desktop-e2e.sh dist/Novra-macos-universal.dmg
+      - uses: actions/upload-artifact@v7
+        with:
+          name: novra-macos
+          path: dist/Novra-macos-universal.dmg
+          if-no-files-found: error
+          retention-days: 14

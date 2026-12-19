@@ -49,13 +49,21 @@ void _ready(AppState state) {
 /// them on here.
 Stream<String> _linksFromOtherStarts() {
   final links = StreamController<String>.broadcast();
-  const MethodChannel('novra/desktop').setMethodCallHandler((call) async {
+  const channel = MethodChannel('novra/desktop');
+  channel.setMethodCallHandler((call) async {
     final link = call.arguments;
     if (call.method == 'link' && link is String && link.startsWith('novra://')) {
       links.add(link);
     }
     return null;
   });
+  // On macOS the app is not started with its link but given it after: the
+  // links that came before this side listened are asked for.
+  channel.invokeListMethod<Object?>('pending').then((pending) {
+    for (final link in pending ?? const []) {
+      if (link is String && link.startsWith('novra://')) links.add(link);
+    }
+  }, onError: (Object _) {});
   return links.stream;
 }
 
@@ -107,6 +115,22 @@ class _StarterState extends State<Starter> {
     }
   }
 
+  /// Installs the engine that came with the app, then looks for it.
+  Future<void> _install() async {
+    _retry?.cancel();
+    setState(() => _trying = true);
+    try {
+      await widget.state.control.installEngine();
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    } finally {
+      if (mounted) setState(() => _trying = false);
+    }
+    // The service takes a moment to answer.
+    await Future<void>.delayed(const Duration(seconds: 1));
+    if (mounted) await _try();
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
@@ -124,18 +148,21 @@ class _StarterState extends State<Starter> {
       builder: typefaceFor,
       home: _error == null
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
-          : Waiting(error: _error!, trying: _trying, onTry: _try),
+          : Waiting(error: _error!, trying: _trying, onTry: _try, onInstall: installsEngine ? _install : null),
     );
   }
 }
 
 /// What is wrong with the engine, and what puts it right.
 class Waiting extends StatelessWidget {
-  const Waiting({super.key, required this.error, required this.trying, required this.onTry});
+  const Waiting({super.key, required this.error, required this.trying, required this.onTry, this.onInstall});
 
   final Object error;
   final bool trying;
   final VoidCallback onTry;
+
+  /// Installs the engine, where the app does that itself.
+  final VoidCallback? onInstall;
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +170,9 @@ class Waiting extends StatelessWidget {
     final theme = Theme.of(context);
     final code = error is ControlError ? (error as ControlError).code : 0;
     final message = error is ControlError ? (error as ControlError).message : '$error';
+    final install = onInstall != null && code == ControlError.noEngine;
     final (explanation, command) = switch (code) {
+      ControlError.noEngine when install => (s.noEngineHere, null),
       ControlError.noEngine => (s.noEngine, 'sudo systemctl enable --now novrad'),
       ControlError.notAllowed => (s.notAllowed, _commandIn(message) ?? 'sudo usermod -aG novra "\$USER"'),
       _ => (s.engineError, null),
@@ -178,9 +207,16 @@ class Waiting extends StatelessWidget {
               child: SelectableText(message, style: theme.textTheme.bodySmall),
             ),
             const SizedBox(height: 24),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton(onPressed: trying ? null : onTry, child: Text(s.tryAgain)),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                if (install) FilledButton(onPressed: trying ? null : onInstall, child: Text(s.installEngine)),
+                if (install)
+                  OutlinedButton(onPressed: trying ? null : onTry, child: Text(s.tryAgain))
+                else
+                  FilledButton(onPressed: trying ? null : onTry, child: Text(s.tryAgain)),
+              ],
             ),
           ],
         ),
