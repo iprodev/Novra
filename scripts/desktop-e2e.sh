@@ -81,7 +81,9 @@ else
 	app="/c/Program Files/Novra"
 	"$PKG" //VERYSILENT //SUPPRESSMSGBOXES //NORESTART //SP-
 	[ -f "$app/Novra.exe" ] || fail "the installer put no Novra.exe in $app"
-	[ -f "$app/wintun.dll" ] || fail "the installer put no wintun.dll in $app"
+	for file in wintun.dll vcruntime140.dll msvcp140.dll; do
+		[ -f "$app/$file" ] || fail "the installer put no $file in $app"
+	done
 	sc query Novra | grep -q RUNNING || fail "the service Novra is not running"
 	engine="$app/novrad.exe"
 fi
@@ -106,14 +108,25 @@ link=$("$WORK/novra-server$exe" link -zone t.example -key "$WORK/key" -resolver 
 "$novra" settings set routing.rules '[{"ip":["1.0.0.1"],"action":"block"}]'
 
 say "the app from source, in both modes"
+# Two scripts the test runs: what the refused destination answers, and
+# "on" while the system's web proxy is on and points at the app's.
 if [ $system = macos ]; then
-	ask='curl -s -o /dev/null -w %{http_code} -m 8 --noproxy "*" http://1.0.0.1/'
-	# "on" while the system's web proxy is on and points at the app's.
-	proxy='[ "$(scutil --proxy | grep -cE "HTTPEnable : 1|HTTPPort : 10809")" = 2 ] && echo on || echo off'
+	ask="$WORK/ask.sh" proxy="$WORK/proxy.sh"
+	cat > "$ask" << 'SCRIPT'
+curl -s -o /dev/null -w '%{http_code}' -m 8 --noproxy '*' http://1.0.0.1/
+SCRIPT
+	cat > "$proxy" << 'SCRIPT'
+[ "$(scutil --proxy | grep -cE 'HTTPEnable : 1|HTTPPort : 10809')" = 2 ] && echo on || echo off
+SCRIPT
 else
-	ask='curl -s -o NUL -w %{http_code} -m 8 --noproxy * http://1.0.0.1/'
-	key='"HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings"'
-	proxy="reg query $key /v ProxyServer 2>NUL | findstr 10809 >NUL && reg query $key /v ProxyEnable | findstr 0x1 >NUL && echo on || echo off"
+	cat > "$WORK/ask.ps1" << 'SCRIPT'
+curl.exe -s -o NUL -w '%{http_code}' -m 8 --noproxy '*' http://1.0.0.1/
+SCRIPT
+	cat > "$WORK/proxy.ps1" << 'SCRIPT'
+$s = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
+if ($s.ProxyEnable -eq 1 -and "$($s.ProxyServer)" -like '*10809*') { 'on' } else { 'off' }
+SCRIPT
+	ask=$(cygpath -w "$WORK/ask.ps1") proxy=$(cygpath -w "$WORK/proxy.ps1")
 fi
 (
 	cd "$HERE/app"

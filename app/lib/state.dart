@@ -396,6 +396,13 @@ class AppState extends ChangeNotifier {
     final latest = tag.startsWith('v') ? tag.substring(1) : tag;
     if (!newer(latest, appVersion)) return null;
     var url = '${r['url'] ?? ''}';
+    // On Windows and macOS, the file that installs it there.
+    if (onDesktop && desktopFile.isNotEmpty) {
+      for (final a in (r['assets'] as List? ?? const [])) {
+        final asset = (a as Map).cast<String, Object?>();
+        if (asset['name'] == desktopFile) url = '${asset['url'] ?? url}';
+      }
+    }
     // On a phone, the APK itself, the one for the phone's processor: the
     // release has one per processor.
     if (!onDesktop) {

@@ -13,6 +13,16 @@ bool onDesktop = !kIsWeb && (Platform.isLinux || Platform.isMacOS || Platform.is
 /// the proxy mode: macOS and Windows, where browsers follow them.
 bool systemProxyHere = !kIsWeb && (Platform.isMacOS || Platform.isWindows);
 
+/// The file of a release that installs the app on this computer; empty
+/// where there is none.
+String desktopFile = kIsWeb
+    ? ''
+    : Platform.isWindows
+        ? 'Novra-windows-x64-setup.exe'
+        : Platform.isMacOS
+            ? 'Novra-macos-universal.dmg'
+            : '';
+
 /// Whether the app installs its engine itself (novrad install), asking for
 /// the computer's password: macOS and Windows. On Linux a package does.
 bool installsEngine = !kIsWeb && (Platform.isMacOS || Platform.isWindows);

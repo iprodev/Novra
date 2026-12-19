@@ -244,6 +244,7 @@ class FakeControl implements Control {
           'url': 'https://github.com/iprodev/Novra/releases/tag/$latestRelease',
           'assets': [
             {'name': 'Novra-arm64-v8a.apk', 'url': 'https://example.test/Novra-arm64-v8a.apk', 'size': 1},
+            {'name': 'Novra-windows-x64-setup.exe', 'url': 'https://example.test/Novra-windows-x64-setup.exe', 'size': 1},
             {'name': 'Novra-x86_64.apk', 'url': 'https://example.test/Novra-x86_64.apk', 'size': 1},
           ],
         };

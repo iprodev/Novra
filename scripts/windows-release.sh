@@ -53,6 +53,12 @@ cp "$work/wintun/LICENSE.txt" "$root/wintun-LICENSE.txt"
 )
 cp -r app/build/windows/x64/runner/Release/. "$root/"
 [ -f "$root/Novra.exe" ] || fail "the app was not built as Novra.exe"
+# What programs built with Visual C++ need to start, for a Windows that has
+# not got it: beside the app, as Microsoft lets them go with a program.
+for dll in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+	[ -f "/c/Windows/System32/$dll" ] || fail "this machine has no $dll to pack"
+	cp "/c/Windows/System32/$dll" "$root/"
+done
 cp LICENSE "$root/LICENSE.txt"
 
 iscc=$(command -v iscc || true)
