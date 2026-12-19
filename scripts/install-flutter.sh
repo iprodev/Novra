@@ -21,6 +21,22 @@ MACOS_ARM64_SHA256=b68ccf5b6632f71ab0c8c7071e9e5017880933a311c164a51c7d03719f7d9
 WINDOWS_SHA256=66e36808bef44e7eea605e13cb18e809ff6529d4fbda8bb330a0a1e6603775e8
 BASE=https://storage.googleapis.com/flutter_infra_release/releases/stable
 
+# The kind of processor Windows runs on: NOVRA_WINDOWS_ARCH if said, else
+# the system's own word for it (Git's shell may run as an Intel/AMD program
+# on an Arm machine, where its PROCESSOR_ARCHITECTURE says AMD64).
+windows_arch() {
+	case "${NOVRA_WINDOWS_ARCH:-}" in
+	x64 | arm64)
+		echo "$NOVRA_WINDOWS_ARCH"
+		return
+		;;
+	esac
+	case $(reg query 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' //v PROCESSOR_ARCHITECTURE 2> /dev/null) in
+	*ARM64*) echo arm64 ;;
+	*) echo x64 ;;
+	esac
+}
+
 # fetch_zip URL SHA256: Flutter's archive for this system, checked, and
 # unpacked beside where it goes.
 fetch_zip() {
@@ -50,7 +66,18 @@ if [ ! -x "$dest/bin/flutter" ]; then
 		fetch_zip "$BASE/macos/flutter_macos_arm64_${VERSION}-stable.zip" "$MACOS_ARM64_SHA256" >&2
 		;;
 	MINGW* | MSYS*)
-		fetch_zip "$BASE/windows/flutter_windows_${VERSION}-stable.zip" "$WINDOWS_SHA256" >&2
+		if [ "$(windows_arch)" = arm64 ]; then
+			# Flutter's archive for Windows is for Intel/AMD: on Arm, its
+			# repository at the version's tag, which fetches the Dart for Arm.
+			git -c core.longpaths=true clone -q --depth 1 --branch "$VERSION" https://github.com/flutter/flutter.git "$dest" >&2
+			at=$(git -C "$dest" rev-parse HEAD)
+			if [ "$at" != "$REVISION" ]; then
+				echo "Flutter's tag $VERSION is $at, not $REVISION" >&2
+				exit 1
+			fi
+		else
+			fetch_zip "$BASE/windows/flutter_windows_${VERSION}-stable.zip" "$WINDOWS_SHA256" >&2
+		fi
 		;;
 	*-x86_64)
 		archive=$(mktemp)

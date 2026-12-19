@@ -28,8 +28,17 @@ permissions:
 
 jobs:
   windows:
-    runs-on: windows-latest
-    timeout-minutes: 90
+    # On Intel/AMD and on Arm: Flutter builds for the kind it runs on.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-latest, arch: x64}
+          - {runner: windows-11-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      NOVRA_WINDOWS_ARCH: ${{ matrix.arch }}
     defaults:
       run:
         shell: bash
@@ -41,18 +50,26 @@ jobs:
       - name: flutter
         run: cygpath -w "$(scripts/install-flutter.sh)" >> "$GITHUB_PATH"
       - name: Inno Setup
+        shell: pwsh
         run: |
-          command -v iscc || [ -x "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ] || choco install innosetup -y --no-progress
+          if (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") { exit 0 }
+          if (Get-Command choco -ErrorAction SilentlyContinue) {
+            choco install innosetup -y --no-progress
+          } else {
+            Invoke-WebRequest https://jrsoftware.org/download.php/is.exe -OutFile "$env:RUNNER_TEMP\is.exe"
+            Start-Process "$env:RUNNER_TEMP\is.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait
+          }
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { throw "Inno Setup did not install." }
       - name: the installer, as a release builds it
         env:
           VERSION: ${{ inputs.version }}
         run: scripts/windows-release.sh "${VERSION:-v0.0.1}"
       - name: installed, and driven as its user drives it
-        run: scripts/desktop-e2e.sh dist/Novra-windows-x64-setup.exe
+        run: scripts/desktop-e2e.sh dist/Novra-windows-${{ matrix.arch }}-setup.exe
       - uses: actions/upload-artifact@v7
         with:
-          name: novra-windows
-          path: dist/Novra-windows-x64-setup.exe
+          name: novra-windows-${{ matrix.arch }}
+          path: dist/Novra-windows-${{ matrix.arch }}-setup.exe
           if-no-files-found: error
           retention-days: 14
 

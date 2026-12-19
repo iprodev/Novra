@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Builds Novra for Windows (x64) and puts its installer in dist/:
-# Novra-windows-x64-setup.exe, with the app, the engine novrad as the
-# system's service, and Wintun's driver for the tunnel device. The engine
+# Builds Novra for Windows and puts its installer in dist/:
+# Novra-windows-x64-setup.exe on an Intel/AMD machine, or
+# Novra-windows-arm64-setup.exe on an Arm one (Flutter builds for the kind it
+# runs on), with the app, the engine novrad as the system's service, and
+# Wintun's driver for the tunnel device. The engine
 # is the core's at the version go.mod names. Run on Windows, in Git Bash,
 # with Flutter (scripts/install-flutter.sh), Go, Python and Inno Setup 6:
 #
@@ -25,6 +27,24 @@ fail() {
 
 version="${TAG#v}"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]] || fail "not a version: $TAG"
+# The kind of processor Windows runs on: NOVRA_WINDOWS_ARCH if said, else
+# the system's own word for it (Git's shell may run as an Intel/AMD program
+# on an Arm machine, where its PROCESSOR_ARCHITECTURE says AMD64).
+windows_arch() {
+	case "${NOVRA_WINDOWS_ARCH:-}" in
+	x64 | arm64)
+		echo "$NOVRA_WINDOWS_ARCH"
+		return
+		;;
+	esac
+	case $(reg query 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' //v PROCESSOR_ARCHITECTURE 2> /dev/null) in
+	*ARM64*) echo arm64 ;;
+	*) echo x64 ;;
+	esac
+}
+arch=$(windows_arch)
+goarch=${arch/x64/amd64}
+setup="Novra-windows-$arch-setup.exe"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 root="$work/root"
@@ -34,13 +54,13 @@ mkdir -p "$root" dist
 # novra.exe and Novra.exe would be one file to Windows.
 core=github.com/iprodev/novracore
 engine=$(go list -m -f '{{.Version}}' "$core")
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags '-s -w -buildid=' -o "$root/novrad.exe" "$core/cmd/novrad"
+CGO_ENABLED=0 GOOS=windows GOARCH=$goarch go build -trimpath -ldflags '-s -w -buildid=' -o "$root/novrad.exe" "$core/cmd/novrad"
 
 curl -sSfLo "$work/wintun.zip" "$WINTUN_URL"
 got=$(sha256sum "$work/wintun.zip" | cut -d' ' -f1)
 [ "$got" = "$WINTUN_SHA256" ] || fail "wintun.zip: sha256 $got, not $WINTUN_SHA256"
 (cd "$work" && python -m zipfile -e wintun.zip .)
-cp "$work/wintun/bin/amd64/wintun.dll" "$root/"
+cp "$work/wintun/bin/$goarch/wintun.dll" "$root/"
 cp "$work/wintun/LICENSE.txt" "$root/wintun-LICENSE.txt"
 
 # The app. Its version is the release's; it knows the engine's, to tell
@@ -51,7 +71,8 @@ cp "$work/wintun/LICENSE.txt" "$root/wintun-LICENSE.txt"
 	flutter build windows --release --build-name="${version%%[-+]*}" \
 		--dart-define=NOVRA_APP_VERSION="$version" --dart-define=NOVRA_ENGINE_VERSION="$engine"
 )
-cp -r app/build/windows/x64/runner/Release/. "$root/"
+[ -d "app/build/windows/$arch/runner/Release" ] || fail "Flutter did not build for $arch: $(ls app/build/windows)"
+cp -r "app/build/windows/$arch/runner/Release/." "$root/"
 [ -f "$root/Novra.exe" ] || fail "the app was not built as Novra.exe"
 # What programs built with Visual C++ need to start, for a Windows that has
 # not got it: beside the app, as Microsoft lets them go with a program.
@@ -64,6 +85,6 @@ cp LICENSE "$root/LICENSE.txt"
 iscc=$(command -v iscc || true)
 [ -n "$iscc" ] || iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
 [ -x "$iscc" ] || fail "no Inno Setup 6 (iscc)"
-"$iscc" -Q "-DVersion=${version%%[-+]*}" "-DSource=$(cygpath -w "$root")" "-DOutput=$(cygpath -w "$PWD/dist")" "$(cygpath -w "$PWD/packaging/windows/novra.iss")"
-[ -f dist/Novra-windows-x64-setup.exe ] || fail "Inno Setup made no installer"
-ls -l dist/Novra-windows-x64-setup.exe
+"$iscc" -Q "-DVersion=${version%%[-+]*}" "-DArch=$arch" "-DSource=$(cygpath -w "$root")" "-DOutput=$(cygpath -w "$PWD/dist")" "$(cygpath -w "$PWD/packaging/windows/novra.iss")"
+[ -f "dist/$setup" ] || fail "Inno Setup made no installer"
+ls -l "dist/$setup"

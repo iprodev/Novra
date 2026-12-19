@@ -10,10 +10,18 @@ name: linux
 # It is built on Ubuntu 22.04 so that it runs where that version's C
 # library or a newer one is: Ubuntu 22.04, Debian 12, Fedora 36 and later.
 #
-# Run by hand: since 2026-12-10 only the Android app is tested on every
-# change and released (the owner's choice); Linux waits.
+# Run by hand and on changes to how Linux builds are made; a release runs
+# it for its AppImages (the .deb and .rpm are not released since
+# 2026-12-10, the owner's choice).
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "packaging/linux/**"
+      - "scripts/linux-*.sh"
+      - "scripts/install-flutter.sh"
+      - "app/linux/**"
+      - ".github/workflows/linux.yml"
   workflow_call:
     inputs:
       version:
@@ -46,6 +54,22 @@ jobs:
           sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
             librsvg2-bin xvfb dbus-x11 curl > /dev/null
           go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.46.0
+      # appimagetool makes the AppImage. It is an AppImage itself, run
+      # unpacked: runners have no FUSE.
+      - name: appimagetool
+        run: |
+          set -euo pipefail
+          machine=$(uname -m)
+          case $machine in
+            x86_64) sum=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 ;;
+            aarch64) sum=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158 ;;
+          esac
+          tool="$RUNNER_TEMP/appimagetool"
+          curl -fsSL -o "$tool" "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$machine.AppImage"
+          echo "$sum  $tool" | sha256sum -c -
+          chmod +x "$tool"
+          echo "APPIMAGETOOL=$tool" >> "$GITHUB_ENV"
+          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
       - name: flutter
         run: scripts/install-flutter.sh >> "$GITHUB_PATH"
       - name: the packages, as a release builds them
@@ -60,6 +84,58 @@ jobs:
           path: dist/novra-linux-*
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: novra-appimage-${{ matrix.arch }}
+          path: dist/Novra-linux-*.AppImage
+          if-no-files-found: error
+          retention-days: 14
+
+  # The AppImage on a computer without Novra's package: its engine made the
+  # system's service by novrad install, as the app has it done with the
+  # computer's password; the app started from the AppImage finds it.
+  appimage:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: amd64, file: x64}
+          - {runner: ubuntu-24.04-arm, arch: arm64, file: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: novra-appimage-${{ matrix.arch }}
+          path: dist
+      - name: what the test needs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb dbus-x11 libgtk-3-0t64 libegl1 libgles2 > /dev/null
+      - name: installed from the AppImage, and the app finds its engine
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          set -euo pipefail
+          image="$PWD/dist/Novra-linux-${{ matrix.file }}.AppImage"
+          chmod +x "$image"
+          cd "$RUNNER_TEMP"
+          "$image" --appimage-extract > /dev/null
+          engine=squashfs-root/usr/lib/novra/novrad
+          "$engine" version
+          # What the app runs with pkexec.
+          sudo "$engine" install
+          systemctl is-active --quiet novrad
+          getent group novra | grep -qw "$(id -un)"
+          test -x /usr/local/lib/novra/novrad
+          # The app, from the AppImage, finds the engine and is let in.
+          xvfb-run -a dbus-run-session -- timeout 40 "$image" > app.log 2>&1 || true
+          cat app.log
+          grep -q "novra: ready" app.log
+          sudo /usr/local/lib/novra/novrad uninstall
+          ! systemctl is-active --quiet novrad
+          test ! -e /usr/local/lib/novra/novrad
 
   newer:
     needs: linux
