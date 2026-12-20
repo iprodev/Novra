@@ -239,6 +239,17 @@ class SRu extends S {
   @override
   String get searchBusy => 'Поиск уже идёт.';
   @override
+  String get searchOwn => 'Свой резолвер: пробуется первым';
+  @override
+  String get searchAddAndAgain => 'Добавить и искать снова';
+  @override
+  String get serviceLocal => 'Этой сети';
+  @override
+  String dnsService(String name) => 'Сервис: $name';
+  @override
+  String dnsBanned(int minutes) =>
+      'Перестал отвечать, пока другие отвечают, — похоже на бан: не спрашиваем его ${number('$minutes')} мин';
+  @override
   String get stop => 'Стоп';
   @override
   String millis(int n) => '$n мс';

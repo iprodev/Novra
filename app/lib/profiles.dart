@@ -6,6 +6,7 @@ import 'package:qr/qr.dart';
 
 import 'cdn.dart';
 import 'control.dart';
+import 'dns.dart';
 import 'models.dart';
 import 'platform.dart';
 import 'state.dart';
@@ -868,6 +869,9 @@ class _SearchDialogState extends State<_SearchDialog> {
   /// Why the search did not start, if it did not.
   String? _refused;
 
+  /// The user's own resolver, to add and search again with.
+  final _own = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -875,7 +879,14 @@ class _SearchDialogState extends State<_SearchDialog> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
+  @override
+  void dispose() {
+    _own.dispose();
+    super.dispose();
+  }
+
   Future<void> _start() async {
+    setState(() => _refused = null);
     try {
       await widget.state.findResolvers(widget.profile.id);
     } on ControlError catch (e) {
@@ -883,6 +894,25 @@ class _SearchDialogState extends State<_SearchDialog> {
       final s = S.of(context);
       setState(() => _refused = e.code == ControlError.busy ? s.searchBusy : e.message);
     }
+  }
+
+  /// Puts what was written among the user's own resolvers, which a search
+  /// tries first, and searches again.
+  Future<void> _addAndSearch() async {
+    final have = widget.state.dnsResolvers;
+    final added = <String>[];
+    for (final r in _own.text.split(RegExp(r'[\s,،;]+'))) {
+      final resolver = r.trim();
+      if (resolver.isNotEmpty && !have.contains(resolver) && !added.contains(resolver)) added.add(resolver);
+    }
+    try {
+      if (added.isNotEmpty) await widget.state.setDns(resolvers: [...have, ...added]);
+    } on ControlError catch (e) {
+      if (mounted) setState(() => _refused = e.message);
+      return;
+    }
+    _own.clear();
+    await _start();
   }
 
   @override
@@ -929,22 +959,63 @@ class _SearchDialogState extends State<_SearchDialog> {
                     Text(_refused!, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)),
                   if (found.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    for (final f in found.take(5))
+                    // Every one found, each with its service.
+                    for (final f in found)
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        key: ValueKey('found ${f.resolver}'),
+                        padding: const EdgeInsets.symmetric(vertical: 3),
                         child: Row(
                           children: [
                             Expanded(
-                              child: Text(f.resolver,
-                                  textDirection: TextDirection.ltr,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: Text(f.resolver,
+                                        textDirection: TextDirection.ltr,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall),
+                                  ),
+                                  if (s.serviceName(f.service) != f.service)
+                                    Text(s.serviceName(f.service),
+                                        style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.outline)),
+                                ],
+                              ),
                             ),
                             if (f.rttMs > 0) Text(s.millis(f.rttMs), style: theme.textTheme.bodySmall),
                           ],
                         ),
                       ),
                   ],
+                  if (!searching) ...[
+                    const SizedBox(height: 16),
+                    TextField(
+                      key: const ValueKey('own resolver'),
+                      controller: _own,
+                      keyboardType: TextInputType.url,
+                      textDirection: TextDirection.ltr,
+                      decoration: InputDecoration(
+                        labelText: s.searchOwn,
+                        hintText: s.dnsAddHint,
+                        hintMaxLines: 3,
+                        border: const OutlineInputBorder(),
+                      ),
+                      onSubmitted: (_) => _addAndSearch(),
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: FilledButton.tonal(onPressed: _addAndSearch, child: Text(s.searchAddAndAgain)),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    key: const ValueKey('to resolvers'),
+                    icon: const Icon(Icons.dns_outlined),
+                    label: Text(s.dnsTitle),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DnsScreen(state: widget.state))),
+                  ),
                 ],
               ),
             ),

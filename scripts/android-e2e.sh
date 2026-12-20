@@ -150,11 +150,12 @@ got=$(ask "$HOST" 8083)
 got=$(ask "$HOST" 8082)
 [ "$got" = "novra-e2e-page" ] || fail "through the tunnel the web server answered: '$got'"
 echo "through the tunnel: $got; the refused port: refused"
-# A name: looked up by the engine through the tunnel, over HTTPS at
-# 1.1.1.1, and reached through the tunnel. The request is left open for a
-# while: example.com's servers answer nothing to a request whose sender
-# ended its side at once (from this machine, without the tunnel, as well),
-# and since core v0.18.0 the end of a request goes through as it is.
+# A name: looked up by the engine through the tunnel at 1.1.1.1 (over
+# plain DNS on TCP, the way here riding on DNS; over HTTPS on other ways),
+# and reached through the tunnel. The request is left open for a while:
+# example.com's servers answer nothing to a request whose sender ended its
+# side at once (from this machine, without the tunnel, as well), and since
+# core v0.18.0 the end of a request goes through as it is.
 got=$(adb shell su shell sh -c "'(printf \"HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n\"; sleep 5) | nc -w 15 example.com 80 2>/dev/null | head -n 1'" | tr -d '\r')
 case "$got" in
 HTTP/1.*) echo "example.com answered: $got" ;;

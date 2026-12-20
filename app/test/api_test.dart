@@ -191,20 +191,36 @@ void main() {
     expect(control.sent['scan.start'], {'profile': 'tunnel', 'keep': true});
     expect(state.search!.searching, isTrue);
 
+    // The user's own two resolvers are candidates too.
     control.emit('event, scan begins');
     expect(state.search!.profile, 'tunnel');
-    expect(state.search!.total, 3);
+    expect(state.search!.total, 5);
     expect(state.search!.found, isEmpty);
 
     control.emit('event, scan done');
     expect(state.search!.searching, isFalse);
     expect(state.search!.state, 'done');
-    expect(state.search!.done, 3);
+    expect(state.search!.done, 5);
     expect(state.search!.found.single.resolver, '192.0.2.53:53');
     expect(state.search!.found.single.rttMs, 12);
+    expect(state.search!.found.single.service, '192.0.2.53');
 
     await state.stopSearch();
     expect(control.sent.containsKey('scan.cancel'), isTrue);
+  });
+
+  test('how the resolvers fare is read as the engine answers, each with its service', () async {
+    final control = _Recorded({'engine.status': 'engine.status, new'});
+    final state = AppState(control);
+    await state.load();
+    final health = await state.resolverHealth();
+    expect(health.length, 2);
+    expect(health.first.address, '192.0.2.53:53');
+    expect(health.first.service, '192.0.2.53');
+    expect(health.first.alive, isTrue);
+    expect(health.first.banned, isFalse);
+    expect(health.last.service, '192.0.2.54');
+    expect(health.last.bannedUntil, 0);
   });
 
   test('a speed test is read as the engine answers it, and what it refuses with', () async {

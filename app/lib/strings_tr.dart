@@ -227,6 +227,17 @@ class STr extends S {
   @override
   String get searchBusy => 'Zaten bir arama sürüyor.';
   @override
+  String get searchOwn => 'Kendi çözümleyiciniz: önce o denenir';
+  @override
+  String get searchAddAndAgain => 'Ekle ve yeniden ara';
+  @override
+  String get serviceLocal => 'Bu ağınki';
+  @override
+  String dnsService(String name) => 'Hizmet: $name';
+  @override
+  String dnsBanned(int minutes) =>
+      'Diğerleri yanıt verirken yanıt vermeyi bıraktı, engellenmiş gibi: ${number('$minutes')} dk sorulmayacak';
+  @override
   String get stop => 'Durdur';
   @override
   String millis(int n) => '$n ms';

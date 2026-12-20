@@ -227,6 +227,17 @@ class SCkb extends S {
   @override
   String get searchBusy => 'گەڕانێکی تر لە ئارادایە.';
   @override
+  String get searchOwn => 'ڕیزۆڵڤەری خۆت: یەکەم جار ئەم تاقی دەکرێتەوە';
+  @override
+  String get searchAddAndAgain => 'زیادکردن و دووبارە گەڕان';
+  @override
+  String get serviceLocal => 'هی ئەم تۆڕە';
+  @override
+  String dnsService(String name) => 'خزمەتگوزاری: $name';
+  @override
+  String dnsBanned(int minutes) =>
+      'لە کاتێکدا ئەوانی تر وەڵام دەدەنەوە بێدەنگ بوو، وا دیارە بلۆکی کردووە: بۆ ${number('$minutes')} خولەک پرسیاری لێ ناکەین';
+  @override
   String get stop => 'ڕاگرتن';
   @override
   String millis(int n) => '${number('$n')} میلیچرکە';

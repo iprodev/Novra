@@ -84,11 +84,17 @@ only for that; the picture is read where it is and goes nowhere.
 For a profile with a DNS tunnel, "Find resolvers" asks the engine for a
 search (`scan.start` with `keep`, in the
 [control API](https://github.com/iprodev/NovraCore/blob/main/docs/control-api.md)):
-from the network the phone is on, the profile's own resolvers and those of
-public lists are tried, and those that carry the tunnel are put first in
-the profile and remembered for that network. The dialog shows how far it
-got and what it found, and can stop it (going back stops it too). Each
-resolver tried sees the tunnel's domain, which the dialog says.
+from the network the phone is on, the user's own resolvers, the profile's
+own and those of public lists are tried, a service at a time (Google,
+Cloudflare and Quad9 are one service each at all their addresses, the
+network's own resolvers one more), until twelve services are found (core
+v0.70.0), and those that carry the tunnel are put first in the profile and
+remembered for that network. The dialog shows how far it got and every
+resolver it found, with its service, and can stop it (going back stops it
+too); once it is over, a resolver of the user's own can be written in, to
+be put among theirs and searched for again, and a button leads to
+"Resolvers and record types". Each resolver tried sees the tunnel's domain,
+which the dialog says.
 
 Settings, "Resolvers and record types" (ریزالورها و نوع رکورد), shapes
 every profile over DNS (`dns_tunnel` in the settings, core v0.35.0): the
@@ -99,7 +105,11 @@ remembered for each network), or TXT, AAAA or A for all; and the resolvers
 left out. While connected over DNS it lists the resolvers in use
 (`engine.resolvers`, asked every 3 s while the screen shows): the record
 type each is asked in, its round trip, its share of unanswered queries and
-of all queries, and whether it is set aside for not answering. A switch
+of all queries, its service where it has a name (Google, Cloudflare, Quad9,
+the network's own), and whether it is set aside for not answering, or its
+service is left alone for a while as one that banned the phone: one that
+stopped answering while others answered (core v0.70.0), with the minutes
+left. A switch
 leaves one out, or lets it back in; the last one in use of a chain stays.
 Resolvers added or left out are taken at once by the connection; the rest
 from the next. A answers need a server of core v0.35.0 or later

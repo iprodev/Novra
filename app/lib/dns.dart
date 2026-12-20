@@ -99,6 +99,12 @@ class _DnsScreenState extends State<DnsScreen> {
   /// resolver over UDP with its port.
   static bool _same(String a, String b) => a == b || '$a:53' == b || a == '$b:53';
 
+  /// The minutes until a time in Unix seconds, at least one.
+  static int _minutesLeft(int until) {
+    final left = DateTime.fromMillisecondsSinceEpoch(until * 1000).difference(DateTime.now());
+    return left.inSeconds <= 0 ? 1 : (left.inSeconds + 59) ~/ 60;
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
@@ -215,7 +221,11 @@ class _DnsScreenState extends State<DnsScreen> {
                             ? s.dnsLeftOut
                             : [
                                 s.dnsLine(r.record, r.rttMs, (r.loss * 100).round(), (r.share * 100).round()),
-                                if (!r.alive) s.dnsResting,
+                                if (s.serviceName(r.service) != r.service) s.dnsService(s.serviceName(r.service)),
+                                if (r.banned)
+                                  s.dnsBanned(_minutesLeft(r.bannedUntil))
+                                else if (!r.alive)
+                                  s.dnsResting,
                               ].join('\n'),
                         style: theme.textTheme.bodySmall,
                       ),
