@@ -154,8 +154,11 @@ echo "through the tunnel: $got; the refused port: refused"
 # 1.1.1.1, and reached through the tunnel. The request is left open for a
 # while: example.com's servers answer nothing to a request whose sender
 # ended its side at once (from this machine, without the tunnel, as well),
-# and since core v0.18.0 the end of a request goes through as it is.
-got=$(adb shell su shell sh -c "'(printf \"HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n\"; sleep 5) | nc -w 15 example.com 80 2>/dev/null | head -n 1'" | tr -d '\r')
+# and since core v0.18.0 the end of a request goes through as it is. Since
+# core v0.70.0 the DNS way starts at 8 queries a second, so the lookup over
+# HTTPS and the connection take several seconds before the request leaves:
+# it is left open for 20, lest it arrive together with its end.
+got=$(adb shell su shell sh -c "'(printf \"HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n\"; sleep 20) | nc -w 40 example.com 80 2>/dev/null | head -n 1'" | tr -d '\r')
 case "$got" in
 HTTP/1.*) echo "example.com answered: $got" ;;
 *)
