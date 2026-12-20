@@ -493,6 +493,51 @@ void main() {
     expect(find.textContaining('از این شبکه ریزالوری پیدا نشد'), findsOneWidget);
   });
 
+  testWidgets('the resolver search shows all it found with their services, takes the user\'s own, and leads to the resolvers', (tester) async {
+    final (control, state) = await start(tester, before: (c) => c.call('profiles.import', {'link': 'novra://tunnel'}));
+    await tester.tap(find.text('سرورها'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.byType(GroupTile).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('یافتن ریزالور'));
+    await _pumpFrames(tester);
+    // While it searches, no field to add one.
+    expect(find.byKey(const ValueKey('own resolver')), findsNothing);
+    final found = [
+      for (var i = 1; i <= 7; i++) {'resolver': '203.0.113.$i:53', 'rtt_ms': 100 + i, 'service': '203.0.113.$i'},
+      {'resolver': 'tcp://8.8.8.8:53', 'rtt_ms': 90, 'service': 'google'},
+      {'resolver': '192.168.1.1:53', 'rtt_ms': 30, 'service': 'local'},
+    ];
+    control.searchGoes('tunnel', 'done', done: 96, total: 96, found: found);
+    await tester.pumpAndSettle();
+    // Every one, not the first five.
+    for (final f in found) {
+      await tester.scrollUntilVisible(find.text('${f['resolver']}'), 50, scrollable: find.byType(Scrollable).last);
+      expect(find.text('${f['resolver']}'), findsOneWidget);
+    }
+    expect(find.text('Google'), findsOneWidget);
+    expect(find.text('خود شبکه'), findsOneWidget);
+    // A service by its address is not said twice.
+    expect(find.text('203.0.113.1'), findsNothing);
+
+    // The user's own: put first among theirs, and searched again.
+    final starts = control.calls.where((c) => c == 'scan.start').length;
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('own resolver')), 50, scrollable: find.byType(Scrollable).last);
+    await tester.enterText(find.byKey(const ValueKey('own resolver')), ' tcp://9.9.9.9 ');
+    await tester.tap(find.text('افزودن و جست‌وجوی دوباره'));
+    await _pumpFrames(tester);
+    expect(state.dnsResolvers, contains('tcp://9.9.9.9'));
+    expect(control.calls.where((c) => c == 'scan.start').length, starts + 1);
+    control.searchGoes('tunnel', 'done', done: 97, total: 97, found: found);
+    await tester.pumpAndSettle();
+
+    // And to the resolvers and their record types.
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('to resolvers')), 50, scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.byKey(const ValueKey('to resolvers')));
+    await tester.pumpAndSettle();
+    expect(find.text('tcp://9.9.9.9'), findsOneWidget);
+  });
+
   testWidgets('a profile\'s ways are put in another order', (tester) async {
     final (control, state) = await start(tester, before: (c) {
       c.call('warp.register', {'masque_first': true});
@@ -1230,6 +1275,33 @@ void main() {
     }
     expect(control.settings.containsKey('dns_tunnel'), isFalse);
     expect(state.dnsMode, 'add');
+  });
+
+  testWidgets('a resolver\'s service is named, and one banned says for how long it is left alone', (tester) async {
+    final (control, _) = await start(tester);
+    control.resolverChanges['192.0.2.54:53'] = {
+      'service': 'google',
+      'banned': true,
+      'banned_until': DateTime.now().add(const Duration(minutes: 5)).millisecondsSinceEpoch ~/ 1000,
+    };
+    control.resolverChanges['192.0.2.53:53'] = {'service': 'local'};
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('پیشرفته'), 300);
+    await tester.tap(find.text('پیشرفته'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ریزالورها و نوع رکورد'));
+    await tester.pumpAndSettle();
+    control.setState('connected', chain: 'relay > noise-kcp > dns > dns');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    final screen = find.descendant(of: find.byType(DnsScreen), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('192.0.2.54:53'), 100, scrollable: screen);
+    expect(find.textContaining('سرویس: Google'), findsOneWidget);
+    expect(find.textContaining('سرویس: خود شبکه'), findsOneWidget);
+    expect(find.textContaining('ظاهراً مسدود کرده. ۵ دقیقه از آن نمی‌پرسیم'), findsOneWidget);
+    // Banned is said in place of set aside.
+    expect(find.textContaining('جواب نمی‌دهد؛ مدتی کنار گذاشته شده'), findsNothing);
   });
 
   testWidgets('how each resolver fares is shown while connected, and one is left out and let back in', (tester) async {

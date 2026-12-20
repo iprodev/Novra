@@ -223,6 +223,17 @@ class SAr extends S {
   @override
   String get searchBusy => 'هناك بحث جارٍ بالفعل.';
   @override
+  String get searchOwn => 'محلّلك الخاص: يُجرَّب أولًا';
+  @override
+  String get searchAddAndAgain => 'أضف وابحث من جديد';
+  @override
+  String get serviceLocal => 'الخاص بهذه الشبكة';
+  @override
+  String dnsService(String name) => 'الخدمة: $name';
+  @override
+  String dnsBanned(int minutes) =>
+      'توقف عن الرد بينما يرد غيره، ويبدو أنه حظر الجهاز: لن نسأله لمدة ${number('$minutes')} دقيقة';
+  @override
   String get stop => 'أوقف';
   @override
   String millis(int n) => '$n ملّي ثانية';

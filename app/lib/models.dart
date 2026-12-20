@@ -517,15 +517,20 @@ class ResolverSearch {
 /// A resolver a search found, as a chain writes it, with how long its
 /// first answer took.
 class FoundResolver {
-  const FoundResolver({required this.resolver, this.rttMs = 0});
+  const FoundResolver({required this.resolver, this.rttMs = 0, this.service = ''});
 
   factory FoundResolver.fromJson(Map<String, Object?> json) => FoundResolver(
         resolver: '${json['resolver'] ?? ''}',
         rttMs: json['rtt_ms'] is num ? (json['rtt_ms'] as num).toInt() : 0,
+        service: '${json['service'] ?? ''}',
       );
 
   final String resolver;
   final int rttMs;
+
+  /// The service it belongs to: google, cloudflare, quad9, local (the
+  /// network's own) or its address; empty from an engine before 0.70.
+  final String service;
 }
 
 /// A search for addresses of a CDN that work where its name does not
@@ -804,6 +809,9 @@ class ResolverHealth {
     this.alive = false,
     this.off = false,
     this.answered = 0,
+    this.service = '',
+    this.banned = false,
+    this.bannedUntil = 0,
   });
 
   factory ResolverHealth.fromJson(Map<String, Object?> json) => ResolverHealth(
@@ -816,7 +824,19 @@ class ResolverHealth {
         alive: json['alive'] == true,
         off: json['off'] == true,
         answered: _int(json['answered']),
+        service: '${json['service'] ?? ''}',
+        banned: json['banned'] == true,
+        bannedUntil: _int(json['banned_until']),
       );
+
+  /// The service it belongs to: google, cloudflare, quad9, local (the
+  /// network's own) or its address; its resolvers share one budget.
+  final String service;
+
+  /// Whether its service stopped answering while others answered, as a
+  /// ban looks, and is left alone until [bannedUntil] (Unix seconds).
+  final bool banned;
+  final int bannedUntil;
 
   /// As the engine writes resolvers: 192.0.2.1:53, tls://dns.example#192.0.2.2.
   final String address;

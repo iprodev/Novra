@@ -141,6 +141,21 @@ abstract class S {
   String get searchFailed;
   String get searchStopped;
   String get searchBusy;
+  String get searchOwn;
+  String get searchAddAndAgain;
+
+  /// A service's name: Google, Cloudflare, Quad9, the network's own, or the
+  /// address it goes by.
+  String serviceName(String service) => switch (service) {
+        'google' => 'Google',
+        'cloudflare' => 'Cloudflare',
+        'quad9' => 'Quad9',
+        'local' => serviceLocal,
+        _ => service,
+      };
+  String get serviceLocal;
+  String dnsService(String name);
+  String dnsBanned(int minutes);
   String get stop;
   String millis(int n);
 
@@ -909,6 +924,17 @@ class SEn extends S {
   String get searchStopped => 'The search was stopped.';
   @override
   String get searchBusy => 'A search is already running.';
+  @override
+  String get searchOwn => 'Your own resolver: it is tried first';
+  @override
+  String get searchAddAndAgain => 'Add and search again';
+  @override
+  String get serviceLocal => 'This network\'s';
+  @override
+  String dnsService(String name) => 'Service: $name';
+  @override
+  String dnsBanned(int minutes) =>
+      'Stopped answering while others answer, as a ban looks: left alone for ${number('$minutes')} min';
   @override
   String get stop => 'Stop';
   @override
@@ -1865,6 +1891,17 @@ class SFa extends S {
   String get searchStopped => 'جستجو متوقف شد.';
   @override
   String get searchBusy => 'یک جستجوی دیگر در جریان است.';
+  @override
+  String get searchOwn => 'ریزالور خودت: اول همین امتحان می‌شود';
+  @override
+  String get searchAddAndAgain => 'افزودن و جست‌وجوی دوباره';
+  @override
+  String get serviceLocal => 'خود شبکه';
+  @override
+  String dnsService(String name) => 'سرویس: $name';
+  @override
+  String dnsBanned(int minutes) =>
+      'وقتی بقیه جواب می‌دهند ساکت شد؛ ظاهراً مسدود کرده. ${number('$minutes')} دقیقه از آن نمی‌پرسیم';
   @override
   String get stop => 'توقف';
   @override

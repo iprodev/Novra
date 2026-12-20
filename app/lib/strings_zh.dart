@@ -212,6 +212,17 @@ class SZh extends S {
   @override
   String get searchBusy => '已经有一个查找在进行。';
   @override
+  String get searchOwn => '你自己的解析器：先试它';
+  @override
+  String get searchAddAndAgain => '添加并重新查找';
+  @override
+  String get serviceLocal => '本网络的';
+  @override
+  String dnsService(String name) => '服务：$name';
+  @override
+  String dnsBanned(int minutes) =>
+      '其他都在回答时它停止了回答，看起来被封禁：${number('$minutes')} 分钟内不再询问';
+  @override
   String get stop => '停止';
   @override
   String millis(int n) => '$n 毫秒';

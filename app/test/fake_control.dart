@@ -35,6 +35,10 @@ class FakeControl implements Control {
   /// What the last warp.register was asked with.
   Map<String, Object?>? warpAsked;
 
+  /// What engine.resolvers says of a resolver besides what was recorded,
+  /// by its address.
+  final resolverChanges = <String, Map<String, Object?>>{};
+
   /// What the last scan.start was asked with.
   Map<String, Object?>? scanAsked;
 
@@ -357,6 +361,7 @@ class FakeControl implements Control {
         final off = [for (final o in ((settings['dns_tunnel'] as Map?)?['off'] as List? ?? const [])) '$o'];
         final answer = _answer('engine.resolvers');
         for (final r in (answer['resolvers'] as List).cast<Map>()) {
+          r.addAll(resolverChanges['${r['address']}'] ?? const <String, Object?>{});
           if (off.contains(r['address'])) {
             r['off'] = true;
             r['alive'] = false;
