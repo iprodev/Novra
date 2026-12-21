@@ -33,6 +33,7 @@ const _forms = {
   'dns': 'یەکەم پرسیارێکی DNS',
   'plain': 'بێ TLS',
   'relay': 'لە ڕێگەی ڕیلەوە',
+  'ech': 'ناو شێوێنراوە، ECH',
 };
 
 const _countries = {

@@ -656,7 +656,8 @@ class _Borrowed extends LocalizationsDelegate<Object?> {
 }
 
 /// A stage's name, with the form of its handshake where the chain says it
-/// ("tls:pieces"): sent whole, in pieces, or with the name in tiny pieces.
+/// ("tls:pieces"): sent whole, in pieces, with the name in tiny pieces, or
+/// with the name encrypted (ECH).
 String stageWithForm(String type, Map<String, String> stages, Map<String, String> forms) {
   final at = type.indexOf(':');
   if (at < 0) return stages[type] ?? type;
@@ -664,6 +665,7 @@ String stageWithForm(String type, Map<String, String> stages, Map<String, String
   // An XHTTP way is named by what it speaks: HTTP/2 (with the form of
   // its handshake), HTTP/3, or HTTP without TLS.
   if (kind == 'xhttp' && (form == 'h3' || form == 'plain')) return stages['xhttp-$form'] ?? type;
+  if (kind == 'xhttp' && form == 'h3-ech') return '${stages['xhttp-h3'] ?? kind} (${forms['ech'] ?? 'ECH'})';
   return '${stages[kind] ?? kind} (${forms[form] ?? form})';
 }
 
@@ -695,6 +697,7 @@ const _formsEn = {
   'dns': 'a DNS query first',
   'plain': 'without TLS',
   'relay': 'through a relay',
+  'ech': 'name encrypted, ECH',
 };
 
 const _stagesFa = {
@@ -725,6 +728,7 @@ const _formsFa = {
   'dns': 'اول یک پرسش DNS',
   'plain': 'بدون TLS',
   'relay': 'از راه رله',
+  'ech': 'نام رمزشده، ECH',
 };
 
 const _countriesEn = {

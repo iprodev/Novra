@@ -33,6 +33,7 @@ const _forms = {
   'dns': '先发一个 DNS 查询',
   'plain': '无 TLS',
   'relay': '经中继',
+  'ech': '名称加密，ECH',
 };
 
 const _countries = {
