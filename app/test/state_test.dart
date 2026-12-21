@@ -237,15 +237,17 @@ void main() {
       expect(state.status.state, EngineState.connected);
       expect(state.status.chain, 'relay > noise-kcp > dns > dns');
 
-      for (var i = 0; i < 2100; i++) {
+      // 20,000 lines are kept; past 21,000, the oldest go down to 20,000.
+      for (var i = 0; i < 21001; i++) {
         control.emit({
           'log': {'time': '2026-12-07T19:12:11Z', 'level': 'INFO', 'msg': 'line $i'},
         });
       }
       control.emit({'something': 'new'});
       await Future<void>.delayed(Duration.zero);
-      expect(state.log.length, 2000);
-      expect(state.log.last.text, 'line 2099');
+      expect(state.log.length, 20000);
+      expect(state.log.first.text, 'line 1001');
+      expect(state.log.last.text, 'line 21000');
 
       control.emit({'link': 'novra://shared'});
       await Future<void>.delayed(Duration.zero);

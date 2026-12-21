@@ -51,7 +51,11 @@ class AppState extends ChangeNotifier {
     log.clear();
     notifyListeners();
   }
-  static const _logLimit = 2000;
+  /// The most log lines kept: enough for a long run of the engine to be
+  /// read back, the tunnel's own lines among them. Past it, the oldest
+  /// [_logSlack] go at once, not one with each new line.
+  static const _logLimit = 20000;
+  static const _logSlack = 1000;
 
   /// A link the app was opened with, waiting to be shown.
   String? pendingLink;
@@ -212,7 +216,9 @@ class AppState extends ChangeNotifier {
       _count();
     } else if (logJson is Map) {
       log.add(LogLine.fromJson(logJson.cast<String, Object?>()));
-      if (log.length > _logLimit) log.removeRange(0, log.length - _logLimit);
+      if (log.length > _logLimit + _logSlack) {
+        log.removeRange(0, log.length - _logLimit);
+      }
     } else if (link is String) {
       pendingLink = link;
     } else if (shared is String) {
