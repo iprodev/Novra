@@ -233,6 +233,10 @@ class AppState extends ChangeNotifier {
       // What was found is now in the profile, first: its link is read
       // again with it.
       if (search!.state == 'done') refresh().catchError((Object _) {});
+    } else if (event['profile'] is String) {
+      // Its server gave other ways, or its page was fetched again.
+      refresh().catchError((Object _) {});
+      return;
     } else {
       return;
     }
@@ -778,10 +782,15 @@ class AppState extends ChangeNotifier {
   }
 
   /// Puts a profile's ways in another order: order lists the chains as
-  /// they are now, by index, in the order they are to be in.
-  /// Puts a profile's ways in another order, and turns those in [off]
-  /// off and the others on; [off] holds places in the old order.
-  Future<void> reorder(String id, List<int> order, {Set<int>? off}) async {
+  /// they are now, by index, in the order they are to be in. Turns those
+  /// in [off] off and the others on; [off] holds places in the old order.
+  /// [was] is the profile as the user saw it: where its ways are others
+  /// since, as its server gave them, nothing is changed.
+  Future<void> reorder(String id, List<int> order, {Set<int>? off, ProfileSummary? was}) async {
+    final now = profiles.where((p) => p.id == id).firstOrNull;
+    if (was != null && now != null && '${was.chains}' != '${now.chains}') {
+      throw ControlError(ControlError.invalid, 'the profile changed');
+    }
     final raw = await control.call('profiles.get', {'id': id});
     if (raw is! Map) throw ControlError(ControlError.notFound, 'no profile $id');
     final profile = raw.cast<String, Object?>();
