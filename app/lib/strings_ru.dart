@@ -33,6 +33,7 @@ const _forms = {
   'dns': 'сначала запрос DNS',
   'plain': 'без TLS',
   'relay': 'через ретранслятор',
+  'ech': 'имя зашифровано, ECH',
 };
 
 const _countries = {

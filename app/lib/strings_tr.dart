@@ -33,6 +33,7 @@ const _forms = {
   'dns': 'önce bir DNS sorgusu',
   'plain': 'TLS\'siz',
   'relay': 'bir aktarıcı üzerinden',
+  'ech': 'ad şifreli, ECH',
 };
 
 const _countries = {

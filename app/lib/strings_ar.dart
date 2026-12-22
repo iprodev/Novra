@@ -33,6 +33,7 @@ const _forms = {
   'dns': 'استعلام DNS أولًا',
   'plain': 'بلا TLS',
   'relay': 'عبر مُرحِّل',
+  'ech': 'الاسم مشفّر، ECH',
 };
 
 const _countries = {

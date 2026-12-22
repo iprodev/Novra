@@ -50,6 +50,13 @@ void main() {
       expect(plain, isNot(contains('HTTP/')), reason: code);
       expect(plain, isNot(contains('TLS')), reason: code);
       expect(plain, isNot(contains(':')), reason: code);
+      // Through a CDN with the name encrypted, over HTTP/3 too.
+      for (final way in ['cdn:ech', 'xhttp:ech', 'xhttp:h3-ech']) {
+        final name = s.stage(way);
+        expect(name, startsWith(way == 'xhttp:h3-ech' ? s.stage('xhttp:h3') : s.stage(way.split(':').first)), reason: code);
+        expect(name, contains('ECH'), reason: code);
+        expect(name, isNot(contains(':')), reason: code);
+      }
       // A WebRTC way through a relay: WebRTC's name, and the relay's.
       final relayed = s.stage('webrtc:relay');
       expect(relayed, startsWith(s.stage('webrtc')), reason: code);
