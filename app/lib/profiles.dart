@@ -1090,7 +1090,7 @@ class _OrderDialogState extends State<_OrderDialog> {
       _error = null;
     });
     try {
-      await widget.state.reorder(widget.profile.id, _order, off: _off);
+      await widget.state.reorder(widget.profile.id, _order, off: _off, was: widget.profile);
       if (mounted) Navigator.pop(context);
     } on ControlError catch (e) {
       if (mounted) {

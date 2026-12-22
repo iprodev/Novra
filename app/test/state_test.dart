@@ -254,6 +254,20 @@ void main() {
       expect(state.pendingLink, 'novra://shared');
     });
 
+    test('reads a profile again when its server gave it other ways', () async {
+      await state.importLink('novra://home');
+      final was = state.profiles.single;
+      (control.profiles.single['chains'] as List).insert(0, 'relay > tls:whole > direct');
+      control.emit({'profile': 'home'});
+      await pumpEventQueue();
+      expect(state.profiles.single.chains.length, 2);
+      // The order of the ways as they were is not put on those of now.
+      await expectLater(() => state.reorder('home', [0], was: was), throwsA(isA<ControlError>()));
+      expect(control.putAsked, isNull);
+      await state.reorder('home', [1, 0], off: {1}, was: state.profiles.single);
+      expect(state.profiles.single.chains.first.last, 'dns');
+    });
+
     test('remembers the language', () async {
       await state.setLanguage('en');
       expect(control.prefs['language'], 'en');
