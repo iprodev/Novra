@@ -32,6 +32,7 @@ const _forms = {
   'sni': '域名拆成小段',
   'stun': '先发一个 STUN 请求',
   'dns': '先发一个 DNS 查询',
+  'uneven': '第二种形式',
   'plain': '无 TLS',
   'relay': '经中继',
   'ech': '名称加密，ECH',
