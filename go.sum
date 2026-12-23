@@ -29,8 +29,8 @@ github.com/google/go-cmp v0.3.1/go.mod h1:8QqcDgzrUqlUb/G2PQTWiueGozuR1884gddMyw
 github.com/google/go-cmp v0.4.0/go.mod h1:v8dTdLbMG2kIc/vJvl+f65V22dbkXbowE6jgT/gNBxE=
 github.com/google/go-cmp v0.6.0 h1:ofyhxvXcZhMsU5ulbFiLKl/XBFqE1GSq7atu8tAmTRI=
 github.com/google/go-cmp v0.6.0/go.mod h1:17dUlkBOakJ0+DkrSSNjCkIjxS6bF9zb3elmeNGIjoY=
-github.com/iprodev/novracore v0.79.0 h1:O/liXL10Q2MuHaWD7aJIphRXElTtIQQ5DT3b2VHjgrU=
-github.com/iprodev/novracore v0.79.0/go.mod h1:HMqJqrHLafAccjjtyga+V9xW8IQBK0jrZigyuU1vtU4=
+github.com/iprodev/novracore v0.80.0 h1:pG4EC+EtyBwsPEwrT52sImmyE0cZ2cAia/7C/yfXlnM=
+github.com/iprodev/novracore v0.80.0/go.mod h1:HMqJqrHLafAccjjtyga+V9xW8IQBK0jrZigyuU1vtU4=
 github.com/iprodev/novraserver v0.58.0 h1:CfvM9+YY6oTG+J2qzULqOogYK8rg24349efbt3QQnW0=
 github.com/iprodev/novraserver v0.58.0/go.mod h1:hAg4S4F7zy59Ciw2BD7was5sTqZqWooC0LyI7gq32TI=
 github.com/klauspost/compress v1.17.4 h1:Ej5ixsIri7BrIjBkRZLTo6ghwrEtHFk7ijlczPW4fZ4=
