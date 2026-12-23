@@ -729,6 +729,9 @@ class SCkb extends S {
   String milliseconds(int ms) => '$ms ms';
   @override
   String get pingTimeout => 'بێ وەڵام';
+
+  @override
+  String get pingChoked => 'دەخنکێنرێت';
   @override
   String get pingInUse => 'لە بەکارهێناندایە';
   @override
@@ -1000,7 +1003,10 @@ class SCkb extends S {
   @override
   String get steadyNot => 'ڕێگاکانی ئەم ڕاژەکارە لەسەر ئەم تۆڕە نامێننەوە: هەر یەکێک چەند چرکەیەک دوای پەیوەستبوون دەپچڕێت. لەوانەیە تۆڕەکە ناونیشانی ڕاژەکارەکە تێکبدات.';
   @override
-  String get steadyGuarded => "ڕێگاکان لەسەر ئەم تۆڕە بەردەوام دەپچڕێن: تا تۆڕەکە ئارام دەبێتەوە، هیچ ڕێگایەکی زیادە دروست ناکرێت.";
+  String get stalled => "داتا تێناپەڕێت";
+
+  @override
+  String get stalledHint => "پەیوەندییەکی نوێ دروست دەکرێت";
 
 
   @override

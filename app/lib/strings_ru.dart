@@ -724,6 +724,9 @@ class SRu extends S {
   String milliseconds(int ms) => '$ms мс';
   @override
   String get pingTimeout => 'Нет ответа';
+
+  @override
+  String get pingChoked => 'Глушится';
   @override
   String get pingInUse => 'занят';
   @override
@@ -995,7 +998,10 @@ class SRu extends S {
   @override
   String get steadyNot => 'Пути к этому серверу в этой сети не держатся: каждый обрывается через несколько секунд после подключения. Возможно, сеть блокирует адрес сервера.';
   @override
-  String get steadyGuarded => "В этой сети пути то и дело обрываются: пока она не успокоится, лишние пути не создаются.";
+  String get stalled => "Данные не идут";
+
+  @override
+  String get stalledHint => "создаётся новое соединение";
 
 
   @override

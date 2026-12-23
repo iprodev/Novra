@@ -100,6 +100,10 @@ void main() {
     control.setState('connected', chain: 'relay > reality:whole > direct', account: _account, steadiness: 'unsteady');
     await tester.pump();
     await shot(tester, 'fa_home_unsteady');
+    control.setState('connected', chain: 'relay > cdn:whole > direct', account: _account, stalled: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
+    await shot(tester, 'fa_home_stalled');
     control.setState('failed', error: 'no chain connected: warp-wg: handshake did not complete after 15s');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300)); // the ring's colour changes

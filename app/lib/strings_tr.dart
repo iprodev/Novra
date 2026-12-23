@@ -704,6 +704,9 @@ class STr extends S {
   String milliseconds(int ms) => '$ms ms';
   @override
   String get pingTimeout => 'Zaman aşımı';
+
+  @override
+  String get pingChoked => 'Boğuluyor';
   @override
   String get pingInUse => 'kullanımda';
   @override
@@ -975,7 +978,10 @@ class STr extends S {
   @override
   String get steadyNot => 'Bu sunucunun yolları bu ağda tutunmuyor: her biri bağlandıktan birkaç saniye sonra kesiliyor. Ağ, sunucunun adresini engelliyor olabilir.';
   @override
-  String get steadyGuarded => "Bu ağda yollar sürekli kesiliyor: ağ sakinleşene kadar fazladan yol kurulmuyor.";
+  String get stalled => "Veri geçmiyor";
+
+  @override
+  String get stalledHint => "yeni bir bağlantı kuruluyor";
 
 
   @override

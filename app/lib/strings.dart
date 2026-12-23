@@ -439,6 +439,7 @@ abstract class S {
   String get ping;
   String milliseconds(int ms);
   String get pingTimeout;
+  String get pingChoked;
   String get pingInUse;
   String get pingNoWay;
   String get pingFailed;
@@ -580,7 +581,8 @@ abstract class S {
 
   String get steadyMoved;
   String get steadyNot;
-  String get steadyGuarded;
+  String get stalled;
+  String get stalledHint;
 
 
   String get cdnTitle;
@@ -1401,6 +1403,9 @@ class SEn extends S {
   String milliseconds(int ms) => '$ms ms';
   @override
   String get pingTimeout => 'Timeout';
+
+  @override
+  String get pingChoked => 'Choked';
   @override
   String get pingInUse => 'in use';
   @override
@@ -1672,7 +1677,10 @@ class SEn extends S {
   @override
   String get steadyNot => 'This server\'s ways do not hold on this network: each is cut off seconds after it connects. The network may be blocking the server\'s address.';
   @override
-  String get steadyGuarded => "Ways keep being cut off on this network: no extra way is made until it calms down.";
+  String get stalled => "No data gets through";
+
+  @override
+  String get stalledHint => "a new connection is being made";
 
 
   @override
@@ -2395,6 +2403,9 @@ class SFa extends S {
   String milliseconds(int ms) => '$ms ms';
   @override
   String get pingTimeout => 'بی‌پاسخ';
+
+  @override
+  String get pingChoked => 'خفه می‌شود';
   @override
   String get pingInUse => 'در حال استفاده';
   @override
@@ -2666,7 +2677,10 @@ class SFa extends S {
   @override
   String get steadyNot => 'راه‌های این سرور روی این شبکه نمی‌مانند: هر کدام چند ثانیه پس از وصل شدن قطع می‌شود. شاید شبکه آدرس سرور را مختل کرده باشد.';
   @override
-  String get steadyGuarded => "روی این شبکه راه‌ها مدام قطع می‌شوند: تا شبکه آرام شود، راه اضافه‌ای ساخته نمی‌شود.";
+  String get stalled => "داده رد نمی‌شود";
+
+  @override
+  String get stalledHint => "اتصال تازه ساخته می‌شود";
 
 
   @override
