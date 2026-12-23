@@ -701,6 +701,9 @@ class SAr extends S {
   String milliseconds(int ms) => '$ms ms';
   @override
   String get pingTimeout => 'لا ردّ';
+
+  @override
+  String get pingChoked => 'يُخنق';
   @override
   String get pingInUse => 'قيد الاستخدام';
   @override
@@ -972,7 +975,10 @@ class SAr extends S {
   @override
   String get steadyNot => 'طرق هذا الخادم لا تصمد على هذه الشبكة: كل منها ينقطع بعد ثوانٍ من اتصاله. قد تكون الشبكة تعطّل عنوان الخادم.';
   @override
-  String get steadyGuarded => "الطرق تنقطع باستمرار على هذه الشبكة: لا يُنشأ طريق إضافي حتى تهدأ.";
+  String get stalled => "الاتصال لا ينقل شيئًا";
+
+  @override
+  String get stalledHint => "يُنشأ اتصال جديد";
 
 
   @override

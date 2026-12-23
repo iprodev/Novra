@@ -37,7 +37,7 @@ class EngineStatus {
     this.blocked = 0,
     this.refusal = '',
     this.steadiness = '',
-    this.guarded = false,
+    this.stalled = false,
     this.account,
     this.since,
   });
@@ -60,7 +60,7 @@ class EngineStatus {
         blocked: _int(json['blocked']),
         refusal: '${json['refusal'] ?? ''}',
         steadiness: '${json['steadiness'] ?? ''}',
-        guarded: json['guarded'] == true,
+        stalled: json['stalled'] == true,
         account: json['account'] is Map ? Account.fromJson((json['account'] as Map).cast<String, Object?>()) : null,
         since: DateTime.tryParse('${json['since'] ?? ''}'),
       );
@@ -96,9 +96,12 @@ class EngineStatus {
   /// else carries it; "" while nothing is known amiss.
   final String steadiness;
 
-  /// Whether ways keep being lost on this network, so that two more are
-  /// kept ready and none is changed for a faster one, until it is calm.
-  final bool guarded;
+  /// Whether nothing comes through the connection now, though something was
+  /// asked through it: the engine is making another in its place.
+  final bool stalled;
+
+  /// Whether the device is connected, and what is asked is answered.
+  bool get carries => state == EngineState.connected && !stalled;
 
   /// When the engine came into its state: for a connection, since when it
   /// has been up.
@@ -124,7 +127,7 @@ class EngineStatus {
         blocked: other.blocked,
         refusal: refusal,
         steadiness: steadiness,
-        guarded: guarded,
+        stalled: stalled,
         account: account,
         since: since,
       );
@@ -314,15 +317,16 @@ class SubscriptionGroup {
 }
 
 /// What profiles.ping found of one profile: how long the page took, in
-/// milliseconds, or why it did not answer (timeout, in_use, no_way,
-/// other).
+/// milliseconds, or why it did not answer (timeout, in_use, no_way, choked,
+/// other); and whether it carries more than the first bytes ([health]).
 class PingResult {
-  const PingResult({required this.id, this.ms = 0, this.reason = '', this.error = '', this.way, this.ways = const []});
+  const PingResult({required this.id, this.ms = 0, this.reason = '', this.health = '', this.error = '', this.way, this.ways = const []});
 
   factory PingResult.fromJson(Map<String, Object?> json) => PingResult(
         id: '${json['id'] ?? ''}',
         ms: EngineStatus._int(json['ms']),
         reason: '${json['reason'] ?? ''}',
+        health: '${json['health'] ?? ''}',
         error: '${json['error'] ?? ''}',
         way: json['way'] is num ? (json['way'] as num).toInt() : null,
         ways: [
@@ -334,6 +338,11 @@ class PingResult {
   final String id;
   final int ms;
   final String reason;
+
+  /// "healthy": 64 KB came through it; "choked": it connected, and nothing
+  /// more came after the first bytes; "unknown": neither is known; "" where
+  /// it was not asked.
+  final String health;
   final String error;
 
   /// Where each way was timed: the index of the way that answered
@@ -349,17 +358,19 @@ class PingResult {
 /// How soon one way of a profile answered, by its index in the profile's
 /// order; or, in a word, why it did not.
 class WayPing {
-  const WayPing({required this.way, this.ms = 0, this.reason = ''});
+  const WayPing({required this.way, this.ms = 0, this.reason = '', this.health = ''});
 
   factory WayPing.fromJson(Map<String, Object?> json) => WayPing(
         way: EngineStatus._int(json['way']),
         ms: EngineStatus._int(json['ms']),
         reason: '${json['reason'] ?? ''}',
+        health: '${json['health'] ?? ''}',
       );
 
   final int way;
   final int ms;
   final String reason;
+  final String health;
 
   bool get answered => ms > 0;
 }

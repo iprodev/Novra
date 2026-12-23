@@ -671,6 +671,9 @@ class SZh extends S {
   String milliseconds(int ms) => '$ms ms';
   @override
   String get pingTimeout => '超时';
+
+  @override
+  String get pingChoked => '被掐断';
   @override
   String get pingInUse => '使用中';
   @override
@@ -942,7 +945,10 @@ class SZh extends S {
   @override
   String get steadyNot => '此服务器的线路在此网络上无法保持：每条连接几秒后即被切断。网络可能在干扰服务器的地址。';
   @override
-  String get steadyGuarded => "此网络上的线路不断被切断：在网络稳定之前，不再建立额外的线路。";
+  String get stalled => "数据不通";
+
+  @override
+  String get stalledHint => "正在建立新的连接";
 
 
   @override

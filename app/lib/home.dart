@@ -52,16 +52,6 @@ class HomeScreen extends StatelessWidget {
                         _Ring(state: state),
                         const SizedBox(height: 28),
                         _ServerChip(state: state, onServers: onServers),
-                        if (connected && status.steadiness.isEmpty && status.guarded)
-                          Padding(
-                            key: const ValueKey('guarded'),
-                            padding: const EdgeInsets.fromLTRB(32, 14, 32, 0),
-                            child: Text(
-                              s.steadyGuarded,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyMedium?.copyWith(color: signal.progress),
-                            ),
-                          ),
                         if (connected && status.steadiness.isNotEmpty)
                           Padding(
                             key: const ValueKey('steadiness'),
@@ -170,11 +160,15 @@ class _RingState extends State<_Ring> {
     final state = widget.state;
     final status = state.status;
     final none = state.profiles.isEmpty;
+    // Nothing comes through: it is not said to be connected, and the ring
+    // goes round as while connecting.
+    final stalled = status.state == EngineState.connected && status.stalled;
     final working = switch (status.state) {
       EngineState.connecting || EngineState.reconnecting || EngineState.disconnecting => true,
-      _ => false,
+      _ => stalled,
     };
     final (ring, ink) = switch (status.state) {
+      EngineState.connected when stalled => (signal.quiet, scheme.onSurface),
       EngineState.connected => (signal.connected, signal.connectedText),
       EngineState.failed => (signal.failure, signal.failure),
       EngineState.connecting || EngineState.reconnecting || EngineState.disconnecting => (signal.quiet, scheme.onSurface),
@@ -184,6 +178,7 @@ class _RingState extends State<_Ring> {
     final (big, small) = switch (status.state) {
       EngineState.idle => (s.connect, s.state(EngineState.idle)),
       EngineState.failed => (s.state(EngineState.failed), s.tryAgain),
+      EngineState.connected when stalled => (s.stalled, s.stalledHint),
       EngineState.connected => (s.state(EngineState.connected), null),
       EngineState.connecting || EngineState.reconnecting => (s.state(status.state), s.cancel),
       EngineState.disconnecting => (s.state(EngineState.disconnecting), null),
@@ -204,7 +199,7 @@ class _RingState extends State<_Ring> {
       child: DecoratedBox(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: status.state == EngineState.connected ? signal.halo : Colors.transparent,
+          color: status.carries ? signal.halo : Colors.transparent,
         ),
         child: Center(
           child: SizedBox.square(
@@ -241,7 +236,7 @@ class _RingState extends State<_Ring> {
                               maxLines: 2,
                               style: theme.textTheme.headlineSmall?.copyWith(color: none ? scheme.outline : ink, fontSize: big.length > 10 ? 21 : 26),
                             ),
-                            if (status.state == EngineState.connected && status.since != null)
+                            if (status.carries && status.since != null)
                               _Clock(since: status.since!)
                             else if (small != null)
                               Text(small, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
@@ -336,7 +331,7 @@ class _ServerChip extends StatelessWidget {
               children: [
                 if (profile != null) ...[
                   DecoratedBox(
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: connected ? signal.connected : scheme.outline),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: status.carries ? signal.connected : scheme.outline),
                     child: const SizedBox.square(dimension: 8),
                   ),
                   const SizedBox(width: 10),

@@ -1407,11 +1407,13 @@ void main() {
     control.setState('connected', chain: 'relay > cdn:whole > direct');
     await tester.pump();
     expect(find.byKey(const ValueKey('steadiness')), findsNothing);
-    expect(find.byKey(const ValueKey('guarded')), findsNothing);
-    // Ways kept being lost: no extra way is made, and said so.
-    control.setState('connected', chain: 'relay > cdn:whole > direct', guarded: true);
+    expect(find.text('وصل است'), findsOneWidget);
+    // Nothing comes through: not said to be connected meanwhile.
+    control.setState('connected', chain: 'relay > cdn:whole > direct', stalled: true);
     await tester.pump();
-    expect(find.textContaining('تا شبکه آرام شود، راه اضافه‌ای ساخته نمی‌شود'), findsOneWidget);
+    expect(find.text('وصل است'), findsNothing);
+    expect(find.text('داده رد نمی‌شود'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
     control.setState('connected', chain: 'relay > cdn:whole > direct', steadiness: 'moved');
     await tester.pump();
     expect(find.textContaining('راه دیگری اتصال را نگه داشته است'), findsOneWidget);

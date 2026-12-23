@@ -203,7 +203,8 @@ class NovraVpnService : VpnService() {
             return
         }
         when (val state = status.optString("state")) {
-            "connected" -> show(getString(R.string.state_connected))
+            // Not said to be connected while nothing comes through.
+            "connected" -> show(getString(if (status.optBoolean("stalled")) R.string.state_stalled else R.string.state_connected))
             "connecting", "reconnecting" -> show(getString(R.string.state_connecting))
             "idle", "failed" -> finish()
             else -> Log.d(TAG, "state $state")

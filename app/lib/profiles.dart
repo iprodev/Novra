@@ -561,7 +561,7 @@ class _Ping extends StatelessWidget {
     }
     final r = state.pings[id];
     if (r == null) return const SizedBox.shrink();
-    final (text, color) = pingLook(context, r.ms, r.reason);
+    final (text, color) = pingLook(context, r.ms, r.reason, r.health);
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: 8),
       child: Tooltip(
@@ -576,13 +576,16 @@ class _Ping extends StatelessWidget {
   }
 }
 
-/// How a ping is said: the time it took, green; or why there was no
-/// answer, red, or grey where it was not to be tried.
-(String, Color) pingLook(BuildContext context, int ms, String reason) {
+/// How a ping is said: the time it took, green, or grey with a question mark
+/// where it is not known whether more than the first bytes come through; or
+/// why there was no answer, red, or grey where it was not to be tried.
+(String, Color) pingLook(BuildContext context, int ms, String reason, String health) {
   final s = S.of(context);
   final scheme = Theme.of(context).colorScheme;
   return switch (reason) {
+    _ when ms > 0 && health == 'unknown' => ('${s.milliseconds(ms)} ?', scheme.onSurfaceVariant),
     _ when ms > 0 => (s.milliseconds(ms), Signal.of(context).connectedText),
+    'choked' => (s.pingChoked, scheme.error),
     'timeout' => (s.pingTimeout, scheme.error),
     'in_use' => (s.pingInUse, scheme.onSurfaceVariant),
     'no_way' => (s.pingNoWay, scheme.onSurfaceVariant),
@@ -1257,7 +1260,7 @@ class _WayRow extends StatelessWidget {
                         )
                       else if (on && ping != null)
                         Builder(builder: (context) {
-                          final (text, color) = pingLook(context, ping!.ms, ping!.reason);
+                          final (text, color) = pingLook(context, ping!.ms, ping!.reason, ping!.health);
                           return Padding(
                             key: ValueKey('ping-$chain'),
                             padding: const EdgeInsetsDirectional.only(start: 8),
