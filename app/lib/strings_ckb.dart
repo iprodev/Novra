@@ -21,6 +21,7 @@ const _stages = {
   'xhttp-h3': 'HTTP/3، وەک داواکاریی وێب',
   'xhttp-plain': 'HTTP، وەک داواکاریی وێب',
   'ssh': 'SSH، وەک چوونەژوورەوە لە دوورەوە',
+  'scrambled': 'TCP تێکەڵکراو، تاقیکاری',
   'dns': 'تونێلی DNS',
   'direct': 'ئەم تۆڕە',
 };

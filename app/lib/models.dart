@@ -445,7 +445,7 @@ String wayOf(List<String> stages) {
   // The way in a server is reached by, with the form of its handshake
   // where it has one ("tls:pieces").
   for (final stage in stages) {
-    if (const {'tls', 'reality', 'cdn', 'xhttp', 'ssh', 'quic', 'webrtc', 'dns'}.contains(stage.split(':').first)) return stage;
+    if (const {'tls', 'reality', 'cdn', 'xhttp', 'ssh', 'scrambled', 'quic', 'webrtc', 'dns'}.contains(stage.split(':').first)) return stage;
   }
   return stages.first;
 }

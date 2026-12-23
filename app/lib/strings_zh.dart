@@ -21,6 +21,7 @@ const _stages = {
   'xhttp-h3': 'HTTP/3，作为网页请求',
   'xhttp-plain': 'HTTP，作为网页请求',
   'ssh': 'SSH，像远程登录',
+  'scrambled': '加扰 TCP，实验性',
   'dns': 'DNS 隧道',
   'direct': '本网络',
 };
