@@ -32,6 +32,7 @@ const _forms = {
   'sni': 'ad küçük parçalarda',
   'stun': 'önce bir STUN isteği',
   'dns': 'önce bir DNS sorgusu',
+  'uneven': 'ikinci biçim',
   'plain': 'TLS\'siz',
   'relay': 'bir aktarıcı üzerinden',
   'ech': 'ad şifreli, ECH',
