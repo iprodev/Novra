@@ -21,6 +21,7 @@ const _stages = {
   'xhttp-h3': 'HTTP/3, web istekleri gibi',
   'xhttp-plain': 'HTTP, web istekleri gibi',
   'ssh': 'SSH, uzaktan oturum gibi',
+  'scrambled': 'Karıştırılmış TCP, deneysel',
   'dns': 'DNS tüneli',
   'direct': 'Bu ağ',
 };

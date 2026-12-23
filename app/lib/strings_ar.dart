@@ -21,6 +21,7 @@ const _stages = {
   'xhttp-h3': 'HTTP/3، كطلبات ويب',
   'xhttp-plain': 'HTTP، كطلبات ويب',
   'ssh': 'SSH، كأنه دخول عن بُعد',
+  'scrambled': 'TCP مشوَّش، تجريبي',
   'dns': 'نفق DNS',
   'direct': 'هذه الشبكة',
 };

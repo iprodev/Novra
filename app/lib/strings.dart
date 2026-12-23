@@ -687,6 +687,7 @@ const _stagesEn = {
   'xhttp-h3': 'HTTP/3, as web requests',
   'xhttp-plain': 'HTTP, as web requests',
   'ssh': 'SSH, as a remote login',
+  'scrambled': 'Scrambled TCP, experimental',
   'dns': 'DNS tunnel',
   'direct': 'This network',
 };
@@ -718,6 +719,7 @@ const _stagesFa = {
   'xhttp-h3': 'HTTP/3، مثل درخواست‌های وب',
   'xhttp-plain': 'HTTP، مثل درخواست‌های وب',
   'ssh': 'SSH، مثل ورود از راه دور',
+  'scrambled': 'TCP درهم، آزمایشی',
   'dns': 'تونل DNS',
   'direct': 'همین شبکه',
 };
