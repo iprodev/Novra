@@ -2,36 +2,13 @@ name: android
 
 # The Android app: its own checks, the core's engine bound for Android, the
 # APKs as a release carries them, and the app run on an emulator against a
-# real server.
+# real server. Once for a pull request, not again for main after it: a
+# release takes the APKs tested here (release.yml), and has this run only
+# for content that was not.
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
   workflow_call:
-    inputs:
-      version:
-        description: The version the app says it is, as v1.2.3
-        type: string
-        default: ""
-      signing:
-        description: Which key signs (scripts/android-release.sh) - test, project or project-or-test
-        type: string
-        default: test
-    secrets:
-      # The project's key, for a release (docs/android.md). The name of
-      # the key in its keystore is no secret and is not passed as one:
-      # every secret's value is struck out of the logs wherever it occurs.
-      NOVRA_KEYSTORE_BASE64:
-        required: false
-      NOVRA_KEYSTORE_PASSWORD:
-        required: false
-      NOVRA_KEY_PASSWORD:
-        required: false
-    outputs:
-      signing:
-        description: A sentence that says which key signed the APKs
-        value: ${{ jobs.app.outputs.signing }}
 
 permissions:
   contents: read
@@ -39,8 +16,6 @@ permissions:
 jobs:
   app:
     runs-on: ubuntu-latest
-    outputs:
-      signing: ${{ steps.build.outputs.signing }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -51,20 +26,7 @@ jobs:
       - name: the app's own checks
         run: make android-check
       - name: the engine and the app, as a release builds them
-        id: build
-        env:
-          VERSION: ${{ inputs.version }}
-          NOVRA_SIGNING: ${{ inputs.signing || 'test' }}
-          # The project's key is handed over only where a release asks
-          # for it; every other build signs with a key of its own.
-          NOVRA_KEYSTORE_BASE64: ${{ startsWith(inputs.signing, 'project') && secrets.NOVRA_KEYSTORE_BASE64 || '' }}
-          NOVRA_KEYSTORE_PASSWORD: ${{ startsWith(inputs.signing, 'project') && secrets.NOVRA_KEYSTORE_PASSWORD || '' }}
-          NOVRA_KEY_PASSWORD: ${{ startsWith(inputs.signing, 'project') && secrets.NOVRA_KEY_PASSWORD || '' }}
-        run: |
-          set -euo pipefail
-          scripts/android-release.sh "${VERSION:-v0.0.1}" "$RUNNER_TEMP/signing.txt"
-          cat "$RUNNER_TEMP/signing.txt"
-          echo "signing=$(cat "$RUNNER_TEMP/signing.txt")" >> "$GITHUB_OUTPUT"
+        run: scripts/android-release.sh "$(cat VERSION)"
       - name: an emulator
         run: |
           set -euo pipefail
@@ -108,4 +70,8 @@ jobs:
           name: android
           path: dist/Novra-*.apk
           if-no-files-found: error
+          overwrite: true
           retention-days: 14
+      - uses: ./.github/actions/tested
+        with:
+          what: android

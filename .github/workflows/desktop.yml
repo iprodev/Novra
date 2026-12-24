@@ -4,10 +4,13 @@ name: desktop
 # (scripts/windows-release.sh, scripts/macos-release.sh), installed on
 # GitHub's real machines as a user installs them, and the app driven
 # against the engine as the system's service in both its modes, the VPN
-# and the proxy (scripts/desktop-e2e.sh).
+# and the proxy (scripts/desktop-e2e.sh). A release takes the files tested
+# here for the pull request that raised VERSION (release.yml), and has this
+# run only for what was not.
 on:
   pull_request:
     paths:
+      - "VERSION"
       - "app/**"
       - "packaging/windows/**"
       - "scripts/*-release.sh"
@@ -18,8 +21,8 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
-      version:
-        description: The version the app says it is, as v1.2.3
+      skip:
+        description: What is not to be built, "windows" or "macos"
         type: string
         default: ""
 
@@ -28,6 +31,7 @@ permissions:
 
 jobs:
   windows:
+    if: ${{ !contains(inputs.skip, 'windows') }}
     # On Intel/AMD and on Arm: Flutter builds for the kind it runs on.
     strategy:
       fail-fast: false
@@ -61,9 +65,7 @@ jobs:
           }
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { throw "Inno Setup did not install." }
       - name: the installer, as a release builds it
-        env:
-          VERSION: ${{ inputs.version }}
-        run: scripts/windows-release.sh "${VERSION:-v0.0.1}"
+        run: scripts/windows-release.sh "$(cat VERSION)"
       - name: installed, and driven as its user drives it
         run: scripts/desktop-e2e.sh dist/Novra-windows-${{ matrix.arch }}-setup.exe
       - uses: actions/upload-artifact@v7
@@ -71,9 +73,14 @@ jobs:
           name: novra-windows-${{ matrix.arch }}
           path: dist/Novra-windows-${{ matrix.arch }}-setup.exe
           if-no-files-found: error
+          overwrite: true
           retention-days: 14
+      - uses: ./.github/actions/tested
+        with:
+          what: windows-${{ matrix.arch }}
 
   macos:
+    if: ${{ !contains(inputs.skip, 'macos') }}
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
@@ -84,9 +91,7 @@ jobs:
       - name: flutter
         run: scripts/install-flutter.sh >> "$GITHUB_PATH"
       - name: the disk image, as a release builds it
-        env:
-          VERSION: ${{ inputs.version }}
-        run: scripts/macos-release.sh "${VERSION:-v0.0.1}"
+        run: scripts/macos-release.sh "$(cat VERSION)"
       - name: installed, and driven as its user drives it
         run: scripts/desktop-e2e.sh dist/Novra-macos-universal.dmg
       - uses: actions/upload-artifact@v7
@@ -94,4 +99,8 @@ jobs:
           name: novra-macos
           path: dist/Novra-macos-universal.dmg
           if-no-files-found: error
+          overwrite: true
           retention-days: 14
+      - uses: ./.github/actions/tested
+        with:
+          what: macos

@@ -1,0 +1,31 @@
+name: tested
+description: >-
+  Notes that this content was built and tested: an artifact named for what it
+  was and for the content, the commit's tree. A release of the same content
+  finds it, and takes the files of the run it is in (release.yml). To be a
+  job's last step, after its files were uploaded.
+inputs:
+  what:
+    description: What was built and tested, as release.yml asks for it
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: at
+      shell: bash
+      env:
+        WHAT: ${{ inputs.what }}
+      run: |
+        set -euo pipefail
+        tree=$(git rev-parse 'HEAD^{tree}')
+        mkdir -p "$RUNNER_TEMP/tested"
+        echo "$WHAT $(cat VERSION) $tree" | tee "$RUNNER_TEMP/tested/tested.txt"
+        echo "name=tested-$WHAT-$tree" >> "$GITHUB_OUTPUT"
+    - uses: actions/upload-artifact@v7
+      with:
+        name: ${{ steps.at.outputs.name }}
+        path: ${{ runner.temp }}/tested/tested.txt
+        if-no-files-found: error
+        overwrite: true
+        # Gone before the files it speaks of (14 days).
+        retention-days: 13

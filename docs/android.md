@@ -391,9 +391,10 @@ make android-apk                    # the engine (gomobile) and the APKs
 `mobile` of the core for Android, from the core's source at the version
 `go.mod` names, and builds the APKs into `app/build/app/outputs/flutter-apk/`,
 one for each kind of processor. `scripts/android-release.sh v1.2.3` builds
-them as a release does, signs them, asks each who signed it, and puts them in
-`dist/` under a release's names. The `android` workflow runs it on every
-change, and a release runs that same workflow and attaches the APKs.
+them as a release has them, signs them with a key made for that build, asks
+each who signed it, and puts them in `dist/` under a release's names. The
+`android` workflow runs it for every pull request, and a release takes the APKs
+it tested ([Releasing](#releasing)).
 
 To build on another version of the core, name it in `go.mod`
 (`go get github.com/iprodev/novracore@v1.2.3`) and take what that core
@@ -414,14 +415,30 @@ what the phone's applications get (through the tunnel, refused by a rule,
 a name looked up through the tunnel), that the screen finds the engine,
 that disconnecting gives the phone its traffic back, and that the tile in
 the quick settings connects and disconnects. The `android` workflow runs it
-on every change, on Android 14; in a release it runs on the APK that is
-released.
+for every pull request, on Android 14, and what it ran is what a release
+carries.
 
 That emulator is where the app has run so far. The question Android asks
 before an app may be a VPN is answered ahead of time there, and the screens
 are started but not touched: the screens' own tests are the ones without a
 phone. Other versions of Android, and real phones, are still to be heard
 from.
+
+## Releasing
+
+A release is what a pull request built and tested; nothing is built again.
+
+1. The pull request that is to be released raises the version in `VERSION`.
+   The workflows `android`, `desktop` and `linux` build the app as that version,
+   for every system, and test it.
+2. Once it is merged, run the workflow `release` on `main`. It takes the files
+   that were tested, signs the APKs with the project's key, makes the tag and
+   publishes. With `dry_run` it does all but the last two.
+
+Nothing runs on `main` in between: its content is what the pull request's runs
+tested (`release` compares the two, the commit's tree). Where it is not, because
+`main` went on after they ran, or where a part of them failed or is more than
+two weeks old, `release` builds and tests that part first.
 
 ## Signing
 
@@ -457,16 +474,14 @@ The key is called `novra` in its keystore. That name is not a secret and is
 not kept as one: GitHub strikes every secret's value out of the logs, and a
 secret holding `novra` strikes out the project's own name.
 
-A release whose secrets are missing, or hold a key with another
-certificate, fails before anything is published: there is no release
-signed with some other key. After signing, each APK's signature is checked
-with `apksigner`, the APK is asked who signed it, and the answer has to be
-that certificate.
-
-Every other build, for a change or a pull request or a dry run of a release
-in a repository without the secrets, is signed with a key made for that
-build alone, by the same steps, and checked the same way. Such an APK
-installs, but not over the released app.
+No build is given the key. Every one is signed with a key made for it alone:
+such an APK installs, but not over the released app. A release signs the APKs
+that were tested with the project's key in its place
+(`scripts/android-sign.sh`), and checks that nothing else in them changed, that
+the signature holds (`apksigner`), and that the APK, asked who signed it, names
+that certificate. Where the secrets are missing, or hold a key with another
+certificate, it fails before anything is published: there is no release signed
+with some other key.
 
 The first release of the app, v0.14.0, was made before the project had its
 key and under another application ID (`io.github.iprodev.novra`). To Android
