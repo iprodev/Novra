@@ -150,6 +150,19 @@ what the server gives, and is `cdn` in the settings. Where the system
 cannot send a message that only the network sees (Windows, macOS), the page
 says so and has the forms alone.
 
+## Where WARP is looked for
+
+Settings, Advanced, "Where WARP is looked for" (جست‌وجوی WARP, core v0.84.0)
+has the lists the engine goes through until a way to WARP carries
+(`warp.now`): for each of WARP's tunnels the addresses and ports, for the one
+over HTTP/2 the names a connection shows too, then the server a little is
+downloaded from through the tunnel to see that it carries, the resolvers
+that are asked through it, and where a device is registered. Each comes with
+the app until the user puts their own in its place, by a tap, and is the
+app's again by "Back to automatic"; what is set is `warp` in the settings.
+No server, and no panel, gives any of it. Nothing has to be set: what carried
+on a network is remembered for it.
+
 ## Languages, and the routing
 
 The screens speak English, Persian, Chinese (simplified), Russian, Turkish,

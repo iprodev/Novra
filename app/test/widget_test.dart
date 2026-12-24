@@ -1094,6 +1094,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('چند اتصال برای WARP با HTTP/2'), findsOneWidget);
     expect(state.masqueConnections, 1);
+    await tester.ensureVisible(find.text('۳'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('۳'));
     await tester.pumpAndSettle();
     expect(control.settings['experimental'], {'masque_connections': 3});
