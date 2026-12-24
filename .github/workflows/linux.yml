@@ -10,24 +10,20 @@ name: linux
 # It is built on Ubuntu 22.04 so that it runs where that version's C
 # library or a newer one is: Ubuntu 22.04, Debian 12, Fedora 36 and later.
 #
-# Run by hand and on changes to how Linux builds are made; a release runs
-# it for its AppImages (the .deb and .rpm are not released since
-# 2026-12-10, the owner's choice).
+# Run by hand, on changes to how Linux builds are made, and for a pull
+# request that raises VERSION, whose AppImages a release takes (release.yml;
+# the .deb and .rpm are not released since 2026-12-10, the owner's choice).
 on:
   workflow_dispatch:
   pull_request:
     paths:
+      - "VERSION"
       - "packaging/linux/**"
       - "scripts/linux-*.sh"
       - "scripts/install-flutter.sh"
       - "app/linux/**"
       - ".github/workflows/linux.yml"
   workflow_call:
-    inputs:
-      version:
-        description: The version the app says it is, as v1.2.3
-        type: string
-        default: ""
 
 permissions:
   contents: read
@@ -73,9 +69,7 @@ jobs:
       - name: flutter
         run: scripts/install-flutter.sh >> "$GITHUB_PATH"
       - name: the packages, as a release builds them
-        env:
-          VERSION: ${{ inputs.version }}
-        run: scripts/linux-release.sh "${VERSION:-v0.0.1}"
+        run: scripts/linux-release.sh "$(cat VERSION)"
       - name: installed, and driven as its user drives it
         run: scripts/linux-e2e.sh "dist/novra-linux-${{ matrix.arch }}.deb"
       - uses: actions/upload-artifact@v7
@@ -83,12 +77,14 @@ jobs:
           name: novra-linux-${{ matrix.arch }}
           path: dist/novra-linux-*
           if-no-files-found: error
+          overwrite: true
           retention-days: 14
       - uses: actions/upload-artifact@v7
         with:
           name: novra-appimage-${{ matrix.arch }}
           path: dist/Novra-linux-*.AppImage
           if-no-files-found: error
+          overwrite: true
           retention-days: 14
 
   # The AppImage on a computer without Novra's package: its engine made the
@@ -197,3 +193,13 @@ jobs:
           kill %1
           dnf remove -y -q novra
           test ! -e /usr/bin/novrad
+
+  # All of it passed.
+  tested:
+    needs: [linux, appimage, newer, fedora]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/tested
+        with:
+          what: linux

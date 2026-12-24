@@ -1,31 +1,33 @@
 name: release
 
-# A release is cut from the Actions tab or the REST API (workflow_dispatch).
-# The app is checked, built, signed and run on an emulator by its own
-# workflow, and built, packed, installed and driven on Windows and macOS by
-# another (desktop.yml), both called from here with the release's version.
-# Only when that has succeeded is the tag made and the release published,
-# so a run that fails leaves nothing behind. Pushing a tag by hand also works.
+# A release is what a pull request built and tested, and builds nothing
+# again. The pull request that is to be released raises VERSION: its
+# workflows (android.yml, desktop.yml, linux.yml) build the app as that
+# version, test it, and note what they tested by its content, the commit's
+# tree (.github/actions/tested). Once it is merged the release is cut from
+# the Actions tab or the REST API (workflow_dispatch): it takes the files
+# tested of the content that main has, signs the APKs with the project's key,
+# makes the tag and publishes. Pushing a tag by hand also works.
 #
-# A release is built on released versions of the core and the server:
-# go.mod has to name ones, not commits between two.
+# What was not tested is built and tested here first, by the same workflows:
+# where main went on after the pull request's run, where a part of that run
+# failed (GitHub had no machine for it), or where its files are gone, after 14
+# days. A run that fails leaves nothing behind.
 #
-# With dry_run everything is built and nothing is tagged or published.
+# A release is built on a released version of the core: go.mod has to name
+# one, not a commit between two.
+#
+# With dry_run nothing is tagged or published.
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
   workflow_dispatch:
     inputs:
-      bump:
-        description: Version part to increase when no exact version is given
-        type: choice
-        options: [patch, minor, major]
-        default: patch
       version:
-        description: Exact version, e.g. v0.2.0 (empty = bump the latest)
+        description: The version, as VERSION has it (empty = what VERSION says)
         default: ""
       dry_run:
-        description: Build everything, tag and publish nothing
+        description: Tag and publish nothing
         type: boolean
         default: false
 
@@ -39,8 +41,17 @@ concurrency:
 jobs:
   version:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       tag: ${{ steps.v.outputs.tag }}
+      # The run that built and tested each part; empty for none.
+      android: ${{ steps.tested.outputs.android }}
+      windows_x64: ${{ steps.tested.outputs.windows_x64 }}
+      windows_arm64: ${{ steps.tested.outputs.windows_arm64 }}
+      macos: ${{ steps.tested.outputs.macos }}
+      linux: ${{ steps.tested.outputs.linux }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,75 +80,83 @@ jobs:
           fi
           echo "github.com/iprodev/novraserver: $(go list -m -f '{{.Version}}' github.com/iprodev/novraserver)"
       - id: v
+        name: the version
         env:
           EVENT: ${{ github.event_name }}
-          BUMP: ${{ inputs.bump }}
-          EXACT: ${{ inputs.version }}
+          ASKED: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" = push ]; then
-            tag="$GITHUB_REF_NAME"
-          elif [ -n "$EXACT" ]; then
-            tag="$EXACT"
-            [[ "$tag" == v* ]] || tag="v$tag"
-          else
-            last=$(git tag -l 'v*.*.*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
-            IFS=. read -r major minor patch <<<"${last:-v0.0.0}"
-            major=${major#v}
-            case "$BUMP" in
-              major) major=$((major + 1)); minor=0; patch=0 ;;
-              minor) minor=$((minor + 1)); patch=0 ;;
-              *)     patch=$((patch + 1)) ;;
-            esac
-            tag="v$major.$minor.$patch"
-          fi
+          tag=$(tr -d '[:space:]' < VERSION)
           if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
-            echo "not a semantic version: $tag" >&2
+            echo "VERSION is not a semantic version: $tag" >&2
+            exit 1
+          fi
+          if [ -n "$ASKED" ] && [ "v${ASKED#v}" != "$tag" ]; then
+            echo "VERSION says $tag, not $ASKED: the version is raised in the pull request that is to be released, which is built as it" >&2
             exit 1
           fi
           if [ "$EVENT" != push ] && git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-            echo "tag $tag already exists" >&2
-            exit 1
+            if [ "$DRY_RUN" = true ]; then
+              echo "::warning::$tag is released already; a release would stop here"
+            else
+              echo "$tag is released already: raise VERSION in the pull request that is to be released" >&2
+              exit 1
+            fi
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "the version: $tag"
+      - id: tested
+        name: what was built and tested of this content
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tree=$(git rev-parse 'HEAD^{tree}')
+          for what in android windows-x64 windows-arm64 macos linux; do
+            # By this repository's own branches alone: a pull request from a
+            # fork may leave what it likes under any name.
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$what-$tree&per_page=100" --jq '
+              [.artifacts[] | select(.expired | not) | .workflow_run
+                | select(.head_repository_id == .repository_id) | .id] | max // empty')
+            echo "${what/-/_}=$run" >> "$GITHUB_OUTPUT"
+            if [ -n "$run" ]; then
+              echo "$what: tested, $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
+            else
+              echo "::notice::$what: not tested yet with this content; built and tested now"
+            fi
+          done
 
   android:
     needs: version
+    if: ${{ !needs.version.outputs.android }}
     uses: ./.github/workflows/android.yml
-    with:
-      version: ${{ needs.version.outputs.tag }}
-      # A release is signed with the project's key or not made. A dry run
-      # uses that key if the repository has it, and says which it used.
-      signing: ${{ inputs.dry_run && 'project-or-test' || 'project' }}
-    secrets:
-      NOVRA_KEYSTORE_BASE64: ${{ secrets.NOVRA_KEYSTORE_BASE64 }}
-      NOVRA_KEYSTORE_PASSWORD: ${{ secrets.NOVRA_KEYSTORE_PASSWORD }}
-      NOVRA_KEY_PASSWORD: ${{ secrets.NOVRA_KEY_PASSWORD }}
 
   desktop:
     needs: version
+    if: ${{ !needs.version.outputs.windows_x64 || !needs.version.outputs.windows_arm64 || !needs.version.outputs.macos }}
     uses: ./.github/workflows/desktop.yml
     with:
-      version: ${{ needs.version.outputs.tag }}
+      skip: ${{ needs.version.outputs.windows_x64 && needs.version.outputs.windows_arm64 && 'windows' || needs.version.outputs.macos && 'macos' || '' }}
 
   # Linux: the AppImages (linux.yml builds the packages too, and drives
   # them; since 2026-12-10 the .deb and .rpm are not released, the owner's
   # choice; the last release with them is v0.21.0).
   linux:
     needs: version
+    if: ${{ !needs.version.outputs.linux }}
     uses: ./.github/workflows/linux.yml
-    with:
-      version: ${{ needs.version.outputs.tag }}
 
   publish:
     needs: [version, android, desktop, linux]
+    # Those that had nothing to do are skipped, not failed.
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     env:
       TAG: ${{ needs.version.outputs.tag }}
-      SIGNING: ${{ needs.android.outputs.signing }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -145,18 +164,48 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: what the workflow built
+      # Each part from the run that tested it, or from this one.
+      - name: the APKs
         uses: actions/download-artifact@v8
         with:
+          name: android
           path: dist
+          run-id: ${{ needs.version.outputs.android || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: the installer for Windows on Intel/AMD
+        uses: actions/download-artifact@v8
+        with:
+          name: novra-windows-x64
+          path: dist
+          run-id: ${{ needs.version.outputs.windows_x64 || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: the installer for Windows on Arm
+        uses: actions/download-artifact@v8
+        with:
+          name: novra-windows-arm64
+          path: dist
+          run-id: ${{ needs.version.outputs.windows_arm64 || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: the disk image for macOS
+        uses: actions/download-artifact@v8
+        with:
+          name: novra-macos
+          path: dist
+          run-id: ${{ needs.version.outputs.macos || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: the AppImages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: novra-appimage-*
           merge-multiple: true
+          path: dist
+          run-id: ${{ needs.version.outputs.linux || github.run_id }}
+          github-token: ${{ github.token }}
       - name: all of it is there
         run: |
           set -euo pipefail
           echo "CORE=$(go list -m -f '{{.Version}}' github.com/iprodev/novracore)" >> "$GITHUB_ENV"
           cd dist
-          # The Linux packages are built and tested, not released.
-          rm -f novra-linux-*.deb novra-linux-*.rpm
           count() { find . -maxdepth 1 -type f -name "$1" | wc -l; }
           apps=$(count 'Novra-*.apk')
           windows=$(count 'Novra-windows-*-setup.exe')
@@ -169,18 +218,23 @@ jobs:
             echo "a release has 4 APKs, the Windows installers for x64 and arm64, the macOS disk image and the AppImages for x64 and arm64" >&2
             exit 1
           fi
-          # Who signed each of them, once more, here where they are published.
-          project=$(tr -d '[:space:]' < ../app/android/release-cert.sha256)
-          for apk in Novra-*.apk; do
-            by=$(../scripts/apk-signer.py "$apk")
-            echo "$apk: signed by $by"
-            if [ "${DRY_RUN:-false}" != true ] && [ "$by" != "$project" ]; then
-              echo "$apk is not signed with the project's key ($project)" >&2
-              exit 1
-            fi
-          done
+      - name: the APKs signed with the project's key
+        # Handed over here alone: what builds and tests them has a key of its
+        # own. The name of the key in its keystore is no secret and is not
+        # kept as one: every secret's value is struck out of the logs
+        # wherever it occurs.
         env:
           DRY_RUN: ${{ inputs.dry_run }}
+          NOVRA_KEYSTORE_BASE64: ${{ secrets.NOVRA_KEYSTORE_BASE64 }}
+          NOVRA_KEYSTORE_PASSWORD: ${{ secrets.NOVRA_KEYSTORE_PASSWORD }}
+          NOVRA_KEY_PASSWORD: ${{ secrets.NOVRA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ "$DRY_RUN" = true ] && [ -z "$NOVRA_KEYSTORE_BASE64" ]; then
+            echo "::warning::the project's key is not here: the APKs stay signed as they were built; a release would stop here"
+            exit 0
+          fi
+          scripts/android-sign.sh dist/Novra-*.apk
       - name: checksums
         run: |
           set -euo pipefail
@@ -190,8 +244,9 @@ jobs:
       - name: notes
         run: |
           set -euo pipefail
+          signing="The APKs are signed with the project's key, whose certificate has the SHA-256 \`$(tr -d '[:space:]' < app/android/release-cert.sha256)\`. They install over earlier releases signed with it."
           {
-            echo "\`Novra-arm64-v8a.apk\` is the one for almost every phone; \`Novra-armeabi-v7a.apk\` is for old 32-bit phones and \`Novra-x86_64.apk\` for emulators. \`Novra-universal.apk\` holds all three, for whoever does not know which their phone needs: it is larger, and an APK for one processor of the same version installs over it, not it over one. $SIGNING"
+            echo "\`Novra-arm64-v8a.apk\` is the one for almost every phone; \`Novra-armeabi-v7a.apk\` is for old 32-bit phones and \`Novra-x86_64.apk\` for emulators. \`Novra-universal.apk\` holds all three, for whoever does not know which their phone needs: it is larger, and an APK for one processor of the same version installs over it, not it over one. $signing"
             echo
             echo
             echo "\`Novra-windows-x64-setup.exe\` installs Novra on Windows 10 (1809) or 11 on Intel/AMD, \`Novra-windows-arm64-setup.exe\` on Windows 11 on Arm, with its engine as a service of the computer. \`Novra-macos-universal.dmg\` is Novra for macOS 12 or later, on Intel and Apple processors: drag it to Applications; the first time it asks for the computer's password to install its engine. Both connect in two modes, chosen in Settings: VPN (every program) or proxy (the system's proxy settings). Neither is signed by a developer: Windows asks to confirm (\"More info\", then \"Run anyway\"), and macOS to allow the app once in System Settings, Privacy & Security (\"Open Anyway\")."
@@ -222,4 +277,4 @@ jobs:
           gh release create "$TAG" dist/* "${flags[@]}"
       - name: nothing was published
         if: ${{ inputs.dry_run }}
-        run: echo "A dry run - $TAG was built and checked, and nothing was tagged or published."
+        run: echo "A dry run - $TAG was made of what was tested, and nothing was tagged or published."
