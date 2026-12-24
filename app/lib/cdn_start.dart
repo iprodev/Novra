@@ -103,61 +103,37 @@ class _CdnStartScreenState extends State<CdnStartScreen> {
     final s = S.of(context);
     final text = await showDialog<String>(
       context: context,
-      builder: (context) => _EditDialog(
+      builder: (context) => EditDialog(
         title: s.cdnNames,
         help: s.cdnNamesBody,
         text: names.join('\n'),
         wrong: (text) {
-          for (final name in _names(text)) {
-            if (!isSite(name) || !name.contains('.') || name.length > 253) return s.cdnBadName(name);
+          for (final name in namesIn(text)) {
+            if (!isShownName(name)) return s.cdnBadName(name);
           }
           return null;
         },
       ),
     );
-    if (text != null) await _set(names: _names(text));
+    if (text != null) await _set(names: namesIn(text));
   }
 
   Future<void> _editTtl(int ttl) async {
     final s = S.of(context);
     final text = await showDialog<String>(
       context: context,
-      builder: (context) => _EditDialog(
+      builder: (context) => EditDialog(
         title: s.cdnTtl,
         help: s.cdnTtlBody,
         text: ttl > 0 ? '$ttl' : '',
         number: true,
         wrong: (text) {
-          final n = _number(text);
+          final n = numberIn(text);
           return n == null || n > 64 ? s.cdnTtlBody : null;
         },
       ),
     );
-    if (text != null) await _set(ttl: _number(text));
-  }
-
-  /// The names in a text, each once, as the engine writes them; an address
-  /// pasted whole gives its name.
-  static List<String> _names(String text) {
-    final names = <String>[];
-    for (final part in text.split(RegExp(r'[\s,،;]+'))) {
-      final name = part.toLowerCase().replaceFirst(RegExp(r'^https?://'), '').replaceFirst(RegExp(r'[/?#].*$'), '');
-      if (name.isNotEmpty && !names.contains(name)) names.add(name);
-    }
-    return names;
-  }
-
-  /// The number in a text, in the digits of any of the languages: 0 for
-  /// none, null for what is no number.
-  static int? _number(String text) {
-    final out = StringBuffer();
-    for (final unit in text.trim().codeUnits) {
-      final from = [0x06f0, 0x0660].where((zero) => unit >= zero && unit < zero + 10).firstOrNull;
-      out.writeCharCode(from == null ? unit : unit - from + 0x30);
-    }
-    final digits = out.toString();
-    if (digits.isEmpty) return 0;
-    return RegExp(r'^\d{1,4}$').hasMatch(digits) ? int.parse(digits) : null;
+    if (text != null) await _set(ttl: numberIn(text));
   }
 
   @override
@@ -353,75 +329,6 @@ class _FormsOrderState extends State<_FormsOrder> {
             on: widget.forms.contains(form),
             onTap: () => _toggle(form),
           ),
-      ],
-    );
-  }
-}
-
-/// Asks for a setting's text: names, one on each line, or a number. What is
-/// wrong with it is said here, and it is not given until it is right.
-class _EditDialog extends StatefulWidget {
-  const _EditDialog({required this.title, required this.help, required this.text, required this.wrong, this.number = false});
-
-  final String title;
-  final String help;
-  final String text;
-  final String? Function(String text) wrong;
-  final bool number;
-
-  @override
-  State<_EditDialog> createState() => _EditDialogState();
-}
-
-class _EditDialogState extends State<_EditDialog> {
-  late final _field = TextEditingController(text: widget.text);
-  String? _wrong;
-
-  @override
-  void dispose() {
-    _field.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final wrong = widget.wrong(_field.text);
-    if (wrong == null) {
-      Navigator.of(context).pop(_field.text);
-    } else {
-      setState(() => _wrong = wrong);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final theme = Theme.of(context);
-    return AlertDialog(
-      title: Text(widget.title),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(widget.help, style: theme.textTheme.bodySmall),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _field,
-              autofocus: true,
-              minLines: widget.number ? 1 : 3,
-              maxLines: widget.number ? 1 : 6,
-              keyboardType: widget.number ? TextInputType.number : TextInputType.multiline,
-              textDirection: TextDirection.ltr,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: InputDecoration(errorText: _wrong, errorMaxLines: 3, border: const OutlineInputBorder()),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.cancel)),
-        FilledButton(key: const ValueKey('edit-save'), onPressed: _save, child: Text(s.save)),
       ],
     );
   }

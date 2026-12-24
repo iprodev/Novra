@@ -13,15 +13,11 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
-    <!-- Cleartext is allowed for the XHTTP ways without TLS, whose requests
-         Chrome's network stack makes (Chrome.kt) and which it would refuse
-         otherwise: what they carry is sealed by the session all the same. -->
     <application
         android:label="Novra"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
-        android:usesCleartextTraffic="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false">
         <activity

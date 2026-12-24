@@ -7,12 +7,14 @@ import 'cdn_start.dart';
 import 'control.dart';
 import 'dns.dart';
 import 'log.dart';
+import 'models.dart';
 import 'more_settings.dart';
 import 'platform.dart';
 import 'routing.dart';
 import 'state.dart';
 import 'strings.dart';
 import 'ui.dart';
+import 'warp_search.dart';
 
 /// The settings, in groups: what is set most (the language, the routing
 /// and its lists), how the connection is kept, the servers (pinging them,
@@ -256,12 +258,12 @@ class WaysScreen extends StatelessWidget {
               value: state.waysCheck,
               onChanged: state.setCheck,
             ),
-            // Chrome's network stack is the Android app's.
+            // The phone's browser: the Android app's alone.
             if (!onDesktop)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(s.browserStackTitle, style: theme.textTheme.titleMedium),
-                subtitle: Padding(padding: const EdgeInsets.only(top: 6), child: Text(s.browserStackBody, style: theme.textTheme.bodySmall)),
+                title: Text(s.phoneBrowserTitle, style: theme.textTheme.titleMedium),
+                subtitle: Padding(padding: const EdgeInsets.only(top: 6), child: Text(s.phoneBrowserBody, style: theme.textTheme.bodySmall)),
                 value: state.waysBrowser,
                 onChanged: state.setBrowser,
               ),
@@ -313,6 +315,18 @@ class AdvancedScreen extends StatelessWidget {
                   title: s.cdnStartTitle,
                   subtitle: state.cdnNames.isEmpty && state.cdnTtl == 0 && state.cdnForms.isEmpty ? s.dnsAuto : s.cdnFrom('user'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CdnStartScreen(state: state))),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            Group(
+              heading: 'WARP',
+              children: [
+                GroupTile(
+                  key: const ValueKey('warp-search'),
+                  title: s.warpSearchTitle,
+                  subtitle: warpLists.every((list) => state.warpOwn(list).isEmpty) ? s.dnsAuto : s.cdnFrom('user'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WarpSearchScreen(state: state))),
                 ),
               ],
             ),

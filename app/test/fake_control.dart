@@ -54,6 +54,9 @@ class FakeControl implements Control {
   bool cdnDecoys = true;
   bool cdnUnasked = false;
 
+  /// An engine that is not asked what WARP is looked for with.
+  bool warpUnasked = false;
+
   /// What the last profiles.put was asked with.
   Map<String, Object?>? putAsked;
 
@@ -180,6 +183,26 @@ class FakeControl implements Control {
       'decoys': cdnDecoys,
       'servers': [server],
     }) as Map).cast<String, Object?>();
+  }
+
+  /// What WARP is looked for with, as the engine tells it: of each list the
+  /// user's own if there is one, else what comes with Novra.
+  Map<String, Object?> _warpNow() {
+    final answer = _answer('warp.now');
+    final own = ((settings['warp'] as Map?) ?? const {}).cast<String, Object?>();
+    final from = (answer['from'] as Map).cast<String, Object?>();
+    for (final list in warpLists) {
+      final [first, ...rest] = list.split('.');
+      final value = rest.isEmpty ? own[first] : (own[first] as Map?)?[rest.single];
+      if (value == null) continue;
+      if (rest.isEmpty) {
+        answer[first] = value;
+      } else {
+        (answer[first] as Map)[rest.single] = value;
+      }
+      from[list] = 'user';
+    }
+    return (_copy(answer) as Map).cast<String, Object?>();
   }
 
   @override
@@ -368,6 +391,9 @@ class FakeControl implements Control {
       case 'cdn.now':
         if (cdnUnasked) throw ControlError(ControlError.invalid, 'unknown method "cdn.now"');
         return _cdnNow('${params!['id']}');
+      case 'warp.now':
+        if (warpUnasked) throw ControlError(ControlError.invalid, 'unknown method "warp.now"');
+        return _warpNow();
       case 'engine.speed':
         if (status['state'] != 'connected') throw ControlError(ControlError.busy, 'engine: not connected');
         await speedGate?.future;

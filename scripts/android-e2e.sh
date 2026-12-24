@@ -27,8 +27,8 @@
 #     as the screen of the apps chooses, and checks that the shell's
 #     traffic goes in, then around;
 #   - connects to a server of the newer kind over XHTTP without TLS,
-#     through a tap here, and checks that the requests are Chrome's
-#     network stack's, built into the app;
+#     through a tap here, and checks that the requests say what a
+#     browser's do;
 #   - connects over WebRTC, and checks that the WebView's own WebRTC
 #     opened the data channel;
 #   - connects over WebRTC through a TURN relay, the way straight to the
@@ -290,7 +290,7 @@ echo "the shell left out: its traffic is its own while the tunnel is up"
 disconnect
 adb shell "rm -f /data/data/$PKG/shared_prefs/novra.xml"
 
-say "an XHTTP way, by Chrome's network stack"
+say "an XHTTP way without TLS"
 # A server from its file, with one way: XHTTP without TLS. The phone
 # reaches it through a tap here, which keeps the start of what each
 # connection says.
@@ -362,8 +362,6 @@ for _ in $(seq 1 60); do
 	sleep 2
 done
 adb logcat -d -s GoLog:V | grep -q "msg=connected" || fail "over XHTTP, the engine did not say it is connected"
-adb logcat -d -s Novra:V | grep "Chrome's network stack" | tail -n 1
-adb logcat -d -s Novra:V | grep -q "Chrome's network stack [0-9]" || fail "Chrome's network stack was not given to the engine: $(adb logcat -d -s Novra:V | tail -n 5)"
 for _ in $(seq 1 20); do
 	[ -z "$(ask "$HOST" 8083)" ] && break
 	sleep 1
@@ -371,14 +369,12 @@ done
 [ -z "$(ask "$HOST" 8083)" ] || fail "over XHTTP, the port the rules refuse answered"
 got=$(ask "$HOST" 8082)
 [ "$got" = "novra-e2e-page" ] || fail "over XHTTP, through the tunnel the web server answered: '$got'"
-# What the requests said, as a filter sees them: Chrome's, by the
-# languages it asks for and the encodings it takes (brotli only over
-# HTTPS, as Chrome), which the engine's own client does not say.
+# What the requests said, as a filter sees them: what a browser's do.
 grep -a "^GET \|^POST " "$WORK/tap.log" | head -n 2 || true
-grep -aq "^Accept-Language: " "$WORK/tap.log" || fail "the XHTTP requests were not Chrome's: $(head -c 600 "$WORK/tap.log")"
-grep -aiq "^Accept-Encoding: gzip, deflate" "$WORK/tap.log" || fail "the XHTTP requests did not take what Chrome takes: $(head -c 600 "$WORK/tap.log")"
-grep -aq "Chrome/[0-9]" "$WORK/tap.log" || fail "the XHTTP requests did not say they are Chrome's"
-echo "over XHTTP without TLS, by Chrome's network stack: $got"
+for said in "User-Agent: Mozilla/.* Chrome/[0-9]" "Accept-Language: " "Accept-Encoding: gzip, deflate"; do
+	grep -aq "^$said" "$WORK/tap.log" || fail "the XHTTP requests did not say '$said': $(head -c 600 "$WORK/tap.log")"
+done
+echo "over XHTTP without TLS: $got"
 disconnect
 
 say "a WebRTC way, by the WebView's WebRTC"
