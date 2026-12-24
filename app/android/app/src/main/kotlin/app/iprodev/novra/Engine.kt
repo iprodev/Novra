@@ -45,9 +45,7 @@ object Engine : Host {
         Mobile.setAgent("Novra/${version.ifEmpty { "dev" }} (android ${android.os.Build.VERSION.RELEASE})")
         val started = Mobile.start(File(app.filesDir, "novra").absolutePath, this)
         service = started
-        // Chrome's network stack, for the ways that can use it, and the
-        // WebView's WebRTC, for the WebRTC ways.
-        Chrome.give(app, started)
+        // The WebView's WebRTC, for the WebRTC ways.
         Rtc.give(app, started)
         return started
     }

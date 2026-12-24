@@ -59,10 +59,6 @@ dependencies {
     // QR codes read with the camera, and in pictures: ZXing's screen and
     // reader (Apache-2.0), which bring ZXing's core along.
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
-    // Chrome's network stack, built into the app (Cronet, BSD-3-Clause
-    // with its dependencies' licences): the XHTTP ways that need nothing
-    // a browser would not do make their requests with it (Chrome.kt).
-    implementation("org.chromium.net:cronet-bundled:500.1.0")
 }
 
 flutter {

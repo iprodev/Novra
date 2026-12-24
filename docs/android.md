@@ -9,7 +9,7 @@ only an Android app can.
 ## How it fits together
 
 ```
- Flutter (app/lib)                      the screens, in six languages
+ Flutter (app/lib)                      the screens, in seven languages
      │  MethodChannel "novra/control"   call(method, params) → the control API
      │  EventChannel  "novra/events"    the engine's events
  Kotlin (app/android)
@@ -20,8 +20,6 @@ only an Android app can.
      │                    tunnel device from the system when the engine asks
      │  Apps              the phone's apps, to choose which use the tunnel
      │  Qr                reads the QR code in a picture (ZXing)
-     │  Chrome            Chrome's network stack (Cronet) for the XHTTP ways
-     │                    that can use it
      │  Rtc               the WebView's WebRTC for the WebRTC ways
      │  NovraTileService  the quick-settings tile
      │  Engine            the one engine of the process
@@ -333,40 +331,6 @@ way the engine finds, and a download, a call or an SSH login carries on
 after a pause. The server keeps a session for 3 minutes without a way, the
 phone 2. WARP profiles and older servers start again as before.
 
-## Chrome's own network stack
-
-The app has Chrome's network stack in it (Cronet, `cronet-bundled`, the
-library Chrome itself is built on; BSD-3-Clause with its dependencies'
-licences). An XHTTP way that needs nothing a browser would not do makes
-its requests with it (core v0.52.0): one whose server has a certificate
-browsers trust, for its name or its IP address (NovraServer v0.38.0 or
-later can be given one), one through a CDN, or one without TLS, whose
-hello goes whole and which reaches its server straight. What goes on the
-wire is then Chrome's in every byte: its TLS handshake, its HTTP/2, its
-headers, which the engine's own client (uTLS and Go's HTTP/2) only
-imitates. The engine starts each request through `mobile.Web`, the app
-makes it (`Chrome.kt`), and gives back the answer and its body as it is
-read, so the stack reads no faster than the engine takes. The address in
-the link is where it connects (a name goes to the address the link gives
-it, as Chrome's `HostResolverRules` say), and the certificate is checked
-for the name, or for the address where there is no name. A way whose
-self-signed certificate is pinned, and the forms that cut the hello, make
-their own requests. The stack is the app's own copy, never another on the
-phone; where it cannot load, every way makes its own. *Settings*, *Ways to
-the Novra server*, *Chrome's network stack* turns it off
-(`ways.browser: "off"`). The app lets cleartext through
-(`usesCleartextTraffic`) for the ways without TLS, which Chrome's stack
-would otherwise refuse; what they carry is sealed all the same. It makes
-each APK about 7 MB larger.
-
-A way over HTTP/3 (core v0.53.0, NovraServer v0.39.0) is asked of Chrome's
-stack as Chrome goes to a site it knows offers HTTP/3: an engine of its own
-with QUIC on and a hint for that origin, racing TCP, so that it goes over
-UDP where UDP gets through and over TCP where not. The other engine keeps
-QUIC off, so that a CDN offering HTTP/3 does not take a way over TCP onto
-UDP. The app calls XHTTP ways by what they speak: HTTP/2 (with the form of
-its handshake), HTTP/3, and HTTP for the one without TLS.
-
 ## The WebView's WebRTC
 
 A WebRTC way (core v0.54.0, NovraServer v0.40.0) is a data channel to a
@@ -380,8 +344,9 @@ an `RTCPeerConnection` with one data channel, and data goes over the port,
 the app only passing messages on. Every packet is then Chrome's (the
 WebView's, as up to date as the phone keeps it): its ICE checks, its DTLS
 hello, its SCTP. Where there is no WebView, or its page does not load, the
-engine sets the channel up itself, as Chrome 158 does. The same setting as
-Chrome's network stack, *Chrome's network stack and WebRTC*, turns it off.
+engine sets the channel up itself, as Chrome 158 does. *Settings*, *Ways to
+the Novra server*, *WebRTC with the phone's browser* turns it off
+(`ways.browser: "off"`).
 
 A WebRTC way can also go through a TURN relay (core v0.55.0, NovraServer
 v0.41.0): the server's own, another server's, Cloudflare's or another
@@ -390,6 +355,15 @@ service's, each a way of its own in the link ("WebRTC, as a video call
 and the peer connection uses them alone (`iceTransportPolicy: "relay"`),
 as a video call's would; without a WebView the engine's own TURN client
 allocates as Chrome's does.
+
+## The XHTTP ways' requests
+
+They are the engine's own. Until app v0.73.0 some were made
+with Chrome's network stack, built into the app (Cronet), which gives nobody its
+sockets: what the ways through a CDN send ahead of their first message, or in it
+(*How CDN ways begin*, above), and STUN ahead of HTTP/3, need them. The app calls
+XHTTP ways by what they speak: HTTP/2 (with the form of its handshake), HTTP/3
+(begun as a call is, or not), and HTTP for the one without TLS.
 
 ## What the app keeps, and where
 

@@ -692,8 +692,8 @@ class AppState extends ChangeNotifier {
   /// engine's default), or kept.
   bool get waysRenew => (settings['ways'] as Map?)?['renew'] != 'off';
 
-  /// Whether the XHTTP ways that can make their requests with Chrome's
-  /// network stack, in the app on Android, do (the engine's default).
+  /// Whether the WebRTC ways open their channels with the phone's own
+  /// browser, on Android (the engine's default).
   bool get waysBrowser => (settings['ways'] as Map?)?['browser'] != 'off';
 
   /// Whether, while connected, the other ways are tried now and then so
@@ -710,7 +710,7 @@ class AppState extends ChangeNotifier {
   /// Sets whether the ways' connections are renewed now and then.
   Future<void> setRenew(bool renew) => _setWays(renew: renew);
 
-  /// Sets whether the ways that can use Chrome's network stack do.
+  /// Sets whether the WebRTC ways use the phone's own browser.
   Future<void> setBrowser(bool browser) => _setWays(browser: browser);
 
   /// Sets whether the other ways are tried now and then.

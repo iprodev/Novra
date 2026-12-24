@@ -456,9 +456,9 @@ class STr extends S {
   @override
   String get checkWaysBody => "Bağlıyken uygulama her 20–30 dakikada bir diğer yollarından bir ikisini kısa bir an dener (birkaç kilobayt); böylece kullanılan yol kesilirse burada hangilerinin çalıştığını bilir. Pil tasarrufu veya Veri Tasarrufu açıkken denemez.";
   @override
-  String get browserStackTitle => "Chrome'un ağ yığını ve WebRTC";
+  String get phoneBrowserTitle => "Telefonun tarayıcısıyla WebRTC";
   @override
-  String get browserStackBody => "Sunucusunun sertifikasına tarayıcıların güvendiği ya da CDN üzerinden veya TLS'siz giden HTTP/2, HTTP/3 ve HTTP girişleri, uygulamaya gömülü Chrome ağ yığınıyla bağlanır: bağlantıları böylece her baytıyla Chrome olur, bir taklit değil. Kendinden imzalı sertifikası sabitlenmiş girişler uygulamanın kendi yığınında kalır. WebRTC girişleri kanallarını telefonun kendi tarayıcısıyla (WebView) açar, her paketi Chrome'undur.";
+  String get phoneBrowserBody => "WebRTC girişleri kanallarını telefonun kendi tarayıcısıyla (WebView) açar: her paket böylece tarayıcının kendisinindir, bir taklit değil. Kapalıyken onları uygulama kendisi açar.";
 
   @override
   String get dnsHeading => 'DNS tüneli';

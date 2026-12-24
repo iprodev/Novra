@@ -259,8 +259,8 @@ abstract class S {
   String get renewBody;
   String get checkWaysTitle;
   String get checkWaysBody;
-  String get browserStackTitle;
-  String get browserStackBody;
+  String get phoneBrowserTitle;
+  String get phoneBrowserBody;
 
   // The DNS tunnel's settings
   String get dnsHeading;
@@ -700,9 +700,8 @@ class _Borrowed extends LocalizationsDelegate<Object?> {
   bool shouldReload(_Borrowed old) => false;
 }
 
-/// A stage's name, with the form of its handshake where the chain says it
-/// ("tls:pieces"): sent whole, in pieces, with the name in tiny pieces, or
-/// with the name encrypted (ECH).
+/// A stage's name, with the form of its handshake, or what goes ahead of it,
+/// where the chain says it ("tls:pieces").
 String stageWithForm(String type, Map<String, String> stages, Map<String, String> forms) {
   final at = type.indexOf(':');
   if (at < 0) return stages[type] ?? type;
@@ -710,7 +709,10 @@ String stageWithForm(String type, Map<String, String> stages, Map<String, String
   // An XHTTP way is named by what it speaks: HTTP/2 (with the form of
   // its handshake), HTTP/3, or HTTP without TLS.
   if (kind == 'xhttp' && (form == 'h3' || form == 'plain')) return stages['xhttp-$form'] ?? type;
-  if (kind == 'xhttp' && form == 'h3-ech') return '${stages['xhttp-h3'] ?? kind} (${forms['ech'] ?? 'ECH'})';
+  if (kind == 'xhttp' && form.startsWith('h3-')) {
+    final how = form.substring(3); // ech, stun
+    return '${stages['xhttp-h3'] ?? kind} (${forms[how] ?? how})';
+  }
   return '${stages[kind] ?? kind} (${forms[form] ?? form})';
 }
 
@@ -1205,9 +1207,9 @@ class SEn extends S {
   @override
   String get checkWaysBody => "While connected, every 20 to 30 minutes the app tries one or two of its other ways for a moment (a few kilobytes), so that it knows which work here when the one in use is cut off. Not while battery saver or Data Saver is on.";
   @override
-  String get browserStackTitle => "Chrome's network stack and WebRTC";
+  String get phoneBrowserTitle => "WebRTC with the phone's browser";
   @override
-  String get browserStackBody => "Ways over HTTP/2, HTTP/3 and HTTP whose server has a certificate browsers trust, or that go through a CDN or without TLS, connect with Chrome's own network stack, built into the app: their connections are then Chrome's in every byte, not an imitation of it. Ways whose self-signed certificate is pinned keep the app's own. WebRTC ways open their channels with the phone's own browser (its WebView), every packet Chrome's.";
+  String get phoneBrowserBody => "WebRTC ways open their channels with the phone's own browser (its WebView): every packet is then the browser's, not an imitation of it. Off, the app opens them itself.";
 
   @override
   String get dnsHeading => 'DNS tunnel';
@@ -2247,9 +2249,9 @@ class SFa extends S {
   @override
   String get checkWaysBody => "وقتی وصل است، هر ۲۰ تا ۳۰ دقیقه برنامه یکی دو راه دیگرش را لحظه‌ای امتحان می‌کند (چند کیلوبایت)، تا بداند وقتی راه فعلی قطع شد کدام‌ها اینجا کار می‌کنند. وقتی صرفه‌جویی باتری یا صرفه‌جویی داده روشن است، نه.";
   @override
-  String get browserStackTitle => "پشته‌ی شبکه‌ی کروم و WebRTC";
+  String get phoneBrowserTitle => "WebRTC با مرورگر گوشی";
   @override
-  String get browserStackBody => "راه‌های HTTP/2، HTTP/3 و HTTP که گواهی سرورشان را مرورگرها قبول دارند، یا از CDN یا بدون TLS می‌روند، با پشته‌ی شبکه‌ی خود کروم که در اپ هست وصل می‌شوند: اتصالشان آن وقت در تک‌تک بایت‌ها کروم است، نه تقلیدی از آن. راه‌هایی که گواهی خودساخته‌ی pin‌شده دارند با پشته‌ی خود اپ می‌مانند. راه‌های WebRTC کانالشان را با مرورگر خود گوشی (WebView آن) باز می‌کنند و هر بسته‌شان مال کروم است.";
+  String get phoneBrowserBody => "راه‌های WebRTC کانالشان را با مرورگر خود گوشی (WebView آن) باز می‌کنند: آن وقت هر بسته‌شان مال خود مرورگر است، نه تقلیدی از آن. اگر خاموش باشد، خود برنامه بازشان می‌کند.";
 
   @override
   String get dnsHeading => 'تونل DNS';

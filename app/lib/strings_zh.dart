@@ -427,9 +427,9 @@ class SZh extends S {
   @override
   String get checkWaysBody => "连接期间，应用每 20 到 30 分钟会短暂尝试一两条其他线路（几 KB），以便在当前线路被切断时知道这里哪些可用。省电模式或流量节省程序开启时不会进行。";
   @override
-  String get browserStackTitle => "Chrome 网络栈与 WebRTC";
+  String get phoneBrowserTitle => "用手机浏览器的 WebRTC";
   @override
-  String get browserStackBody => "服务器证书受浏览器信任、经 CDN 或不使用 TLS 的 HTTP/2、HTTP/3 和 HTTP 入口，会使用应用内置的 Chrome 网络栈连接：这样它们的连接每个字节都是真正的 Chrome，而不是模仿。证书为自签名并被固定的入口仍使用应用自己的网络栈。WebRTC 入口用手机自带的浏览器（WebView）打开通道，每个数据包都是 Chrome 的。";
+  String get phoneBrowserBody => "WebRTC 入口用手机自带的浏览器（WebView）打开通道：这样每个数据包都出自浏览器本身，而不是模仿。关闭后由应用自己打开。";
 
   @override
   String get dnsHeading => 'DNS 隧道';

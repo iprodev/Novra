@@ -445,9 +445,9 @@ class SAr extends S {
   @override
   String get checkWaysBody => "أثناء الاتصال، يجرّب التطبيق كل ٢٠ إلى ٣٠ دقيقة طريقًا أو اثنين من طرقه الأخرى للحظة (بضعة كيلوبايتات)، ليعرف أيها يعمل هنا إذا انقطع الطريق المستخدم. لا يفعل ذلك أثناء تشغيل توفير البطارية أو توفير البيانات.";
   @override
-  String get browserStackTitle => "مكدس الشبكة في Chrome وWebRTC";
+  String get phoneBrowserTitle => "WebRTC عبر متصفح الهاتف";
   @override
-  String get browserStackBody => "طرق دخول HTTP/2 وHTTP/3 وHTTP التي تثق المتصفحات بشهادة خادمها، أو التي تمر عبر CDN أو بلا TLS، تتصل عبر مكدس شبكة Chrome المدمج في التطبيق: فتكون اتصالاتها Chrome في كل بايت، لا تقليدًا له. أما طرق الدخول ذات الشهادة الذاتية المثبّتة فتبقى على مكدس التطبيق نفسه. وتفتح طرق WebRTC قنواتها بمتصفح الهاتف نفسه (WebView)، فكل حزمة منها من Chrome.";
+  String get phoneBrowserBody => "تفتح طرق WebRTC قنواتها بمتصفح الهاتف نفسه (WebView): فتكون كل حزمة منها من المتصفح، لا تقليدًا له. وعند الإيقاف يفتحها التطبيق بنفسه.";
 
   @override
   String get dnsHeading => 'نفق DNS';
