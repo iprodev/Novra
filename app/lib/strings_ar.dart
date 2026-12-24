@@ -36,6 +36,8 @@ const _forms = {
   'plain': 'بلا TLS',
   'relay': 'عبر مُرحِّل',
   'ech': 'الاسم مشفّر، ECH',
+  'decoy': 'خلف اسم آخر',
+  'oob': 'بايت عاجل في الاسم',
 };
 
 const _countries = {
@@ -123,6 +125,8 @@ class SAr extends S {
   String get engineGone => 'المحرّك لا يجيب؛ ستُعاد المحاولة بعد ثوانٍ.';
   @override
   String stage(String type) => stageWithForm(type, _stages, _forms);
+  @override
+  String form(String form) => _forms[form] ?? form;
   @override
   String alsoTrying(int n) => n == 1 ? 'تُجرَّب طريقة أخرى إلى جانبها.' : 'تُجرَّب إلى جانبها طرق أخرى: $n.';
   @override
@@ -1021,6 +1025,44 @@ class SAr extends S {
   String get cdnWorks => 'يحمل الطريق';
   @override
   String cdnSummary(int n) => n == 0 ? 'لا شيء بعد' : '${number('$n')} من العناوين';
+  @override
+  String get cdnStartTitle => 'بداية طرق CDN';
+  @override
+  String get cdnStartBody => 'بعض الشبكات توقف الاتصالات بشبكة CDN بحسب الاسم الذي تُظهره. حين يرى التطبيق ذلك يُظهر للشبكة اسمًا آخر مكان اسم الخادم. لا حاجة إلى تغيير شيء هنا: يُستعمل ما يعطيه خادمك أو ما يأتي مع التطبيق إلى أن تضع ما تريد.';
+  @override
+  String cdnFrom(String source) => switch (source) {
+        'user' => 'وضعتَه بنفسك',
+        'panel' => 'من خادمك',
+        _ => 'يأتي مع التطبيق',
+      };
+  @override
+  String get cdnNames => 'الأسماء التي تُظهَر';
+  @override
+  String get cdnNamesBody => 'واحد في كل سطر، بترتيب تجربتها: مواقع معروفة خلف Cloudflare تُفتح على شبكتك. فارغ: تلقائي.';
+  @override
+  String cdnBadName(String name) => '\u2066$name\u2069 ليس اسم موقع.';
+  @override
+  String get cdnTtl => 'إلى أي مدى يذهب الاسم الآخر (TTL)';
+  @override
+  String get cdnTtlAuto => 'يقيسه التطبيق';
+  @override
+  String get cdnTtlBody => 'يجب أن يعبر المرشّح ولا يصل إلى الخادم. رقم من 1 إلى 64؛ فارغ: تلقائي.';
+  @override
+  String get cdnForms => 'الأشكال، بترتيب تجربتها';
+  @override
+  String get cdnFormsBody => '«خلف اسم آخر» و«بايت عاجل» لا يُجرَّبان إلا حيث أوقفت الشبكة اتصالًا أظهر اسمه.';
+  @override
+  String get cdnNoForm => 'يجب أن يبقى شكل واحد مفعّلًا على الأقل.';
+  @override
+  String get cdnAutomatic => 'العودة إلى التلقائي';
+  @override
+  String get cdnStops => 'هذه الشبكة توقف الاتصالات بشبكة CDN بحسب اسمها.';
+  @override
+  String cdnShown(String name) => 'ما يُظهَر مكانه الآن: \u2066$name\u2069';
+  @override
+  String get cdnNoDecoys => 'لا يمكن من هذا النظام إرسال رسالة تراها الشبكة وحدها، فلا يُظهَر منه اسم آخر.';
+  @override
+  String get cdnGiven => 'تُجرَّب بعد عناوينك.';
 
 
   @override

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'cdn_start.dart';
 import 'control.dart';
 import 'models.dart';
 import 'state.dart';
@@ -133,7 +134,25 @@ class _CdnScreenState extends State<CdnScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 24),
+            CdnNowBuilder(
+              state: state,
+              builder: (context, now) {
+                // What the server gives for this network, its panel's.
+                final given = {for (final sv in now[chosen?.id]?.servers ?? const <CdnServer>[]) ...sv.clean};
+                if (given.isEmpty) return const SizedBox(height: 24);
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Group(
+                    heading: s.cdnFrom('panel'),
+                    children: [
+                      note(s.cdnGiven),
+                      for (final a in given)
+                        GroupTile(key: ValueKey('given $a'), title: a, titleDirection: TextDirection.ltr, chevron: false),
+                    ],
+                  ),
+                );
+              },
+            ),
             Group(
               heading: s.cdnFind,
               children: [

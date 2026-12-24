@@ -43,7 +43,8 @@ subscription a group of its own with its name, what is left of the account
 and until when, and its settings) or a QR code (with the camera, from a picture, or a picture
 shared from another app) or made with WARP in the app, the fastest of a
 server's ways found and kept while connected (and tried first the next
-time), DNS taken only while no other way works, ways put in the
+time), DNS taken only while no other way works, a way through a CDN begun
+behind a known site's name where the network stops it by its own, ways put in the
 order you choose, resolvers found from your own network for a DNS tunnel,
 your own resolvers for every DNS tunnel, each resolver asked in TXT, AAAA
 or A records, whichever it lets through, and how each one fares,

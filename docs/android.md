@@ -129,6 +129,27 @@ what the profile's tile lists; the dialog keeps at least one on. A way is
 named by what it is: the WARP exit, or how a Novra server is reached ("TLS,
 as a web site", "DNS tunnel"), not by the relay above it.
 
+## Ways through a CDN
+
+Settings, Advanced, has two pages for the ways that go through a CDN.
+
+"Clean IPs" (آی‌پی‌های تمیز): the user's own addresses of the CDN, which
+every such way tries first, a search for more from the network the phone is
+on (`cdn.scan`), and those the server gives for this network.
+
+"How CDN ways begin" (شروع راه‌های CDN, core v0.83.0) is for a network that
+stops a connection by the name it shows. Where the engine sees that, it
+shows the network another name in the server's place, or marks a byte of the
+name urgent, and keeps what gets through; nothing has to be set. The page
+says what holds for the chosen server on this network, and where each part
+comes from (`cdn.now`): set by the user, from the server (its panel's), or
+what comes with the app. The names, how far a message with one goes (TTL),
+and the forms of the first message with their order are each changed by a
+tap and taken back by "Back to automatic"; what the user sets goes before
+what the server gives, and is `cdn` in the settings. Where the system
+cannot send a message that only the network sees (Windows, macOS), the page
+says so and has the forms alone.
+
 ## Languages, and the routing
 
 The screens speak English, Persian, Chinese (simplified), Russian, Turkish,
@@ -228,7 +249,10 @@ app with nothing to send. A panel with a certificate of its own puts the
 certificate's SHA-256 in the address (`#pin=`), which the engine trusts and
 browsers leave alone. A profile that came from a page has "Update from its
 subscription" in its menu (`profiles.refresh`); the ways turned off stay
-off, and a new link is taken the next time the profile connects.
+off, and a new link is taken the next time the profile connects. Each
+page is also fetched each time the app opens, unless "Update when the app
+opens" is turned off in the subscriptions' settings (`subscriptions.on_open`,
+on by itself since core v0.83.0).
 
 ## The fastest way
 

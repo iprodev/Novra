@@ -2,6 +2,8 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import 'strings.dart';
+
 /// The space between a screen's edge and what is on it.
 const pagePadding = EdgeInsets.symmetric(horizontal: 20);
 
@@ -185,6 +187,92 @@ Future<T?> menuAt<T>(BuildContext context, Offset at, List<PopupMenuEntry<T>> it
     position: RelativeRect.fromRect(at & const Size(1, 1), Offset.zero & overlay.size),
     items: items,
   );
+}
+
+/// A row of a list in an order of the user's: a tap turns it on or off;
+/// dragged by its handle, it goes elsewhere in the order.
+class OrderRow extends StatelessWidget {
+  const OrderRow({
+    super.key,
+    required this.id,
+    required this.index,
+    required this.name,
+    required this.on,
+    required this.onTap,
+    this.enabled = true,
+    this.found,
+  });
+
+  /// What its parts are found by.
+  final Object id;
+  final int index;
+  final String name;
+  final bool on;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  /// What was found of it, shown while it is on.
+  final Widget? found;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      type: MaterialType.transparency,
+      child: Row(
+        children: [
+          ReorderableDragStartListener(
+            key: ValueKey('drag-$id'),
+            index: index,
+            enabled: enabled,
+            child: Tooltip(
+              message: s.dragToOrder,
+              child: SizedBox(
+                width: 44,
+                height: 52,
+                child: Icon(Icons.drag_indicator, color: scheme.outline, semanticLabel: s.dragToOrder),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Semantics(
+              toggled: on,
+              button: true,
+              child: InkWell(
+                key: ValueKey('on-$id'),
+                borderRadius: BorderRadius.circular(12),
+                onTap: enabled ? onTap : null,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(4, 14, 8, 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: on ? null : theme.disabledColor,
+                            decoration: on ? null : TextDecoration.lineThrough,
+                          ),
+                        ),
+                      ),
+                      if (on && found != null) Padding(padding: const EdgeInsetsDirectional.only(start: 8), child: found),
+                      const SizedBox(width: 8),
+                      if (on)
+                        Icon(Icons.check_circle, color: scheme.primary, size: 22)
+                      else
+                        Text(s.off, style: theme.textTheme.labelMedium?.copyWith(color: theme.disabledColor)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A few words in a pill: what a rule does, or that a server is in use.

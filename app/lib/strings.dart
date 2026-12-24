@@ -82,6 +82,9 @@ abstract class S {
   /// What a stage of a chain is, in a user's words.
   String stage(String type);
 
+  /// The form of a way's handshake alone, by the engine's word for it.
+  String form(String form);
+
   /// That n more ways are being tried beside the one drawn.
   String alsoTrying(int n);
 
@@ -605,6 +608,28 @@ abstract class S {
   String get cdnWorks;
   String cdnSummary(int n);
 
+  /// How the ways through a CDN begin (cdn_start.dart).
+  String get cdnStartTitle;
+  String get cdnStartBody;
+
+  /// Where a setting comes from: "user", "panel" (the server) or
+  /// "initial" (what comes with the app).
+  String cdnFrom(String source);
+  String get cdnNames;
+  String get cdnNamesBody;
+  String cdnBadName(String name);
+  String get cdnTtl;
+  String get cdnTtlAuto;
+  String get cdnTtlBody;
+  String get cdnForms;
+  String get cdnFormsBody;
+  String get cdnNoForm;
+  String get cdnAutomatic;
+  String get cdnStops;
+  String cdnShown(String name);
+  String get cdnNoDecoys;
+  String get cdnGiven;
+
 
   String get support;
 
@@ -702,6 +727,8 @@ const _formsEn = {
   'plain': 'without TLS',
   'relay': 'through a relay',
   'ech': 'name encrypted, ECH',
+  'decoy': 'behind another name',
+  'oob': 'an urgent byte in the name',
 };
 
 const _stagesFa = {
@@ -735,6 +762,8 @@ const _formsFa = {
   'plain': 'بدون TLS',
   'relay': 'از راه رله',
   'ech': 'نام رمزشده، ECH',
+  'decoy': 'پشت نام دیگر',
+  'oob': 'بایت فوری در نام',
 };
 
 const _countriesEn = {
@@ -830,6 +859,8 @@ class SEn extends S {
   String get engineGone => 'The engine is not answering; it is tried again in a few seconds.';
   @override
   String stage(String type) => stageWithForm(type, _stagesEn, _formsEn);
+  @override
+  String form(String form) => _formsEn[form] ?? form;
   @override
   String alsoTrying(int n) => n == 1 ? 'One more way is being tried beside it.' : '$n more ways are being tried beside it.';
   @override
@@ -1725,6 +1756,44 @@ class SEn extends S {
   String get cdnWorks => 'Carries the way';
   @override
   String cdnSummary(int n) => n == 0 ? 'None yet' : n == 1 ? 'One address' : '${number('$n')} addresses';
+  @override
+  String get cdnStartTitle => 'How CDN ways begin';
+  @override
+  String get cdnStartBody => 'Some networks stop connections to a CDN by the name they show. When the app sees that, it shows the network another name in the server\'s place. Nothing has to be changed here: what your server gives, or what comes with the app, is used until you set your own.';
+  @override
+  String cdnFrom(String source) => switch (source) {
+        'user' => 'Set by you',
+        'panel' => 'From your server',
+        _ => 'Comes with the app',
+      };
+  @override
+  String get cdnNames => 'Names that are shown';
+  @override
+  String get cdnNamesBody => 'One on each line, in the order they are tried: well known sites behind Cloudflare that open on your network. Empty: automatic.';
+  @override
+  String cdnBadName(String name) => '\u2066$name\u2069 is not a site\'s name.';
+  @override
+  String get cdnTtl => 'How far the other name goes (TTL)';
+  @override
+  String get cdnTtlAuto => 'Measured by the app';
+  @override
+  String get cdnTtlBody => 'It has to pass the filter and not reach the server. A number from 1 to 64; empty: automatic.';
+  @override
+  String get cdnForms => 'Forms, in the order they are tried';
+  @override
+  String get cdnFormsBody => 'Behind another name, and an urgent byte, are tried only where the network stopped a connection that showed its own name.';
+  @override
+  String get cdnNoForm => 'At least one form has to stay on.';
+  @override
+  String get cdnAutomatic => 'Back to automatic';
+  @override
+  String get cdnStops => 'This network stops connections to a CDN by their name.';
+  @override
+  String cdnShown(String name) => 'Shown in its place now: \u2066$name\u2069';
+  @override
+  String get cdnNoDecoys => 'This system cannot send a message that only the network sees, so no other name is shown from it.';
+  @override
+  String get cdnGiven => 'Tried after yours.';
 
 
   @override
@@ -1807,6 +1876,8 @@ class SFa extends S {
   String get engineGone => 'موتور جواب نمی‌دهد؛ چند ثانیه‌ی دیگر دوباره امتحان می‌شود.';
   @override
   String stage(String type) => stageWithForm(type, _stagesFa, _formsFa);
+  @override
+  String form(String form) => _formsFa[form] ?? form;
   @override
   String alsoTrying(int n) => '${number('$n')} راه دیگر هم کنارش امتحان می‌شود.';
   @override
@@ -2725,6 +2796,44 @@ class SFa extends S {
   String get cdnWorks => 'راه را می‌رساند';
   @override
   String cdnSummary(int n) => n == 0 ? 'هنوز هیچ' : '${number('$n')} آدرس';
+  @override
+  String get cdnStartTitle => 'شروع راه‌های CDN';
+  @override
+  String get cdnStartBody => 'بعضی شبکه‌ها اتصال به CDN را از روی نامی که نشان می‌دهد قطع یا خفه می‌کنند. برنامه وقتی این را ببیند، به‌جای نام سرور نام دیگری به شبکه نشان می‌دهد. لازم نیست چیزی را عوض کنید: تا خودتان چیزی نگذاشته‌اید، آنچه سرورتان می‌دهد یا با برنامه می‌آید به کار می‌رود.';
+  @override
+  String cdnFrom(String source) => switch (source) {
+        'user' => 'خودتان گذاشته‌اید',
+        'panel' => 'از سرور شما',
+        _ => 'همراه برنامه',
+      };
+  @override
+  String get cdnNames => 'نام‌هایی که نشان داده می‌شوند';
+  @override
+  String get cdnNamesBody => 'هر خط یکی، به ترتیب امتحان: سایت‌های شناخته‌شده‌ی پشت کلودفلر که در شبکه‌ی شما باز می‌شوند. خالی: خودکار.';
+  @override
+  String cdnBadName(String name) => '\u2066$name\u2069 نام یک سایت نیست.';
+  @override
+  String get cdnTtl => 'نام دیگر تا کجا برود (TTL)';
+  @override
+  String get cdnTtlAuto => 'برنامه اندازه می‌گیرد';
+  @override
+  String get cdnTtlBody => 'باید از فیلتر بگذرد و به سرور نرسد. عددی از ۱ تا ۶۴؛ خالی: خودکار.';
+  @override
+  String get cdnForms => 'شکل‌ها، به ترتیب امتحان';
+  @override
+  String get cdnFormsBody => '«پشت نام دیگر» و «بایت فوری» فقط جایی امتحان می‌شوند که شبکه اتصالی را که نام خودش را نشان می‌داد قطع یا خفه کرده باشد.';
+  @override
+  String get cdnNoForm => 'دست‌کم یک شکل باید روشن بماند.';
+  @override
+  String get cdnAutomatic => 'برگشت به خودکار';
+  @override
+  String get cdnStops => 'این شبکه اتصال به CDN را از روی نامش قطع می‌کند.';
+  @override
+  String cdnShown(String name) => 'نامی که حالا به‌جایش نشان داده می‌شود: \u2066$name\u2069';
+  @override
+  String get cdnNoDecoys => 'از این سیستم نمی‌شود پیامی فرستاد که فقط شبکه آن را ببیند؛ برای همین نام دیگری نشان داده نمی‌شود.';
+  @override
+  String get cdnGiven => 'بعد از آدرس‌های خودتان امتحان می‌شوند.';
 
 
   @override

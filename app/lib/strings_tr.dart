@@ -36,6 +36,8 @@ const _forms = {
   'plain': 'TLS\'siz',
   'relay': 'bir aktarıcı üzerinden',
   'ech': 'ad şifreli, ECH',
+  'decoy': 'başka bir adın arkasında',
+  'oob': 'adda acil bir bayt',
 };
 
 const _countries = {
@@ -125,6 +127,8 @@ class STr extends S {
   String get engineGone => 'Motor yanıt vermiyor; birkaç saniye sonra yeniden denenecek.';
   @override
   String stage(String type) => stageWithForm(type, _stages, _forms);
+  @override
+  String form(String form) => _forms[form] ?? form;
   @override
   String alsoTrying(int n) => n == 1 ? 'Yanında bir yol daha deneniyor.' : 'Yanında $n yol daha deneniyor.';
   @override
@@ -1024,6 +1028,44 @@ class STr extends S {
   String get cdnWorks => 'Yolu taşıyor';
   @override
   String cdnSummary(int n) => n == 0 ? 'Henüz yok' : '${number('$n')} adres';
+  @override
+  String get cdnStartTitle => 'CDN yolu başlangıcı';
+  @override
+  String get cdnStartBody => 'Bazı ağlar CDN bağlantılarını gösterdikleri ada göre durdurur. Uygulama bunu görünce ağa sunucunun adı yerine başka bir ad gösterir. Burada bir şey değiştirmen gerekmez: kendininkini koyana kadar sunucunun verdiği ya da uygulamayla gelen kullanılır.';
+  @override
+  String cdnFrom(String source) => switch (source) {
+        'user' => 'Sen ayarladın',
+        'panel' => 'Sunucundan',
+        _ => 'Uygulamayla gelir',
+      };
+  @override
+  String get cdnNames => 'Gösterilen adlar';
+  @override
+  String get cdnNamesBody => 'Her satırda bir tane, deneme sırasıyla: ağında açılan, Cloudflare arkasındaki bilinen siteler. Boş: otomatik.';
+  @override
+  String cdnBadName(String name) => '\u2066$name\u2069 bir site adı değil.';
+  @override
+  String get cdnTtl => 'Öteki ad ne kadar uzağa gider (TTL)';
+  @override
+  String get cdnTtlAuto => 'Uygulama ölçer';
+  @override
+  String get cdnTtlBody => 'Filtreyi geçmeli, sunucuya ulaşmamalı. 1 ile 64 arası bir sayı; boş: otomatik.';
+  @override
+  String get cdnForms => 'Biçimler, deneme sırasıyla';
+  @override
+  String get cdnFormsBody => '«Başka bir adın arkasında» ve «acil bayt» yalnızca ağın kendi adını gösteren bir bağlantıyı durdurduğu yerde denenir.';
+  @override
+  String get cdnNoForm => 'En az bir biçim açık kalmalı.';
+  @override
+  String get cdnAutomatic => 'Otomatiğe dön';
+  @override
+  String get cdnStops => 'Bu ağ CDN bağlantılarını adlarına göre durduruyor.';
+  @override
+  String cdnShown(String name) => 'Şu anda yerine gösterilen: \u2066$name\u2069';
+  @override
+  String get cdnNoDecoys => 'Bu sistemden yalnızca ağın göreceği bir ileti gönderilemez; bu yüzden başka bir ad gösterilmez.';
+  @override
+  String get cdnGiven => 'Seninkilerden sonra denenir.';
 
 
   @override

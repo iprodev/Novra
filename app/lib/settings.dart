@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'cdn.dart';
+import 'cdn_start.dart';
 import 'control.dart';
 import 'dns.dart';
 import 'log.dart';
@@ -306,6 +307,12 @@ class AdvancedScreen extends StatelessWidget {
                   title: s.cdnTitle,
                   subtitle: s.cdnSummary(state.cdnAddresses.length),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CdnScreen(state: state))),
+                ),
+                GroupTile(
+                  key: const ValueKey('cdn-start'),
+                  title: s.cdnStartTitle,
+                  subtitle: state.cdnNames.isEmpty && state.cdnTtl == 0 && state.cdnForms.isEmpty ? s.dnsAuto : s.cdnFrom('user'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CdnStartScreen(state: state))),
                 ),
               ],
             ),

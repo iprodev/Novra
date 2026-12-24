@@ -36,6 +36,8 @@ const _forms = {
   'plain': 'بێ TLS',
   'relay': 'لە ڕێگەی ڕیلەوە',
   'ech': 'ناو شێوێنراوە، ECH',
+  'decoy': 'لە پشت ناوێکی تر',
+  'oob': 'بایتێکی بەپەلە لە ناودا',
 };
 
 const _countries = {
@@ -125,6 +127,8 @@ class SCkb extends S {
   String get engineGone => 'بزوێنەر وەڵام ناداتەوە؛ دوای چەند چرکەیەک دووبارە هەوڵ دەدرێتەوە.';
   @override
   String stage(String type) => stageWithForm(type, _stages, _forms);
+  @override
+  String form(String form) => _forms[form] ?? form;
   @override
   String alsoTrying(int n) => '${number('$n')} ڕێگای تریش لە تەنیشتیەوە تاقی دەکرێتەوە.';
   @override
@@ -1049,6 +1053,44 @@ class SCkb extends S {
   String get cdnWorks => 'ڕێگاکە دەگەیەنێت';
   @override
   String cdnSummary(int n) => n == 0 ? 'هێشتا هیچ' : '${number('$n')} ناونیشان';
+  @override
+  String get cdnStartTitle => 'دەستپێکی ڕێگاکانی CDN';
+  @override
+  String get cdnStartBody => 'هەندێک تۆڕ پەیوەندی بە CDN بەپێی ئەو ناوەی پیشانی دەدات دەوەستێنن. کاتێک ئەپەکە ئەمە دەبینێت، لە جیاتی ناوی ڕاژەکار ناوێکی تر پیشانی تۆڕەکە دەدات. پێویست ناکات هیچ بگۆڕیت: تا خۆت شتێک دانەنێیت، ئەوەی ڕاژەکارەکەت دەیدات یان لەگەڵ ئەپەکە دێت بەکار دەهێنرێت.';
+  @override
+  String cdnFrom(String source) => switch (source) {
+        'user' => 'خۆت داتناوە',
+        'panel' => 'لە ڕاژەکارەکەتەوە',
+        _ => 'لەگەڵ ئەپەکە دێت',
+      };
+  @override
+  String get cdnNames => 'ئەو ناوانەی پیشان دەدرێن';
+  @override
+  String get cdnNamesBody => 'لە هەر دێڕێک یەک، بە ڕیزی تاقیکردنەوە: ماڵپەڕە ناسراوەکانی پشت Cloudflare کە لە تۆڕەکەتدا دەکرێنەوە. بەتاڵ: خۆکار.';
+  @override
+  String cdnBadName(String name) => '\u2066$name\u2069 ناوی ماڵپەڕ نییە.';
+  @override
+  String get cdnTtl => 'ناوەکەی تر تا کوێ بڕوات (TTL)';
+  @override
+  String get cdnTtlAuto => 'ئەپەکە دەیپێوێت';
+  @override
+  String get cdnTtlBody => 'دەبێت لە فلتەر تێپەڕێت و نەگاتە ڕاژەکار. ژمارەیەک لە ١ تا ٦٤؛ بەتاڵ: خۆکار.';
+  @override
+  String get cdnForms => 'شێوەکان، بە ڕیزی تاقیکردنەوە';
+  @override
+  String get cdnFormsBody => '«لە پشت ناوێکی تر» و «بایتی بەپەلە» تەنیا لەو شوێنە تاقی دەکرێنەوە کە تۆڕەکە پەیوەندییەکی وەستاندبێت کە ناوی خۆی پیشان دابێت.';
+  @override
+  String get cdnNoForm => 'دەبێت لانیکەم یەک شێوە هەڵکراو بمێنێتەوە.';
+  @override
+  String get cdnAutomatic => 'گەڕانەوە بۆ خۆکار';
+  @override
+  String get cdnStops => 'ئەم تۆڕە پەیوەندی بە CDN بەپێی ناوەکەی دەوەستێنێت.';
+  @override
+  String cdnShown(String name) => 'ئەوەی ئێستا لە جیاتی پیشان دەدرێت: \u2066$name\u2069';
+  @override
+  String get cdnNoDecoys => 'لەم سیستەمەوە ناتوانرێت پەیامێک بنێردرێت کە تەنیا تۆڕەکە بیبینێت؛ بۆیە ناوێکی تر پیشان نادرێت.';
+  @override
+  String get cdnGiven => 'دوای ناونیشانەکانی خۆت تاقی دەکرێنەوە.';
 
 
   @override

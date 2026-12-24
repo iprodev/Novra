@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novra/app.dart';
+import 'package:novra/cdn_start.dart';
 import 'package:novra/platform.dart';
 import 'package:novra/state.dart';
 import 'package:novra/ui.dart';
@@ -272,6 +273,36 @@ void main() {
       await tester.scrollUntilVisible(find.byKey(const ValueKey('found 104.17.92.140')), 300, scrollable: find.byType(Scrollable).last);
       await tester.pumpAndSettle();
       await shot(tester, '${language}_clean_ips_search');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('how the ways through a CDN begin, in Persian and by night in English', skip: !_shots, (tester) async {
+    for (final (language, light) in [('fa', Brightness.light), ('en', Brightness.dark)]) {
+      final (control, state) = await start(tester, language: language, light: light);
+      control.profiles.add({
+        'id': 'edge',
+        'name': 'Edge',
+        'chains': ['relay > cdn:whole > direct', 'relay > cdn:decoy > direct', 'relay > cdn:oob > direct'],
+      });
+      control.cdnGiven['edge'] = {
+        'names': ['www.example.com', 'shop.example.net'],
+      };
+      control.cdnStops = true;
+      await state.setCdn(ttl: 7);
+      await state.refresh();
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(Scaffold).first)).push(MaterialPageRoute<void>(builder: (_) => CdnStartScreen(state: state)));
+      await tester.pumpAndSettle();
+      await shot(tester, '${language}_cdn_start');
+      await tester.drag(find.byType(ListView).last, const Offset(0, -700));
+      await tester.pumpAndSettle();
+      await shot(tester, '${language}_cdn_start_end');
+      await tester.drag(find.byType(ListView).last, const Offset(0, 900));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('cdn-names')));
+      await tester.pumpAndSettle();
+      await shot(tester, '${language}_cdn_start_names');
       await tester.pumpWidget(const SizedBox());
     }
   });

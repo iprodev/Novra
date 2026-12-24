@@ -36,6 +36,8 @@ const _forms = {
   'plain': '无 TLS',
   'relay': '经中继',
   'ech': '名称加密，ECH',
+  'decoy': '藏在另一个名称之后',
+  'oob': '名称中带紧急字节',
 };
 
 const _countries = {
@@ -122,6 +124,8 @@ class SZh extends S {
   String get engineGone => '引擎没有回应，几秒后会再试。';
   @override
   String stage(String type) => stageWithForm(type, _stages, _forms);
+  @override
+  String form(String form) => _forms[form] ?? form;
   @override
   String alsoTrying(int n) => '旁边还在尝试另外 $n 种方式。';
   @override
@@ -991,6 +995,44 @@ class SZh extends S {
   String get cdnWorks => '可承载线路';
   @override
   String cdnSummary(int n) => n == 0 ? '暂无' : '${number('$n')} 个地址';
+  @override
+  String get cdnStartTitle => 'CDN 线路如何开始';
+  @override
+  String get cdnStartBody => '有些网络会按连接所显示的名称阻断到 CDN 的连接。应用发现后，会向网络显示另一个名称来代替服务器的名称。这里无需改动：在你自行设置之前，使用服务器给出的或应用自带的内容。';
+  @override
+  String cdnFrom(String source) => switch (source) {
+        'user' => '由你设置',
+        'panel' => '来自你的服务器',
+        _ => '应用自带',
+      };
+  @override
+  String get cdnNames => '所显示的名称';
+  @override
+  String get cdnNamesBody => '每行一个，按尝试顺序：在你的网络上能打开的、位于 Cloudflare 之后的知名网站。留空：自动。';
+  @override
+  String cdnBadName(String name) => '\u2066$name\u2069 不是网站名称。';
+  @override
+  String get cdnTtl => '另一名称走多远（TTL）';
+  @override
+  String get cdnTtlAuto => '由应用测量';
+  @override
+  String get cdnTtlBody => '它必须越过过滤器而不到达服务器。1 到 64 之间的数字；留空：自动。';
+  @override
+  String get cdnForms => '形式，按尝试顺序';
+  @override
+  String get cdnFormsBody => '“藏在另一个名称之后”和“紧急字节”仅在网络阻断过显示自身名称的连接时才会尝试。';
+  @override
+  String get cdnNoForm => '至少要开启一种形式。';
+  @override
+  String get cdnAutomatic => '恢复自动';
+  @override
+  String get cdnStops => '此网络按名称阻断到 CDN 的连接。';
+  @override
+  String cdnShown(String name) => '现在代替它显示的是：\u2066$name\u2069';
+  @override
+  String get cdnNoDecoys => '此系统无法发送只有网络能看到的消息，因此不会显示另一个名称。';
+  @override
+  String get cdnGiven => '在你的地址之后尝试。';
 
 
   @override

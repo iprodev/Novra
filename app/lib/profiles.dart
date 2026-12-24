@@ -1087,6 +1087,22 @@ class _OrderDialogState extends State<_OrderDialog> {
   // A tap on a way turns it on or off.
   void _toggle(int chain) => setState(() => _off.contains(chain) ? _off.remove(chain) : _off.add(chain));
 
+  // That a way is being pinged, or what its last ping found.
+  Widget? _found(int chain) {
+    if (_pinging.contains(chain)) return const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2));
+    final ping = _pings[chain];
+    if (ping == null) return null;
+    final (text, color) = pingLook(context, ping.ms, ping.reason, ping.health);
+    return KeyedSubtree(
+      key: ValueKey('ping-$chain'),
+      child: Text(
+        text,
+        textDirection: ping.answered ? TextDirection.ltr : null,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color, fontFeatures: const [FontFeature.tabularFigures()]),
+      ),
+    );
+  }
+
   Future<void> _save() async {
     setState(() {
       _saving = true;
@@ -1142,16 +1158,15 @@ class _OrderDialogState extends State<_OrderDialog> {
                         onReorderItem: _saving ? (_, _) {} : _move,
                         children: [
                           for (var k = 0; k < _order.length; k++)
-                            _WayRow(
+                            OrderRow(
                               key: ValueKey('way-${_order[k]}'),
-                              chain: _order[k],
+                              id: _order[k],
                               index: k,
                               name: '${s.number('${k + 1}')}. ${s.stage(wayOf(chains[_order[k]]))}',
                               on: !_off.contains(_order[k]),
                               enabled: !_saving,
                               onTap: () => _toggle(_order[k]),
-                              pinging: _pinging.contains(_order[k]),
-                              ping: _pings[_order[k]],
+                              found: _found(_order[k]),
                             ),
                         ],
                       ),
@@ -1179,110 +1194,6 @@ class _OrderDialogState extends State<_OrderDialog> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// One way in the order dialog: a tap turns it on or off; dragged by its
-/// handle, it goes elsewhere in the order.
-class _WayRow extends StatelessWidget {
-  const _WayRow({
-    super.key,
-    required this.chain,
-    required this.index,
-    required this.name,
-    required this.on,
-    required this.enabled,
-    required this.onTap,
-    this.pinging = false,
-    this.ping,
-  });
-
-  final int chain;
-  final int index;
-  final String name;
-  final bool on;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  /// Whether the way is being pinged, and what its last ping found.
-  final bool pinging;
-  final WayPing? ping;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Material(
-      type: MaterialType.transparency,
-      child: Row(
-        children: [
-          ReorderableDragStartListener(
-            key: ValueKey('drag-$chain'),
-            index: index,
-            enabled: enabled,
-            child: Tooltip(
-              message: s.dragToOrder,
-              child: SizedBox(
-                width: 44,
-                height: 52,
-                child: Icon(Icons.drag_indicator, color: scheme.outline, semanticLabel: s.dragToOrder),
-              ),
-            ),
-          ),
-          Expanded(
-            child: Semantics(
-              toggled: on,
-              button: true,
-              child: InkWell(
-                key: ValueKey('on-$chain'),
-                borderRadius: BorderRadius.circular(12),
-                onTap: enabled ? onTap : null,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(4, 14, 8, 14),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          name,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: on ? null : theme.disabledColor,
-                            decoration: on ? null : TextDecoration.lineThrough,
-                          ),
-                        ),
-                      ),
-                      if (on && pinging)
-                        const Padding(
-                          padding: EdgeInsetsDirectional.only(start: 8),
-                          child: SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2)),
-                        )
-                      else if (on && ping != null)
-                        Builder(builder: (context) {
-                          final (text, color) = pingLook(context, ping!.ms, ping!.reason, ping!.health);
-                          return Padding(
-                            key: ValueKey('ping-$chain'),
-                            padding: const EdgeInsetsDirectional.only(start: 8),
-                            child: Text(
-                              text,
-                              textDirection: ping!.answered ? TextDirection.ltr : null,
-                              style: theme.textTheme.labelMedium?.copyWith(color: color, fontFeatures: const [FontFeature.tabularFigures()]),
-                            ),
-                          );
-                        }),
-                      const SizedBox(width: 8),
-                      if (on)
-                        Icon(Icons.check_circle, color: scheme.primary, size: 22)
-                      else
-                        Text(s.off, style: theme.textTheme.labelMedium?.copyWith(color: theme.disabledColor)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

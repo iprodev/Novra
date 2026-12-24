@@ -45,6 +45,15 @@ class FakeControl implements Control {
   /// What the last cdn.scan was asked with.
   Map<String, Object?>? cdnAsked;
 
+  /// What the server of a profile gives for its ways through a CDN, by the
+  /// profile's id ("names", "ttl", "forms", "clean"), and whether the
+  /// network stops connections by their name; whether this system shows it
+  /// another; and an engine that is not asked about any of it.
+  final cdnGiven = <String, Map<String, Object?>>{};
+  bool cdnStops = false;
+  bool cdnDecoys = true;
+  bool cdnUnasked = false;
+
   /// What the last profiles.put was asked with.
   Map<String, Object?>? putAsked;
 
@@ -145,6 +154,33 @@ class FakeControl implements Control {
   }
 
   Object? _copy(Object? v) => jsonDecode(jsonEncode(v));
+
+  /// What holds of a profile's ways through a CDN, as the engine tells it:
+  /// each setting the user's own if there is one, else the server's, else
+  /// what comes with Novra.
+  Map<String, Object?> _cdnNow(String id) {
+    final answer = _answer('cdn.now');
+    final initial = (answer['initial'] as Map).cast<String, Object?>();
+    final own = ((settings['cdn'] as Map?) ?? const {}).cast<String, Object?>();
+    final given = cdnGiven[id] ?? const <String, Object?>{};
+    final server = <String, Object?>{'host': '$id.example.test', 'stops': cdnStops};
+    for (final key in ['names', 'ttl', 'forms']) {
+      final (value, from) = own[key] != null
+          ? (own[key], 'user')
+          : given[key] != null
+              ? (given[key], 'panel')
+              : (initial[key], 'initial');
+      if (value != null) server[key] = value;
+      server['${key}_from'] = from;
+    }
+    if (given['clean'] != null) server['clean'] = given['clean'];
+    server['shown'] = (server['names'] as List).first;
+    return (_copy({
+      ...answer,
+      'decoys': cdnDecoys,
+      'servers': [server],
+    }) as Map).cast<String, Object?>();
+  }
 
   @override
   Future<Object?> call(String method, [Map<String, Object?>? params]) async {
@@ -329,6 +365,9 @@ class FakeControl implements Control {
         return <String, Object?>{};
       case 'cdn.cancel':
         return <String, Object?>{};
+      case 'cdn.now':
+        if (cdnUnasked) throw ControlError(ControlError.invalid, 'unknown method "cdn.now"');
+        return _cdnNow('${params!['id']}');
       case 'engine.speed':
         if (status['state'] != 'connected') throw ControlError(ControlError.busy, 'engine: not connected');
         await speedGate?.future;
