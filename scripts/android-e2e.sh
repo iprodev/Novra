@@ -32,7 +32,9 @@
 #   - connects over WebRTC, and checks that the WebView's own WebRTC
 #     opened the data channel;
 #   - connects over WebRTC through a TURN relay, the way straight to the
-#     server stopped on the phone.
+#     server stopped on the phone;
+#   - sends the first message of a way through a CDN behind one with another
+#     name, as the app may only if the system lets it.
 set -euo pipefail
 
 APK=${1:?the APK to test}
@@ -455,6 +457,106 @@ got=$(ask "$HOST" 8082)
 [ "$got" = "novra-e2e-page" ] || fail "through the relay, the web server answered: '$got'"
 echo "over WebRTC through a TURN relay, by the WebView's WebRTC: $got"
 adb shell iptables -D OUTPUT -p udp -d 10.0.2.2 --dport 7882 -j DROP
+disconnect
+
+say "a way through a CDN, behind another name"
+# A server from its file, with one way: a WebSocket through a CDN, which a
+# TLS front here stands in for. The first message goes behind another
+# that names another site and goes through one router. How that is done
+# (pages given to a socket, vmsplice and splice) an app may do or be killed
+# for by the system: this is what is looked at. Where the emulator's network
+# has a router the message is lost there, as it is to be, and the way comes
+# up; where it has none it arrives, and the engine says so.
+cdir="$WORK/cdn"
+mkdir "$cdir"
+cat > "$cdir/front.go" <<'FRONT'
+package main
+
+import (
+	"crypto/tls"
+	"log"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"os"
+)
+
+func main() {
+	to, err := url.Parse("http://127.0.0.1:" + os.Args[2])
+	if err != nil {
+		log.Fatal(err)
+	}
+	s := &http.Server{
+		Addr:    ":" + os.Args[1],
+		Handler: httputil.NewSingleHostReverseProxy(to),
+		TLSConfig: &tls.Config{NextProtos: []string{"http/1.1"}, GetConfigForClient: func(h *tls.ClientHelloInfo) (*tls.Config, error) {
+			log.Printf("asked for %s", h.ServerName)
+			return nil, nil
+		}},
+	}
+	log.Fatal(s.ListenAndServeTLS(os.Args[3], os.Args[4]))
+}
+FRONT
+(cd "$cdir" && go build -o front front.go)
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj "/CN=cdn.novra.test" \
+	-addext "subjectAltName=DNS:cdn.novra.test" -keyout "$cdir/front.key" -out "$cdir/front.pem" 2> /dev/null
+"$WORK/novra-server" init -bare -config "$cdir/config.json" -address 10.0.2.2 -api 127.0.0.1:5403 -allow-private > /dev/null
+"$WORK/novra-server" ways add cdn -host cdn.novra.test -port 8884 -config "$cdir/config.json" > /dev/null
+clink=$("$WORK/novra-server" user add phone -config "$cdir/config.json" | grep -o 'novra://[^ ]*' | head -n 1)
+[ -n "$clink" ] || fail "the server behind a CDN gave no link"
+"$WORK/novra-server" run -config "$cdir/config.json" > "$WORK/cserver.log" 2>&1 &
+pids+=($!)
+"$cdir/front" 8444 8884 "$cdir/front.pem" "$cdir/front.key" > "$WORK/front.log" 2>&1 &
+pids+=($!)
+cstore="$WORK/cstore"
+cid=$("$WORK/novra" profile add -dir "$cstore" "$clink")
+# Of its ways the one behind another name, sent to the front.
+python3 -I - "$cstore" "$cid" "$cdir/front.pem" <<'PY'
+import json, pathlib, sys
+store, name, ca = pathlib.Path(sys.argv[1]), sys.argv[2], open(sys.argv[3]).read()
+found = 0
+for path in store.rglob("*.json"):
+    f = json.loads(path.read_text())
+    profile = f.get("profile", f) if isinstance(f, dict) else {}
+    if profile.get("id") != name or "chains" not in profile:
+        continue
+    profile["chains"] = [c for c in profile["chains"] if (c.get("session", {}).get("hello") or {}).get("as") == "decoy"]
+    for c in profile["chains"]:
+        c["session"].update(server="10.0.2.2:8444", ca=ca)
+        found += 1
+    path.write_text(json.dumps(f))
+assert found == 1, found
+PY
+"$WORK/novra" settings set -dir "$cstore" tun.enabled true
+"$WORK/novra" settings set -dir "$cstore" socks5.listen off
+"$WORK/novra" settings set -dir "$cstore" connect_on_start "$cid"
+"$WORK/novra" settings set -dir "$cstore" health.targets "$HOST:8082"
+"$WORK/novra" settings set -dir "$cstore" cdn.names '["www.other.test"]'
+"$WORK/novra" settings set -dir "$cstore" cdn.ttl 1
+adb shell am force-stop "$PKG"
+adb push "$cstore" /data/local/tmp/novra-cstore > /dev/null
+adb shell "rm -rf /data/data/$PKG/files/novra && cp -r /data/local/tmp/novra-cstore /data/data/$PKG/files/novra && chown -R \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/files && restorecon -R /data/data/$PKG/files"
+adb logcat -c || true
+adb shell am start-foreground-service -n "$PKG/.NovraVpnService" > /dev/null
+behind='a decoy went ahead to the CDN, and it answered'
+arrived='the decoy arrived at the server'
+for _ in $(seq 1 60); do
+	adb logcat -d -s GoLog:V 2>/dev/null | grep -q "$arrived\|msg=connected" && break
+	sleep 2
+done
+engine=$(adb shell pidof "$PKG" || true)
+[ -n "$engine" ] || fail "the app is gone, the system not having let it send a message behind another: $(adb logcat -d | grep -i "sigsys\|fatal signal\|seccomp" | tail -n 5)"
+if adb logcat -d -s GoLog:V | grep -q "msg=connected"; then
+	adb logcat -d -s GoLog:V | grep -q "$behind" || fail "the way came up with no other name shown: $(adb logcat -d -s GoLog:V | tail -n 8)"
+	got=$(ask "$HOST" 8082)
+	[ "$got" = "novra-e2e-page" ] || fail "behind another name, the web server answered: '$got'"
+	if grep -q "www.other.test" "$WORK/front.log"; then fail "the other name arrived at the CDN, and the way came up all the same"; fi
+	echo "behind another name, which was lost on the way: $got"
+else
+	adb logcat -d -s GoLog:V | grep -q "$arrived" || fail "no message was sent behind another: $(adb logcat -d -s GoLog:V | tail -n 12)"
+	grep -q "www.other.test" "$WORK/front.log" || fail "the engine says the other name arrived, and the front did not see it: $(tail -n 5 "$WORK/front.log")"
+	echo "the other name was sent; no router here for it to be lost at"
+fi
 disconnect
 
 adb shell pidof "$PKG" > /dev/null || fail "the app is gone"

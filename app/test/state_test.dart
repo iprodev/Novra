@@ -366,12 +366,55 @@ void main() {
       expect(control.geoReset, isTrue);
     });
 
-    test('subscriptions are fetched by the name asked for, and on opening when asked', () async {
-      await state.setSubscriptions(onOpen: true, agent: ' v2rayNG/1.10.0 ');
-      expect(control.settings['subscriptions'], {'on_open': true, 'user_agent': 'v2rayNG/1.10.0'});
+    test('a connection begun while everything is read again is not taken for ended', () async {
+      await state.importLink('novra://home');
+      final reading = state.refresh();
+      await state.connect();
+      expect(state.status.state, EngineState.connected);
+      await reading;
+      expect(state.status.state, EngineState.connected);
+    });
+
+    test('subscriptions are fetched by the name asked for, and on opening unless told not to', () async {
       expect(state.updateOnOpen, isTrue);
+      await state.setSubscriptions(agent: ' v2rayNG/1.10.0 ');
+      expect(control.settings['subscriptions'], {'on_open': true, 'user_agent': 'v2rayNG/1.10.0'});
+      // Told not to, the engine has to be told, or it would again.
       await state.setSubscriptions(onOpen: false, agent: '');
-      expect(control.settings.containsKey('subscriptions'), isFalse);
+      expect(control.settings['subscriptions'], {'on_open': false});
+      expect(state.updateOnOpen, isFalse);
+      await state.setSubscriptions(onOpen: true);
+      expect(control.settings['subscriptions'], {'on_open': true});
+      // Of an engine from before, which does not say, they are fetched too.
+      state.settings.remove('subscriptions');
+      expect(state.updateOnOpen, isTrue);
+    });
+
+    test('of what is set for the ways through a CDN, one part is put and the rest stays', () async {
+      control.settings['cdn'] = {
+        'addresses': ['192.0.2.80'],
+        'newer': 'something this app does not show',
+      };
+      await state.refresh();
+      await state.setCdn(names: ['a.example.test', 'b.example.test'], ttl: 7);
+      expect(control.settings['cdn'], {
+        'addresses': ['192.0.2.80'],
+        'newer': 'something this app does not show',
+        'names': ['a.example.test', 'b.example.test'],
+        'ttl': 7,
+      });
+      await state.setCdnAddresses(const []);
+      await state.setCdn(forms: ['oob', 'whole']);
+      expect(control.settings['cdn'], {
+        'newer': 'something this app does not show',
+        'names': ['a.example.test', 'b.example.test'],
+        'ttl': 7,
+        'forms': ['oob', 'whole'],
+      });
+      expect(state.cdnAddresses, isEmpty);
+      expect(state.cdnTtl, 7);
+      await state.setCdn(names: const [], ttl: 0, forms: const []);
+      expect(control.settings['cdn'], {'newer': 'something this app does not show'});
     });
 
     test('a backup is saved, and taken beside the servers or in their place', () async {

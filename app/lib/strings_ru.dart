@@ -36,6 +36,8 @@ const _forms = {
   'plain': 'без TLS',
   'relay': 'через ретранслятор',
   'ech': 'имя зашифровано, ECH',
+  'decoy': 'за другим именем',
+  'oob': 'срочный байт в имени',
 };
 
 const _countries = {
@@ -131,6 +133,8 @@ class SRu extends S {
   String get engineGone => 'Движок не отвечает; через несколько секунд будет новая попытка.';
   @override
   String stage(String type) => stageWithForm(type, _stages, _forms);
+  @override
+  String form(String form) => _forms[form] ?? form;
   @override
   String alsoTrying(int n) =>
       n == 1 ? 'Рядом пробуется ещё один способ.' : 'Рядом пробуется ещё $n ${_plural(n, 'способ', 'способа', 'способов')}.';
@@ -1044,6 +1048,44 @@ class SRu extends S {
   String get cdnWorks => 'Проводит путь';
   @override
   String cdnSummary(int n) => n == 0 ? 'Пока нет' : 'Адресов: ${number('$n')}';
+  @override
+  String get cdnStartTitle => 'Начало путей CDN';
+  @override
+  String get cdnStartBody => 'Некоторые сети обрывают соединения с CDN по имени, которое в них видно. Заметив это, приложение показывает сети другое имя вместо имени сервера. Менять здесь ничего не нужно: пока вы не задали своё, используется то, что даёт ваш сервер или что идёт с приложением.';
+  @override
+  String cdnFrom(String source) => switch (source) {
+        'user' => 'Задано вами',
+        'panel' => 'От вашего сервера',
+        _ => 'Из приложения',
+      };
+  @override
+  String get cdnNames => 'Имена, которые видны';
+  @override
+  String get cdnNamesBody => 'По одному в строке, в порядке проб: известные сайты за Cloudflare, которые открываются в вашей сети. Пусто — автоматически.';
+  @override
+  String cdnBadName(String name) => '\u2066$name\u2069 — не имя сайта.';
+  @override
+  String get cdnTtl => 'Как далеко идёт другое имя (TTL)';
+  @override
+  String get cdnTtlAuto => 'Измеряет приложение';
+  @override
+  String get cdnTtlBody => 'Оно должно пройти фильтр и не дойти до сервера. Число от 1 до 64; пусто — автоматически.';
+  @override
+  String get cdnForms => 'Формы в порядке проб';
+  @override
+  String get cdnFormsBody => '«За другим именем» и «срочный байт» пробуются только там, где сеть остановила соединение, показавшее своё имя.';
+  @override
+  String get cdnNoForm => 'Хотя бы одна форма должна остаться включённой.';
+  @override
+  String get cdnAutomatic => 'Вернуть автоматический выбор';
+  @override
+  String get cdnStops => 'Эта сеть обрывает соединения с CDN по их имени.';
+  @override
+  String cdnShown(String name) => 'Сейчас вместо него показывается: \u2066$name\u2069';
+  @override
+  String get cdnNoDecoys => 'Из этой системы нельзя отправить сообщение, которое увидит только сеть, поэтому другое имя не показывается.';
+  @override
+  String get cdnGiven => 'Пробуются после ваших.';
 
 
   @override

@@ -57,6 +57,15 @@ void main() {
         expect(name, contains('ECH'), reason: code);
         expect(name, isNot(contains(':')), reason: code);
       }
+      // The forms for a network that stops a connection by its name; and
+      // each form alone, as the order of them names it.
+      final begins = {for (final form in helloForms) s.stage('cdn:$form')};
+      expect(begins.length, helloForms.length, reason: code);
+      for (final form in helloForms) {
+        expect(s.form(form), isNot(form), reason: '$code: $form');
+        expect(s.stage('cdn:$form'), contains(s.form(form)), reason: code);
+      }
+      expect({for (final from in ['user', 'panel', 'initial']) s.cdnFrom(from)}.length, 3, reason: code);
       // A WebRTC way through a relay: WebRTC's name, and the relay's.
       final relayed = s.stage('webrtc:relay');
       expect(relayed, startsWith(s.stage('webrtc')), reason: code);

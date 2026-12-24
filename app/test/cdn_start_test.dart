@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:novra/app.dart';
+import 'package:novra/cdn_start.dart';
+import 'package:novra/models.dart';
+import 'package:novra/state.dart';
+
+import 'fake_control.dart';
+
+/// Starts the app in Persian, with a profile whose server has ways through
+/// a CDN, whose operator set names for them.
+Future<(FakeControl, AppState)> start(WidgetTester tester, {void Function(FakeControl control)? before}) async {
+  tester.view.physicalSize = const Size(780, 3400);
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  tester.platformDispatcher.localesTestValue = [const Locale('fa', 'IR')];
+  addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+  final control = FakeControl();
+  control.profiles.add({
+    'id': 'edge',
+    'name': 'Edge',
+    'chains': ['relay > cdn:whole > direct', 'relay > cdn:decoy > direct', 'relay > cdn:oob > direct'],
+  });
+  control.cdnGiven['edge'] = {
+    'names': ['a.example.test', 'b.example.test'],
+  };
+  before?.call(control);
+  final state = AppState(control);
+  await state.load();
+  await tester.pumpWidget(NovraApp(state: state));
+  await tester.pumpAndSettle();
+  return (control, state);
+}
+
+/// Opens the page from the advanced settings.
+Future<void> open(WidgetTester tester) async {
+  await tester.tap(find.text('تنظیمات'));
+  await tester.pumpAndSettle();
+  await tester.scrollUntilVisible(find.text('پیشرفته'), 300);
+  await tester.tap(find.text('پیشرفته'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('cdn-start')));
+  await tester.pumpAndSettle();
+  expect(find.byType(CdnStartScreen), findsOneWidget);
+}
+
+Finder within(String key, String text) => find.descendant(of: find.byKey(ValueKey(key)), matching: find.text(text));
+
+Future<void> enter(WidgetTester tester, String key, String text) async {
+  await tester.tap(find.byKey(ValueKey(key)));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextField).last, text);
+  await tester.tap(find.byKey(const ValueKey('edit-save')));
+  await tester.pumpAndSettle();
+}
+
+/// The forms as the page has them, in their order, those that are off with
+/// a "-".
+List<String> forms(WidgetTester tester) {
+  final rows = [
+    for (final form in helloForms) (tester.getTopLeft(find.byKey(ValueKey('form-$form'))).dy, form),
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
+  return [
+    for (final (_, form) in rows) within('on-$form', 'خاموش').evaluate().isEmpty ? form : '-$form',
+  ];
+}
+
+void main() {
+  testWidgets('what holds is shown with where it comes from', (tester) async {
+    final (_, _) = await start(tester);
+    await open(tester);
+    expect(within('cdn-names', 'a.example.test  ·  b.example.test'), findsOneWidget);
+    expect(within('cdn-names', 'از سرور شما'), findsOneWidget);
+    expect(within('cdn-ttl', 'برنامه اندازه می‌گیرد'), findsOneWidget);
+    expect(within('cdn-ttl', 'همراه برنامه'), findsOneWidget);
+    expect(forms(tester), helloForms);
+    expect(find.textContaining('همراه برنامه. '), findsOneWidget);
+    // Nothing of it is the user's, so nothing is there to be taken back.
+    expect(find.text('برگشت به خودکار'), findsNothing);
+    expect(find.textContaining('از روی نامش قطع می‌کند'), findsNothing);
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+    await tester.pumpAndSettle();
+    expect(within('cdn-start', 'خودکار'), findsOneWidget);
+  });
+
+  testWidgets('names of the user\'s own go before the server\'s, and are taken back', (tester) async {
+    final (control, state) = await start(tester);
+    await state.setCdnAddresses(['192.0.2.80']);
+    await open(tester);
+
+    // What is no name is said, and nothing is put.
+    await enter(tester, 'cdn-names', 'c.example.test\nnot a name!');
+    expect(find.textContaining('نام یک سایت نیست'), findsOneWidget);
+    expect(state.cdnNames, isEmpty);
+    // An address pasted whole gives its name; a name twice is one.
+    await tester.enterText(find.byType(TextField).last, 'https://C.example.test/path?q=1\nd.example.test، c.example.test');
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await tester.pumpAndSettle();
+    expect(control.settings['cdn'], {
+      'addresses': ['192.0.2.80'],
+      'names': ['c.example.test', 'd.example.test'],
+    });
+    expect(within('cdn-names', 'c.example.test  ·  d.example.test'), findsOneWidget);
+    expect(within('cdn-names', 'خودتان گذاشته‌اید'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('cdn-names-auto')));
+    await tester.pumpAndSettle();
+    expect(control.settings['cdn'], {
+      'addresses': ['192.0.2.80'],
+    });
+    expect(within('cdn-names', 'از سرور شما'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cdn-names-auto')), findsNothing);
+  });
+
+  testWidgets('how far the other name goes is a number, or measured', (tester) async {
+    final (control, state) = await start(tester);
+    await open(tester);
+    await enter(tester, 'cdn-ttl', '۶۵');
+    expect(state.cdnTtl, 0);
+    expect(find.byKey(const ValueKey('edit-save')), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, '۷');
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await tester.pumpAndSettle();
+    expect(control.settings['cdn'], {'ttl': 7});
+    expect(within('cdn-ttl', '۷'), findsOneWidget);
+    expect(within('cdn-ttl', 'خودتان گذاشته‌اید'), findsOneWidget);
+    // Emptied, it is measured again.
+    await enter(tester, 'cdn-ttl', '');
+    expect(control.settings.containsKey('cdn'), isFalse);
+    expect(within('cdn-ttl', 'برنامه اندازه می‌گیرد'), findsOneWidget);
+  });
+
+  testWidgets('forms are turned off and put in another order, and one stays', (tester) async {
+    final (control, _) = await start(tester);
+    await open(tester);
+    await tester.tap(find.byKey(const ValueKey('on-ech')));
+    await tester.pumpAndSettle();
+    expect(control.settings['cdn'], {
+      'forms': ['whole', 'decoy', 'oob', 'pieces', 'sni'],
+    });
+    // Off, it keeps its place, and comes back to it.
+    expect(forms(tester), ['whole', 'decoy', 'oob', '-ech', 'pieces', 'sni']);
+
+    // The urgent byte dragged above the other name.
+    final handle = tester.getCenter(find.byKey(const ValueKey('drag-oob')));
+    final gesture = await tester.startGesture(handle, kind: PointerDeviceKind.mouse);
+    await tester.pump(const Duration(milliseconds: 100));
+    for (var i = 0; i < 6; i++) {
+      await gesture.moveBy(const Offset(0, -12));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(control.settings['cdn'], {
+      'forms': ['whole', 'oob', 'decoy', 'pieces', 'sni'],
+    });
+    await tester.tap(find.byKey(const ValueKey('on-ech')));
+    await tester.pumpAndSettle();
+    expect(control.settings['cdn'], {
+      'forms': ['whole', 'oob', 'decoy', 'ech', 'pieces', 'sni'],
+    });
+    for (final form in ['whole', 'oob', 'decoy', 'ech', 'pieces', 'sni']) {
+      await tester.tap(find.byKey(ValueKey('on-$form')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('دست‌کم یک شکل باید روشن بماند.'), findsOneWidget);
+    expect(control.settings['cdn'], {
+      'forms': ['sni'],
+    });
+    await tester.tap(find.byKey(const ValueKey('cdn-forms-auto')));
+    await tester.pumpAndSettle();
+    expect(control.settings.containsKey('cdn'), isFalse);
+    expect(forms(tester), helloForms);
+  });
+
+  testWidgets('each server has its own, and what the network does is said', (tester) async {
+    final (_, _) = await start(tester, before: (control) {
+      control.profiles.add({
+        'id': 'other',
+        'name': 'Other',
+        'chains': ['relay > cdn:whole > direct', 'relay > cdn:decoy > direct'],
+      });
+      control.cdnGiven['other'] = {
+        'names': ['z.example.test'],
+        'ttl': 9,
+        'forms': ['decoy', 'whole'],
+      };
+      control.cdnStops = true;
+    });
+    await open(tester);
+    expect(find.textContaining('از روی نامش قطع می‌کند'), findsOneWidget);
+    expect(find.textContaining('\u2066a.example.test\u2069'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('cdn-server')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Other').last);
+    await tester.pumpAndSettle();
+    expect(within('cdn-names', 'z.example.test'), findsOneWidget);
+    expect(within('cdn-ttl', '۹'), findsOneWidget);
+    expect(within('cdn-ttl', 'از سرور شما'), findsOneWidget);
+    expect(forms(tester), ['decoy', 'whole', '-oob', '-ech', '-pieces', '-sni']);
+    expect(find.textContaining('از سرور شما. '), findsOneWidget);
+  });
+
+  testWidgets('where no other name can be shown, that is said, and the forms are left', (tester) async {
+    final (_, _) = await start(tester, before: (control) => control.cdnDecoys = false);
+    await open(tester);
+    expect(find.textContaining('نام دیگری نشان داده نمی‌شود'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cdn-names')), findsNothing);
+    expect(find.byKey(const ValueKey('cdn-ttl')), findsNothing);
+    expect(forms(tester), helloForms);
+  });
+
+  testWidgets('with an engine that does not say what holds, the user\'s own are still set', (tester) async {
+    final (control, _) = await start(tester, before: (control) => control.cdnUnasked = true);
+    await open(tester);
+    await enter(tester, 'cdn-names', 'c.example.test');
+    expect(control.settings['cdn'], {
+      'names': ['c.example.test'],
+    });
+    expect(within('cdn-names', 'خودتان گذاشته‌اید'), findsOneWidget);
+    expect(forms(tester), helloForms);
+  });
+}

@@ -138,15 +138,20 @@ class AppState extends ChangeNotifier {
     if (updateOnOpen) unawaited(updateSubscriptions().catchError((Object _) => 0));
   }
 
+  /// How often the engine has told its state.
+  int _told = 0;
+
   /// Reads everything again from the engine.
   Future<void> refresh() async {
+    final told = _told;
     final answers = await Future.wait([
       control.call('engine.status'),
       control.call('profiles.list'),
       control.call('settings.get'),
     ]);
     final statusJson = (answers[0] as Map).cast<String, Object?>();
-    status = EngineStatus.fromJson(statusJson);
+    // What it told of its state while it was asked is newer than the answer.
+    if (told == _told) status = EngineStatus.fromJson(statusJson);
     version = '${statusJson['version'] ?? ''}';
     profiles = [
       for (final p in answers[1] as List? ?? const [])
@@ -212,6 +217,7 @@ class AppState extends ChangeNotifier {
       // What changed while it was away is read again.
       refresh().catchError((Object _) {});
     } else if (statusJson is Map) {
+      _told++;
       status = EngineStatus.fromJson(statusJson.cast<String, Object?>());
       _count();
     } else if (logJson is Map) {
@@ -518,21 +524,48 @@ class AppState extends ChangeNotifier {
     await control.call('cdn.cancel');
   }
 
+  Map<String, Object?> get _cdn => ((settings['cdn'] as Map?) ?? const {}).cast<String, Object?>();
+
+  List<String> _cdnList(String key) => [for (final v in (_cdn[key] is List ? _cdn[key] as List : const [])) '$v'];
+
   /// The user's own addresses of a CDN (clean IPs), which every way
   /// through a CDN tries first.
-  List<String> get cdnAddresses => [for (final a in (((settings['cdn'] as Map?)?['addresses'] as List?) ?? const [])) '$a'];
+  List<String> get cdnAddresses => _cdnList('addresses');
+
+  /// The user's own of how the ways through a CDN begin: the names shown
+  /// in the server's place, how far such a message goes, and the forms in
+  /// their order. None (or 0) is automatic: what the way's server gives,
+  /// else what comes with the app ([cdnNow] says which holds).
+  List<String> get cdnNames => _cdnList('names');
+  int get cdnTtl => _cdn['ttl'] is num ? (_cdn['ttl'] as num).toInt() : 0;
+  List<String> get cdnForms => _cdnList('forms');
 
   /// Puts the user's own addresses of a CDN; the ways built from now on
   /// take them. It throws what the engine refuses them with.
-  Future<void> setCdnAddresses(List<String> addresses) async {
-    if (addresses.isEmpty) {
+  Future<void> setCdnAddresses(List<String> addresses) => setCdn(addresses: addresses);
+
+  /// Puts what is given of the user's own for the ways through a CDN, and
+  /// leaves the rest; none (or 0) is automatic again. It throws what the
+  /// engine refuses it with.
+  Future<void> setCdn({List<String>? addresses, List<String>? names, int? ttl, List<String>? forms}) async {
+    final cdn = Map<String, Object?>.from(_cdn);
+    for (final (key, list) in [('addresses', addresses), ('names', names), ('forms', forms)]) {
+      if (list != null) list.isEmpty ? cdn.remove(key) : cdn[key] = list;
+    }
+    if (ttl != null) ttl == 0 ? cdn.remove('ttl') : cdn['ttl'] = ttl;
+    if (cdn.isEmpty) {
       settings.remove('cdn');
     } else {
-      settings['cdn'] = {'addresses': addresses};
+      settings['cdn'] = cdn;
     }
     notifyListeners();
     await _putSettings();
   }
+
+  /// What holds of a profile's ways through a CDN on the network there is,
+  /// and where each setting comes from.
+  Future<CdnNow> cdnNow(String profile) async =>
+      CdnNow.fromJson(((await control.call('cdn.now', {'id': profile})) as Map).cast<String, Object?>());
 
   /// Whether a profile has a way through a CDN, whose addresses can be
   /// looked for.
@@ -1004,17 +1037,17 @@ class AppState extends ChangeNotifier {
   /// What is asked of the subscriptions' pages (subscriptions).
   Map<String, Object?> get _subs => ((settings['subscriptions'] as Map?) ?? const {}).cast<String, Object?>();
 
-  /// Whether every subscription is fetched again when the app opens.
-  bool get updateOnOpen => _subs['on_open'] == true;
+  /// Whether every subscription is fetched again when the app opens, as it
+  /// is unless the user turned it off: with it comes what the servers give
+  /// for the ways, changed since.
+  bool get updateOnOpen => _subs['on_open'] != false;
 
   /// What the engine calls itself to the pages: "" for Novra.
   String get userAgent => '${_subs['user_agent'] ?? ''}';
 
   Future<void> setSubscriptions({bool? onOpen, String? agent}) async {
     final subs = Map<String, Object?>.from(_subs);
-    if (onOpen != null) {
-      onOpen ? subs['on_open'] = true : subs.remove('on_open');
-    }
+    if (onOpen != null) subs['on_open'] = onOpen;
     if (agent != null) {
       agent.trim().isEmpty ? subs.remove('user_agent') : subs['user_agent'] = agent.trim();
     }
@@ -1030,7 +1063,9 @@ class AppState extends ChangeNotifier {
   /// Fetches every page again; how many gave something new.
   Future<int> updateSubscriptions() async {
     var changed = 0;
-    for (final group in subscriptionGroups) {
+    final groups = subscriptionGroups;
+    if (groups.isEmpty) return 0;
+    for (final group in groups) {
       try {
         final result = (await control.call('profiles.refresh', {'id': group.profiles.first.id}) as Map).cast<String, Object?>();
         if (result['changed'] == true) changed++;

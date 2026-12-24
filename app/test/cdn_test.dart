@@ -84,6 +84,21 @@ void main() {
     expect(control.settings.containsKey('cdn'), isFalse);
   });
 
+  testWidgets('the clean IPs a server gives for the network are shown beside the user\'s own', (tester) async {
+    final (control, state) = await start(tester);
+    await openCleanIps(tester);
+    expect(find.text('از سرور شما'), findsNothing);
+    control.cdnGiven['edge'] = {
+      'clean': ['192.0.2.80', '192.0.2.81:2053'],
+    };
+    await state.refresh();
+    await tester.pumpAndSettle();
+    expect(find.text('از سرور شما'), findsOneWidget);
+    expect(find.byKey(const ValueKey('given 192.0.2.81:2053')), findsOneWidget);
+    // They are the server's: there is nothing to take away of them.
+    expect(find.byTooltip('حذف'), findsNothing);
+  });
+
   testWidgets('a search for clean IPs is followed, and what carried the way is put first', (tester) async {
     final (control, state) = await start(tester);
     await state.setCdnAddresses(['172.64.3.4']);

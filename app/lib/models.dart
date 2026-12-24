@@ -606,6 +606,98 @@ class FoundAddress {
   final bool works;
 }
 
+/// The forms the first message of a way through a CDN is sent in, by the
+/// engine's words, in the order that comes with it.
+const helloForms = ['whole', 'decoy', 'oob', 'ech', 'pieces', 'sni'];
+
+/// How a profile's ways through a CDN begin on the network the device is
+/// on, and where each setting comes from (`cdn.now` in
+/// docs/control-api.md).
+class CdnNow {
+  const CdnNow({this.servers = const [], this.names = const [], this.forms = helloForms, this.decoys = true});
+
+  factory CdnNow.fromJson(Map<String, Object?> json) {
+    final initial = json['initial'] is Map ? json['initial'] as Map : const <String, Object?>{};
+    return CdnNow(
+      servers: [
+        for (final s in (json['servers'] is List ? json['servers'] as List : const []))
+          if (s is Map) CdnServer.fromJson(s.cast<String, Object?>()),
+      ],
+      names: _strings(initial['names']),
+      forms: _strings(initial['forms']),
+      decoys: json['decoys'] == true,
+    );
+  }
+
+  /// What holds for each of the profile's servers.
+  final List<CdnServer> servers;
+
+  /// What comes with the app.
+  final List<String> names;
+  final List<String> forms;
+
+  /// Whether this system can show the network another name.
+  final bool decoys;
+}
+
+/// What holds for the ways to one server through a CDN.
+class CdnServer {
+  const CdnServer({
+    required this.host,
+    this.names = const [],
+    this.clean = const [],
+    this.ttl = 0,
+    this.forms = const [],
+    this.namesFrom = 'initial',
+    this.ttlFrom = 'initial',
+    this.formsFrom = 'initial',
+    this.shown = '',
+    this.stops = false,
+  });
+
+  factory CdnServer.fromJson(Map<String, Object?> json) => CdnServer(
+        host: '${json['host'] ?? ''}',
+        names: _strings(json['names']),
+        clean: _strings(json['clean']),
+        ttl: json['ttl'] is num ? (json['ttl'] as num).toInt() : 0,
+        forms: _strings(json['forms']),
+        namesFrom: '${json['names_from'] ?? 'initial'}',
+        ttlFrom: '${json['ttl_from'] ?? 'initial'}',
+        formsFrom: '${json['forms_from'] ?? 'initial'}',
+        shown: '${json['shown'] ?? ''}',
+        stops: json['stops'] == true,
+      );
+
+  /// The name the CDN serves it under.
+  final String host;
+
+  /// The names shown to the network in the server's place, in the order
+  /// they are tried.
+  final List<String> names;
+
+  /// The CDN's addresses the server gives for this network.
+  final List<String> clean;
+
+  /// How many routers such a message goes through; 0 for as many as the
+  /// engine measures.
+  final int ttl;
+
+  /// The forms used, in the order they are tried.
+  final List<String> forms;
+
+  /// Where each comes from: "user", "panel" (the server) or "initial".
+  final String namesFrom;
+  final String ttlFrom;
+  final String formsFrom;
+
+  /// The name shown next, and whether the network was lately seen to stop
+  /// connections by theirs.
+  final String shown;
+  final bool stops;
+}
+
+List<String> _strings(Object? list) => [for (final v in (list is List ? list : const [])) '$v'];
+
 /// An app of the phone, which may be chosen to go through the tunnel or
 /// not.
 class PhoneApp {
