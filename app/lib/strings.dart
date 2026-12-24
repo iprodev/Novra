@@ -630,6 +630,24 @@ abstract class S {
   String get cdnNoDecoys;
   String get cdnGiven;
 
+  /// Where WARP is looked for, and what a connection to it shows
+  /// (warp_search.dart).
+  String get warpSearchTitle;
+  String get warpSearchBody;
+  String get warpAddresses;
+  String get warpAddressesBody;
+  String get warpPorts;
+  String get warpPortsBody;
+  String get warpInside;
+  String get warpFill;
+  String get warpFillBody;
+  String get warpResolvers;
+  String get warpResolversBody;
+  String get warpDevice;
+  String get warpApi;
+  String get warpApiBody;
+  String warpBad(String text);
+
 
   String get support;
 
@@ -1794,6 +1812,36 @@ class SEn extends S {
   String get cdnNoDecoys => 'This system cannot send a message that only the network sees, so no other name is shown from it.';
   @override
   String get cdnGiven => 'Tried after yours.';
+  @override
+  String get warpSearchTitle => 'Where WARP is looked for';
+  @override
+  String get warpSearchBody => 'Many networks block some of WARP\'s addresses, or stop a connection to it after its first packets. The app goes through these lists until a way really carries data, and remembers that way for the network. Nothing has to be changed here. What you set takes the place of the app\'s own list, and no server can change it.';
+  @override
+  String get warpAddresses => 'Addresses';
+  @override
+  String get warpAddressesBody => 'One on each line: an address, one with its port, or a range such as 162.159.199.0/24. Empty: automatic.';
+  @override
+  String get warpPorts => 'Ports';
+  @override
+  String get warpPortsBody => 'Numbers from 1 to 65535, in the order they are tried. Empty: automatic.';
+  @override
+  String get warpInside => 'Checking the tunnel';
+  @override
+  String get warpFill => 'Trial download from';
+  @override
+  String get warpFillBody => 'Each time WARP connects, 64 KB are downloaded from this server through the tunnel, to see that it really carries data. The server has to answer as Cloudflare\'s speed test does. Empty: automatic.';
+  @override
+  String get warpResolvers => 'Resolvers';
+  @override
+  String get warpResolversBody => 'The IP addresses of resolvers that are asked through the tunnel, one on each line. Empty: automatic.';
+  @override
+  String get warpDevice => 'Registering the device';
+  @override
+  String get warpApi => 'Cloudflare\'s API';
+  @override
+  String get warpApiBody => 'The name it is reached by, or name@address to reach it at an address of your choice. One on each line, in the order they are tried. Empty: automatic.';
+  @override
+  String warpBad(String text) => '\u2066$text\u2069 cannot be used here.';
 
 
   @override
@@ -2834,6 +2882,36 @@ class SFa extends S {
   String get cdnNoDecoys => 'از این سیستم نمی‌شود پیامی فرستاد که فقط شبکه آن را ببیند؛ برای همین نام دیگری نشان داده نمی‌شود.';
   @override
   String get cdnGiven => 'بعد از آدرس‌های خودتان امتحان می‌شوند.';
+  @override
+  String get warpSearchTitle => 'جست‌وجوی WARP';
+  @override
+  String get warpSearchBody => 'خیلی از شبکه‌ها بعضی آدرس‌های WARP را بسته‌اند، یا اتصال به آن را بعد از چند بسته خفه می‌کنند. برنامه این فهرست‌ها را می‌گردد تا راهی پیدا شود که واقعاً داده رد کند، و آن راه را برای همان شبکه نگه می‌دارد. لازم نیست چیزی را عوض کنید. هر چه این‌جا بگذارید جای فهرست خود برنامه را می‌گیرد و هیچ سروری نمی‌تواند عوضش کند.';
+  @override
+  String get warpAddresses => 'آدرس‌ها';
+  @override
+  String get warpAddressesBody => 'هر خط یکی: یک آدرس، آدرس با پورت، یا محدوده‌ای مثل 162.159.199.0/24. خالی: خودکار.';
+  @override
+  String get warpPorts => 'پورت‌ها';
+  @override
+  String get warpPortsBody => 'عددهای ۱ تا ۶۵۵۳۵، به ترتیب امتحان. خالی: خودکار.';
+  @override
+  String get warpInside => 'بررسی تونل';
+  @override
+  String get warpFill => 'دانلود آزمایشی از';
+  @override
+  String get warpFillBody => 'هر بار که WARP وصل می‌شود، ۶۴ کیلوبایت از این سرور و از داخل تونل دانلود می‌شود تا معلوم شود تونل واقعاً داده رد می‌کند. سرور باید مثل تست سرعت کلودفلر جواب بدهد. خالی: خودکار.';
+  @override
+  String get warpResolvers => 'ریزالورها';
+  @override
+  String get warpResolversBody => 'آدرس IP ریزالورهایی که از داخل تونل از آن‌ها پرسیده می‌شود، هر خط یکی. خالی: خودکار.';
+  @override
+  String get warpDevice => 'ثبت دستگاه';
+  @override
+  String get warpApi => 'API کلودفلر';
+  @override
+  String get warpApiBody => 'نامی که با آن به API می‌رسیم، یا «نام@آدرس» تا از آدرسی که خودتان می‌دهید به آن برسیم. هر خط یکی، به ترتیب امتحان. خالی: خودکار.';
+  @override
+  String warpBad(String text) => '\u2066$text\u2069 این‌جا به کار نمی‌آید.';
 
 
   @override

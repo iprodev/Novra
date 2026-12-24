@@ -20,6 +20,7 @@ import 'package:novra/cdn_start.dart';
 import 'package:novra/platform.dart';
 import 'package:novra/state.dart';
 import 'package:novra/ui.dart';
+import 'package:novra/warp_search.dart';
 
 import 'fake_control.dart';
 
@@ -303,6 +304,24 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('cdn-names')));
       await tester.pumpAndSettle();
       await shot(tester, '${language}_cdn_start_names');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('where WARP is looked for, in Persian and by night in English', skip: !_shots, (tester) async {
+    for (final (language, light) in [('fa', Brightness.light), ('en', Brightness.dark)]) {
+      final (_, state) = await start(tester, language: language, light: light);
+      await state.setWarp('names', ['www.example.com', 'shop.example.net']);
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(Scaffold).first)).push(MaterialPageRoute<void>(builder: (_) => WarpSearchScreen(state: state)));
+      await tester.pumpAndSettle();
+      await shot(tester, '${language}_warp_search');
+      await tester.drag(find.byType(ListView).last, const Offset(0, -900));
+      await tester.pumpAndSettle();
+      await shot(tester, '${language}_warp_search_end');
+      await tester.tap(find.byKey(const ValueKey('warp-fill')));
+      await tester.pumpAndSettle();
+      await shot(tester, '${language}_warp_search_fill');
       await tester.pumpWidget(const SizedBox());
     }
   });

@@ -640,6 +640,50 @@ class CdnNow {
   final bool decoys;
 }
 
+/// The lists WARP is looked for with, by the engine's words: those of a
+/// tunnel of WARP's after its name.
+const warpLists = [
+  'names',
+  'http3.addresses',
+  'http3.ports',
+  'http2.addresses',
+  'http2.ports',
+  'wireguard.addresses',
+  'wireguard.ports',
+  'api',
+  'resolvers',
+  'fill',
+];
+
+/// One of [warpLists] in what the engine or the settings say of them; "fill"
+/// is a single address, and a list of one here.
+List<String> warpListOf(Map<String, Object?> lists, String name) {
+  Object? at = lists;
+  for (final part in name.split('.')) {
+    at = at is Map ? at[part] : null;
+  }
+  return at is String && at.isNotEmpty ? [at] : _strings(at);
+}
+
+/// What WARP is looked for with, and where each list comes from
+/// (`warp.now` in docs/control-api.md).
+class WarpNow {
+  const WarpNow({this.lists = const {}, this.from = const {}});
+
+  factory WarpNow.fromJson(Map<String, Object?> json) => WarpNow(
+        lists: {for (final name in warpLists) name: warpListOf(json, name)},
+        from: {
+          if (json['from'] is Map)
+            for (final e in (json['from'] as Map).entries) '${e.key}': '${e.value}',
+        },
+      );
+
+  final Map<String, List<String>> lists;
+
+  /// "user", or "initial" for what comes with the app.
+  final Map<String, String> from;
+}
+
 /// What holds for the ways to one server through a CDN.
 class CdnServer {
   const CdnServer({

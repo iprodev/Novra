@@ -1063,6 +1063,36 @@ class SAr extends S {
   String get cdnNoDecoys => 'لا يمكن من هذا النظام إرسال رسالة تراها الشبكة وحدها، فلا يُظهَر منه اسم آخر.';
   @override
   String get cdnGiven => 'تُجرَّب بعد عناوينك.';
+  @override
+  String get warpSearchTitle => 'أين يُبحث عن WARP';
+  @override
+  String get warpSearchBody => 'كثير من الشبكات تحجب بعض عناوين WARP، أو توقف الاتصال به بعد حزمه الأولى. يمرّ التطبيق على هذه القوائم حتى يجد طريقًا ينقل البيانات فعلًا، ويتذكّره لتلك الشبكة. لا حاجة إلى تغيير شيء هنا. ما تضعه يحلّ محلّ قائمة التطبيق، ولا يستطيع أي خادم تغييره.';
+  @override
+  String get warpAddresses => 'العناوين';
+  @override
+  String get warpAddressesBody => 'واحد في كل سطر: عنوان، أو عنوان مع منفذه، أو نطاق مثل 162.159.199.0/24. فارغ: تلقائي.';
+  @override
+  String get warpPorts => 'المنافذ';
+  @override
+  String get warpPortsBody => 'أرقام من 1 إلى 65535، بترتيب تجربتها. فارغ: تلقائي.';
+  @override
+  String get warpInside => 'فحص النفق';
+  @override
+  String get warpFill => 'تنزيل تجريبي من';
+  @override
+  String get warpFillBody => 'في كل مرة يتصل فيها WARP يُنزَّل 64 كيلوبايت من هذا الخادم عبر النفق، ليُعرف أنه ينقل البيانات فعلًا. يجب أن يجيب الخادم كما يجيب اختبار سرعة Cloudflare. فارغ: تلقائي.';
+  @override
+  String get warpResolvers => 'المحلّلات';
+  @override
+  String get warpResolversBody => 'عناوين IP للمحلّلات التي تُسأل عبر النفق، واحد في كل سطر. فارغ: تلقائي.';
+  @override
+  String get warpDevice => 'تسجيل الجهاز';
+  @override
+  String get warpApi => 'واجهة Cloudflare (API)';
+  @override
+  String get warpApiBody => 'الاسم الذي يُوصل إليها به، أو name@address للوصول إليها عند عنوان تختاره. واحد في كل سطر، بترتيب التجربة. فارغ: تلقائي.';
+  @override
+  String warpBad(String text) => '\u2066$text\u2069 لا يصلح هنا.';
 
 
   @override

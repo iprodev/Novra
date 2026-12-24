@@ -1066,6 +1066,36 @@ class STr extends S {
   String get cdnNoDecoys => 'Bu sistemden yalnızca ağın göreceği bir ileti gönderilemez; bu yüzden başka bir ad gösterilmez.';
   @override
   String get cdnGiven => 'Seninkilerden sonra denenir.';
+  @override
+  String get warpSearchTitle => 'WARP nerede aranır';
+  @override
+  String get warpSearchBody => 'Birçok ağ WARP\'ın bazı adreslerini engeller ya da ona kurulan bağlantıyı ilk paketlerinden sonra durdurur. Uygulama, gerçekten veri taşıyan bir yol bulana kadar bu listeleri dener ve onu o ağ için hatırlar. Burada bir şeyi değiştirmen gerekmez. Koyduğun değer uygulamanın kendi listesinin yerini alır ve hiçbir sunucu onu değiştiremez.';
+  @override
+  String get warpAddresses => 'Adresler';
+  @override
+  String get warpAddressesBody => 'Her satırda bir tane: bir adres, portuyla bir adres ya da 162.159.199.0/24 gibi bir aralık. Boş: otomatik.';
+  @override
+  String get warpPorts => 'Portlar';
+  @override
+  String get warpPortsBody => '1 ile 65535 arası sayılar, deneme sırasıyla. Boş: otomatik.';
+  @override
+  String get warpInside => 'Tünelin denetlenmesi';
+  @override
+  String get warpFill => 'Deneme indirmesi';
+  @override
+  String get warpFillBody => 'WARP her bağlandığında, gerçekten veri taşıdığını görmek için bu sunucudan tünel içinden 64 KB indirilir. Sunucu, Cloudflare\'in hız testi gibi yanıt vermelidir. Boş: otomatik.';
+  @override
+  String get warpResolvers => 'Çözümleyiciler';
+  @override
+  String get warpResolversBody => 'Tünel içinden sorulan çözümleyicilerin IP adresleri, her satırda bir tane. Boş: otomatik.';
+  @override
+  String get warpDevice => 'Cihazın kaydı';
+  @override
+  String get warpApi => 'Cloudflare API\'si';
+  @override
+  String get warpApiBody => 'Ona ulaşılan ad ya da seçtiğin bir adresten ulaşmak için ad@adres. Her satırda bir tane, deneme sırasıyla. Boş: otomatik.';
+  @override
+  String warpBad(String text) => '\u2066$text\u2069 burada kullanılamaz.';
 
 
   @override

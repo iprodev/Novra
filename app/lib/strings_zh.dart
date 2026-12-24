@@ -1033,6 +1033,36 @@ class SZh extends S {
   String get cdnNoDecoys => '此系统无法发送只有网络能看到的消息，因此不会显示另一个名称。';
   @override
   String get cdnGiven => '在你的地址之后尝试。';
+  @override
+  String get warpSearchTitle => '在哪里查找 WARP';
+  @override
+  String get warpSearchBody => '许多网络会封锁 WARP 的部分地址，或在最初几个数据包之后中断到它的连接。应用会依次尝试这些列表，直到找到真正能传输数据的线路，并为该网络记住它。这里无需更改任何内容。你设置的内容会代替应用自带的列表，任何服务器都无法更改它。';
+  @override
+  String get warpAddresses => '地址';
+  @override
+  String get warpAddressesBody => '每行一个：一个地址、带端口的地址，或如 162.159.199.0/24 的地址段。留空：自动。';
+  @override
+  String get warpPorts => '端口';
+  @override
+  String get warpPortsBody => '1 到 65535 之间的数字，按尝试顺序。留空：自动。';
+  @override
+  String get warpInside => '检查隧道';
+  @override
+  String get warpFill => '试下载来源';
+  @override
+  String get warpFillBody => '每次 WARP 连接时，会通过隧道从此服务器下载 64 KB，以确认它真的能传输数据。该服务器必须像 Cloudflare 测速那样应答。留空：自动。';
+  @override
+  String get warpResolvers => '解析器';
+  @override
+  String get warpResolversBody => '通过隧道查询的解析器的 IP 地址，每行一个。留空：自动。';
+  @override
+  String get warpDevice => '注册设备';
+  @override
+  String get warpApi => 'Cloudflare 的 API';
+  @override
+  String get warpApiBody => '访问它所用的名称，或用 名称@地址 通过你指定的地址访问。每行一个，按尝试顺序。留空：自动。';
+  @override
+  String warpBad(String text) => '\u2066$text\u2069 不能用在这里。';
 
 
   @override

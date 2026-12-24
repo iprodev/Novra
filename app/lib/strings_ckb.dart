@@ -1091,6 +1091,36 @@ class SCkb extends S {
   String get cdnNoDecoys => 'لەم سیستەمەوە ناتوانرێت پەیامێک بنێردرێت کە تەنیا تۆڕەکە بیبینێت؛ بۆیە ناوێکی تر پیشان نادرێت.';
   @override
   String get cdnGiven => 'دوای ناونیشانەکانی خۆت تاقی دەکرێنەوە.';
+  @override
+  String get warpSearchTitle => 'گەڕان بۆ WARP';
+  @override
+  String get warpSearchBody => 'زۆر تۆڕ هەندێک لە ناونیشانەکانی WARP دادەخەن، یان پەیوەندی پێیەوە دوای یەکەم پاکێتەکانی دەوەستێنن. ئەپەکە بەم لیستانەدا دەگەڕێت تا ڕێگایەک بدۆزێتەوە کە بەڕاستی داتا بگوازێتەوە، و بۆ ئەو تۆڕە لەبیری دەمێنێت. پێویست ناکات لێرە هیچ بگۆڕیت. ئەوەی دایدەنێیت جێی لیستی ئەپەکە دەگرێتەوە و هیچ ڕاژەکارێک ناتوانێت بیگۆڕێت.';
+  @override
+  String get warpAddresses => 'ناونیشانەکان';
+  @override
+  String get warpAddressesBody => 'لە هەر دێڕێک یەک: ناونیشانێک، ناونیشانێک لەگەڵ پۆرتەکەی، یان مەودایەک وەک 162.159.199.0/24. بەتاڵ: خۆکار.';
+  @override
+  String get warpPorts => 'پۆرتەکان';
+  @override
+  String get warpPortsBody => 'ژمارەکانی ١ تا ٦٥٥٣٥، بە ڕیزی تاقیکردنەوە. بەتاڵ: خۆکار.';
+  @override
+  String get warpInside => 'پشکنینی تونێل';
+  @override
+  String get warpFill => 'داگرتنی تاقیکاری لە';
+  @override
+  String get warpFillBody => 'هەر جارێک WARP پەیوەست دەبێت، ٦٤ کیلۆبایت لەم ڕاژەکارەوە و لەناو تونێلەوە دادەگیرێت تا دەربکەوێت بەڕاستی داتا دەگوازێتەوە. ڕاژەکارەکە دەبێت وەک تاقیکردنەوەی خێرایی Cloudflare وەڵام بداتەوە. بەتاڵ: خۆکار.';
+  @override
+  String get warpResolvers => 'ڕیزۆڵڤەرەکان';
+  @override
+  String get warpResolversBody => 'ناونیشانی IPی ئەو ڕیزۆڵڤەرانەی لەناو تونێلەوە پرسیاریان لێ دەکرێت، لە هەر دێڕێک یەک. بەتاڵ: خۆکار.';
+  @override
+  String get warpDevice => 'تۆمارکردنی ئامێر';
+  @override
+  String get warpApi => 'APIی Cloudflare';
+  @override
+  String get warpApiBody => 'ئەو ناوەی پێی دەگەین، یان name@address بۆ گەیشتن پێی لە ناونیشانێکەوە کە خۆت هەڵیدەبژێریت. لە هەر دێڕێک یەک، بە ڕیزی تاقیکردنەوە. بەتاڵ: خۆکار.';
+  @override
+  String warpBad(String text) => '\u2066$text\u2069 لێرە بەکار نایەت.';
 
 
   @override

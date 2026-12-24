@@ -142,6 +142,34 @@ class RouteRule {
 /// dots, in any script.
 bool isSite(String name) => RegExp(r'^[^\s/:@*.]+(\.[^\s/:@*.]+)+$').hasMatch(name);
 
+/// The words of what was typed, each once: separated by spaces, commas or
+/// lines, the digits of any of the languages as the engine reads them.
+List<String> wordsIn(String text) {
+  final out = StringBuffer();
+  for (final unit in text.codeUnits) {
+    final from = [0x06f0, 0x0660].where((zero) => unit >= zero && unit < zero + 10).firstOrNull;
+    out.writeCharCode(from == null ? unit : unit - from + 0x30);
+  }
+  return {for (final word in out.toString().split(RegExp(r'[\s,،;]+'))) if (word.isNotEmpty) word}.toList();
+}
+
+/// The names in what was typed, each once, as the engine writes them; an
+/// address pasted whole gives its name.
+List<String> namesIn(String text) => {
+      for (final word in wordsIn(text))
+        word.toLowerCase().replaceFirst(RegExp(r'^https?://'), '').replaceFirst(RegExp(r'[/?#].*$'), ''),
+    }.where((name) => name.isNotEmpty).toList();
+
+/// Whether a name is one the engine takes for a site's.
+bool isShownName(String name) => isSite(name) && name.contains('.') && name.length <= 253;
+
+/// The number in what was typed: 0 for none, null for what is no number.
+int? numberIn(String text) {
+  final words = wordsIn(text);
+  if (words.isEmpty) return 0;
+  return words.length == 1 && RegExp(r'^\d{1,5}$').hasMatch(words.single) ? int.parse(words.single) : null;
+}
+
 /// Whether a text is an address or a block of them.
 bool isAddress(String text) {
   final v4 = RegExp(r'^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(/(\d{1,2}))?$').firstMatch(text);

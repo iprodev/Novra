@@ -567,6 +567,43 @@ class AppState extends ChangeNotifier {
   Future<CdnNow> cdnNow(String profile) async =>
       CdnNow.fromJson(((await control.call('cdn.now', {'id': profile})) as Map).cast<String, Object?>());
 
+  Map<String, Object?> get _warp => ((settings['warp'] as Map?) ?? const {}).cast<String, Object?>();
+
+  /// The user's own of one of the lists WARP is looked for with
+  /// ([warpLists]); none is what comes with the app.
+  List<String> warpOwn(String list) => warpListOf(_warp, list);
+
+  /// Puts the user's own in the place of one of the lists WARP is looked
+  /// for with, and leaves the rest; none is what comes with the app again.
+  /// The ways to WARP built from now on take it. It throws what the engine
+  /// refuses it with.
+  Future<void> setWarp(String list, List<String> own) async {
+    final warp = Map<String, Object?>.from(_warp);
+    final [first, ...rest] = list.split('.');
+    final inside = rest.isEmpty ? warp : Map<String, Object?>.from((warp[first] as Map?) ?? const {});
+    final name = rest.isEmpty ? first : rest.single;
+    if (own.isEmpty) {
+      inside.remove(name);
+    } else {
+      inside[name] = switch (name) {
+        'ports' => [for (final port in own) int.parse(port)],
+        'fill' => own.first,
+        _ => own,
+      };
+    }
+    if (rest.isNotEmpty) inside.isEmpty ? warp.remove(first) : warp[first] = inside;
+    if (warp.isEmpty) {
+      settings.remove('warp');
+    } else {
+      settings['warp'] = warp;
+    }
+    notifyListeners();
+    await _putSettings();
+  }
+
+  /// What WARP is looked for with, and where each list comes from.
+  Future<WarpNow> warpNow() async => WarpNow.fromJson(((await control.call('warp.now')) as Map).cast<String, Object?>());
+
   /// Whether a profile has a way through a CDN, whose addresses can be
   /// looked for.
   static bool hasCdnWay(ProfileSummary profile) => profile.chains.any((chain) => chain.any((stage) => stage.split(':').first == 'cdn'));

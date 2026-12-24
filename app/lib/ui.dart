@@ -378,3 +378,74 @@ class Segments<T> extends StatelessWidget {
     );
   }
 }
+
+/// Asks for a setting's text: several, one on each line, a [single] one, or
+/// a [number]. What is wrong with it is said here, and it is not given until
+/// it is right.
+class EditDialog extends StatefulWidget {
+  const EditDialog({super.key, required this.title, required this.help, required this.text, required this.wrong, this.single = false, this.number = false});
+
+  final String title;
+  final String help;
+  final String text;
+  final String? Function(String text) wrong;
+  final bool single;
+  final bool number;
+
+  @override
+  State<EditDialog> createState() => _EditDialogState();
+}
+
+class _EditDialogState extends State<EditDialog> {
+  late final _field = TextEditingController(text: widget.text);
+  String? _wrong;
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final wrong = widget.wrong(_field.text);
+    if (wrong == null) {
+      Navigator.of(context).pop(_field.text);
+    } else {
+      setState(() => _wrong = wrong);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.help, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _field,
+              autofocus: true,
+              minLines: widget.number || widget.single ? 1 : 3,
+              maxLines: widget.number || widget.single ? 1 : 6,
+              keyboardType: widget.number ? TextInputType.number : (widget.single ? TextInputType.url : TextInputType.multiline),
+              textDirection: TextDirection.ltr,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(errorText: _wrong, errorMaxLines: 3, border: const OutlineInputBorder()),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.cancel)),
+        FilledButton(key: const ValueKey('edit-save'), onPressed: _save, child: Text(s.save)),
+      ],
+    );
+  }
+}

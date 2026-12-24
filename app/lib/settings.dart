@@ -7,12 +7,14 @@ import 'cdn_start.dart';
 import 'control.dart';
 import 'dns.dart';
 import 'log.dart';
+import 'models.dart';
 import 'more_settings.dart';
 import 'platform.dart';
 import 'routing.dart';
 import 'state.dart';
 import 'strings.dart';
 import 'ui.dart';
+import 'warp_search.dart';
 
 /// The settings, in groups: what is set most (the language, the routing
 /// and its lists), how the connection is kept, the servers (pinging them,
@@ -313,6 +315,18 @@ class AdvancedScreen extends StatelessWidget {
                   title: s.cdnStartTitle,
                   subtitle: state.cdnNames.isEmpty && state.cdnTtl == 0 && state.cdnForms.isEmpty ? s.dnsAuto : s.cdnFrom('user'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CdnStartScreen(state: state))),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            Group(
+              heading: 'WARP',
+              children: [
+                GroupTile(
+                  key: const ValueKey('warp-search'),
+                  title: s.warpSearchTitle,
+                  subtitle: warpLists.every((list) => state.warpOwn(list).isEmpty) ? s.dnsAuto : s.cdnFrom('user'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WarpSearchScreen(state: state))),
                 ),
               ],
             ),
