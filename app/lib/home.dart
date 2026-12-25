@@ -97,6 +97,7 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             if (state.engineBehind) _EngineBehind(state: state),
+            if (state.news case final news?) _News(state: state, news: news),
             if (state.chosenProfile?.page case final page? when page.announce.isNotEmpty || page.support.isNotEmpty) _Notice(page: page, state: state),
             if (connected)
               Padding(
@@ -474,6 +475,40 @@ class _EngineBehindState extends State<_EngineBehind> {
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton(onPressed: _busy ? null : _update, child: Text(s.updateEngine)),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// That a newer version of the app is out: a word, where to get it, and a way to
+/// have it told of no more.
+class _News extends StatelessWidget {
+  const _News({required this.state, required this.news});
+
+  final AppState state;
+  final ({String version, String url}) news;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    return Padding(
+      key: const ValueKey('news'),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
+          child: Row(
+            children: [
+              Icon(Icons.system_update_alt, size: 20, color: theme.colorScheme.primary),
+              const SizedBox(width: 10),
+              Expanded(child: Text(s.newVersion(news.version), style: theme.textTheme.bodyMedium)),
+              TextButton(onPressed: () => state.control.openUrl(news.url), child: Text(s.getUpdate)),
+              IconButton(onPressed: state.closeNews, icon: const Icon(Icons.close, size: 20), tooltip: s.close),
             ],
           ),
         ),

@@ -113,6 +113,18 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a newer version told of at home, in every language, and by night', skip: !_shots, (tester) async {
+    for (final (language, light) in [('fa', Brightness.light), ('en', Brightness.dark), ('ckb', Brightness.light), ('ar', Brightness.light), ('tr', Brightness.light), ('ru', Brightness.light), ('zh', Brightness.light)]) {
+      final (control, state) = await start(tester, language: language, light: light);
+      control.latestRelease = 'v10.20.30';
+      await connected(control, state, tester);
+      await tester.pump(AppState.newsAfter);
+      await tester.pump(const Duration(milliseconds: 100));
+      await shot(tester, '${language}_home_news');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('servers, settings and routing, in Persian', skip: !_shots, (tester) async {
     await start(tester);
     await tester.tap(find.text('سرورها'));

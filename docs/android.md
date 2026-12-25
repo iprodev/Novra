@@ -291,6 +291,13 @@ the app's newest release (`releases.latest`), through the tunnel while
 connected, where GitHub may be out of reach otherwise; when it is newer,
 "Get it" opens the APK for the phone's processor in the browser.
 
+The app asks by itself too, once a day, while it is on the screen and connected,
+three seconds after connecting at the soonest. A newer version is told of on the home
+page, for as long as there is a connection to get it through, in one line with "Get it"
+and a cross: closed, that version is told of no more, and the next one is. Where no
+answer comes nothing is said, and it is asked again an hour later at the soonest. The
+computers' app does the same.
+
 ## How fast it is, and a faster way
 
 Connected, the details offer "Speed test": it says first that it
