@@ -371,9 +371,9 @@ allocates as Chrome's does.
 They are the engine's own. Until app v0.73.0 some were made
 with Chrome's network stack, built into the app (Cronet), which gives nobody its
 sockets: what the ways through a CDN send ahead of their first message, or in it
-(*How CDN/TLS ways begin*, above), and STUN ahead of HTTP/3, need them. The app calls
-XHTTP ways by what they speak: HTTP/2 (with the form of its handshake), HTTP/3
-(begun as a call is, or not), and HTTP for the one without TLS.
+(*How CDN/TLS ways begin*, above), and what goes ahead of HTTP/3, need them. The app
+calls XHTTP ways by what they speak: HTTP/2 (with the form of its handshake), HTTP/3
+(with a STUN request first, a DNS query, or neither), and HTTP for the one without TLS.
 
 ## What the app keeps, and where
 

@@ -57,10 +57,13 @@ void main() {
         expect(name, contains('ECH'), reason: code);
         expect(name, isNot(contains(':')), reason: code);
       }
-      // Over HTTP/3 with STUN ahead of it.
-      final called = s.stage('xhttp:h3-stun');
-      expect(called, startsWith(s.stage('xhttp:h3')), reason: code);
-      expect(called, allOf(contains('STUN'), isNot(contains(':'))), reason: code);
+      // Over HTTP/3 with STUN or a DNS query ahead of it, named as a QUIC way's.
+      for (final first in ['stun', 'dns']) {
+        final begun = s.stage('xhttp:h3-$first');
+        expect(begun, startsWith(s.stage('xhttp:h3')), reason: code);
+        expect(begun, allOf(contains(first.toUpperCase()), isNot(contains(':'))), reason: code);
+        expect(begun.substring(begun.indexOf('(')), s.stage('quic:$first').substring(s.stage('quic:$first').indexOf('(')), reason: code);
+      }
       // The forms for a network that stops a connection by its name; and
       // each form alone, as the order of them names it.
       final begins = {for (final form in helloForms) s.stage('cdn:$form')};

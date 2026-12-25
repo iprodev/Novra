@@ -721,7 +721,7 @@ String stageWithForm(String type, Map<String, String> stages, Map<String, String
   // its handshake), HTTP/3, or HTTP without TLS.
   if (kind == 'xhttp' && (form == 'h3' || form == 'plain')) return stages['xhttp-$form'] ?? type;
   if (kind == 'xhttp' && form.startsWith('h3-')) {
-    final how = form.substring(3); // ech, stun
+    final how = form.substring(3); // ech, stun, dns
     return '${stages['xhttp-h3'] ?? kind} (${forms[how] ?? how})';
   }
   return '${stages[kind] ?? kind} (${forms[form] ?? form})';
