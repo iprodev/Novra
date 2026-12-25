@@ -413,7 +413,9 @@ void main() {
       });
       expect(state.cdnAddresses, isEmpty);
       expect(state.cdnTtl, 7);
-      await state.setCdn(names: const [], ttl: 0, forms: const []);
+      await state.setCdn(split: 1, record: 9);
+      expect((state.cdnSplit, state.cdnRecord), (1, 9));
+      await state.setCdn(names: const [], ttl: 0, split: 0, record: 0, forms: const []);
       expect(control.settings['cdn'], {'newer': 'something this app does not show'});
     });
 

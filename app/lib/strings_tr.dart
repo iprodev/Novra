@@ -38,6 +38,9 @@ const _forms = {
   'ech': 'ad şifreli, ECH',
   'decoy': 'başka bir adın arkasında',
   'oob': 'adda acil bir bayt',
+  'split': 'ilk baytlarından sonra kesik',
+  'disorder': 'iki yarı, ikincisi önde',
+  'records': 'iki TLS kaydında',
 };
 
 const _countries = {
@@ -1051,9 +1054,19 @@ class STr extends S {
   @override
   String get cdnTtlBody => 'Filtreyi geçmeli, sunucuya ulaşmamalı. 1 ile 64 arası bir sayı; boş: otomatik.';
   @override
+  String get cdnTwo => 'İki parçalı biçimler';
+  @override
+  String get cdnSplit => 'Kaç bayttan sonra kesilsin (split)';
+  @override
+  String get cdnSplitBody => 'İlk pakette kaç bayt gider: ona bakarak karar veren bir filtre, bu kadarından bunun TLS olduğunu anlayamaz. 1 ile 4 arası bir sayı; boş: otomatik.';
+  @override
+  String get cdnRecord => 'İlk kaydın boyu (records)';
+  @override
+  String get cdnRecordBody => 'İlk iletinin kaç baytı iki TLS kaydının ilkinde gider. Sunucunun adı hiçbir zaman kesilmez. 1 ile 64 arası bir sayı; boş: otomatik.';
+  @override
   String get cdnForms => 'Biçimler, deneme sırasıyla';
   @override
-  String get cdnFormsBody => '«Başka bir adın arkasında» ve «acil bayt» yalnızca ağın kendi adını gösteren bir bağlantıyı durdurduğu yerde denenir.';
+  String get cdnFormsBody => 'Sunucunun adını gizleyen biçimler («başka bir adın arkasında», «acil bayt» ve iki parçalı üç biçim) yalnızca ağın onu gösteren bir bağlantıyı durdurduğu yerde denenir.';
   @override
   String get cdnNoForm => 'En az bir biçim açık kalmalı.';
   @override

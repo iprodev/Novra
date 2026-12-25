@@ -313,7 +313,7 @@ class AdvancedScreen extends StatelessWidget {
                 GroupTile(
                   key: const ValueKey('cdn-start'),
                   title: s.cdnStartTitle,
-                  subtitle: state.cdnNames.isEmpty && state.cdnTtl == 0 && state.cdnForms.isEmpty ? s.dnsAuto : s.cdnFrom('user'),
+                  subtitle: state.cdnNames.isEmpty && state.cdnTtl == 0 && state.cdnSplit == 0 && state.cdnRecord == 0 && state.cdnForms.isEmpty ? s.dnsAuto : s.cdnFrom('user'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CdnStartScreen(state: state))),
                 ),
               ],

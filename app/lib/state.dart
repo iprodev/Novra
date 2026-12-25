@@ -532,12 +532,17 @@ class AppState extends ChangeNotifier {
   /// through a CDN tries first.
   List<String> get cdnAddresses => _cdnList('addresses');
 
+  int _cdnNumber(String key) => _cdn[key] is num ? (_cdn[key] as num).toInt() : 0;
+
   /// The user's own of how the ways through a CDN begin: the names shown
-  /// in the server's place, how far such a message goes, and the forms in
-  /// their order. None (or 0) is automatic: what the way's server gives,
-  /// else what comes with the app ([cdnNow] says which holds).
+  /// in the server's place, how far such a message goes, where one that goes
+  /// in two parts is cut, and the forms in their order. None (or 0) is
+  /// automatic: what the way's server gives, else what comes with the app
+  /// ([cdnNow] says which holds).
   List<String> get cdnNames => _cdnList('names');
-  int get cdnTtl => _cdn['ttl'] is num ? (_cdn['ttl'] as num).toInt() : 0;
+  int get cdnTtl => _cdnNumber('ttl');
+  int get cdnSplit => _cdnNumber('split');
+  int get cdnRecord => _cdnNumber('record');
   List<String> get cdnForms => _cdnList('forms');
 
   /// Puts the user's own addresses of a CDN; the ways built from now on
@@ -547,12 +552,14 @@ class AppState extends ChangeNotifier {
   /// Puts what is given of the user's own for the ways through a CDN, and
   /// leaves the rest; none (or 0) is automatic again. It throws what the
   /// engine refuses it with.
-  Future<void> setCdn({List<String>? addresses, List<String>? names, int? ttl, List<String>? forms}) async {
+  Future<void> setCdn({List<String>? addresses, List<String>? names, int? ttl, int? split, int? record, List<String>? forms}) async {
     final cdn = Map<String, Object?>.from(_cdn);
     for (final (key, list) in [('addresses', addresses), ('names', names), ('forms', forms)]) {
       if (list != null) list.isEmpty ? cdn.remove(key) : cdn[key] = list;
     }
-    if (ttl != null) ttl == 0 ? cdn.remove('ttl') : cdn['ttl'] = ttl;
+    for (final (key, n) in [('ttl', ttl), ('split', split), ('record', record)]) {
+      if (n != null) n == 0 ? cdn.remove(key) : cdn[key] = n;
+    }
     if (cdn.isEmpty) {
       settings.remove('cdn');
     } else {

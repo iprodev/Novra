@@ -83,6 +83,9 @@ void main() {
     expect(server.host, 'cdn.example.test');
     expect(server.names, ['a.example.test', 'b.example.test']);
     expect(server.ttl, 7);
+    expect((server.split, server.record), (3, 5));
+    expect((server.splitFrom, server.recordFrom), ('panel', 'initial'));
+    expect((now.split, now.record), (2, 5));
     expect(server.clean, ['192.0.2.80']);
     expect(server.forms, ['whole', 'oob']);
     expect((server.namesFrom, server.ttlFrom, server.formsFrom), ('panel', 'panel', 'user'));
