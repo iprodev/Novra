@@ -1045,6 +1045,8 @@ class SZh extends S {
   @override
   String get cdnNoDecoys => '此系统无法发送只有网络能看到的消息，因此不会显示另一个名称。';
   @override
+  String get cdnNoDisorder => '“${form('disorder')}”这种形式无法从此系统发送，在这里会被跳过。';
+  @override
   String get cdnGiven => '在你的地址之后尝试。';
   @override
   String get warpSearchTitle => '在哪里查找 WARP';

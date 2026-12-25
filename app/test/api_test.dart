@@ -76,7 +76,7 @@ class _Recorded implements Control {
 void main() {
   test('how a profile\'s ways through a CDN begin is read, with where each comes from', () async {
     final now = await AppState(_Recorded({})).cdnNow('edge');
-    expect(now.decoys, isTrue);
+    expect((now.decoys, now.disorders), (true, true));
     expect(now.forms, helloForms);
     expect(now.names, isNotEmpty);
     final server = now.servers.single;

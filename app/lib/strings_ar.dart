@@ -1075,6 +1075,8 @@ class SAr extends S {
   @override
   String get cdnNoDecoys => 'لا يمكن من هذا النظام إرسال رسالة تراها الشبكة وحدها، فلا يُظهَر منه اسم آخر.';
   @override
+  String get cdnNoDisorder => 'لا يمكن إرسال الشكل «${form('disorder')}» من هذا النظام، فيُتجاوَز هنا.';
+  @override
   String get cdnGiven => 'تُجرَّب بعد عناوينك.';
   @override
   String get warpSearchTitle => 'أين يُبحث عن WARP';

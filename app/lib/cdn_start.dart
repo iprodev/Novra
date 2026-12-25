@@ -276,6 +276,7 @@ class _CdnStartScreenState extends State<CdnStartScreen> {
             if (state.cdnRecord > 0) back('cdn-record-auto', () => _set(record: 0)),
           ],
         ),
+        if (!(initial?.disorders ?? true)) note(s.cdnNoDisorder, icon: Icons.info_outline),
         const SizedBox(height: 24),
         Group(
           heading: s.cdnForms,

@@ -1078,6 +1078,8 @@ class STr extends S {
   @override
   String get cdnNoDecoys => 'Bu sistemden yalnızca ağın göreceği bir ileti gönderilemez; bu yüzden başka bir ad gösterilmez.';
   @override
+  String get cdnNoDisorder => '«${form('disorder')}» biçimi bu sistemden gönderilemez; burada atlanır.';
+  @override
   String get cdnGiven => 'Seninkilerden sonra denenir.';
   @override
   String get warpSearchTitle => 'WARP nerede aranır';

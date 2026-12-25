@@ -616,7 +616,7 @@ int _number(Object? v) => v is num ? v.toInt() : 0;
 /// on, and where each setting comes from (`cdn.now` in
 /// docs/control-api.md).
 class CdnNow {
-  const CdnNow({this.servers = const [], this.names = const [], this.split = 0, this.record = 0, this.forms = helloForms, this.decoys = true});
+  const CdnNow({this.servers = const [], this.names = const [], this.split = 0, this.record = 0, this.forms = helloForms, this.decoys = true, this.disorders = true});
 
   factory CdnNow.fromJson(Map<String, Object?> json) {
     final initial = json['initial'] is Map ? json['initial'] as Map : const <String, Object?>{};
@@ -630,6 +630,7 @@ class CdnNow {
       record: _number(initial['record']),
       forms: _strings(initial['forms']),
       decoys: json['decoys'] == true,
+      disorders: json['disorders'] != false,
     );
   }
 
@@ -644,6 +645,9 @@ class CdnNow {
 
   /// Whether this system can show the network another name.
   final bool decoys;
+
+  /// Whether it can send a first message's second half ahead of its first.
+  final bool disorders;
 }
 
 /// The lists WARP is looked for with, by the engine's words: those of a

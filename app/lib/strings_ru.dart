@@ -1098,6 +1098,8 @@ class SRu extends S {
   @override
   String get cdnNoDecoys => 'Из этой системы нельзя отправить сообщение, которое увидит только сеть, поэтому другое имя не показывается.';
   @override
+  String get cdnNoDisorder => 'Форму «${form('disorder')}» с этой системы отправить нельзя; здесь она пропускается.';
+  @override
   String get cdnGiven => 'Пробуются после ваших.';
   @override
   String get warpSearchTitle => 'Где искать WARP';

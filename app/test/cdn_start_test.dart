@@ -81,6 +81,7 @@ void main() {
     // Nothing of it is the user's, so nothing is there to be taken back.
     expect(find.text('برگشت به خودکار'), findsNothing);
     expect(find.textContaining('از روی نامش قطع می‌کند'), findsNothing);
+    expect(find.textContaining('از این سیستم'), findsNothing);
     tester.state<NavigatorState>(find.byType(Navigator).last).pop();
     await tester.pumpAndSettle();
     expect(within('cdn-start', 'خودکار'), findsOneWidget);
@@ -231,6 +232,7 @@ void main() {
     final (_, _) = await start(tester, before: (control) => control.cdnDecoys = false);
     await open(tester);
     expect(find.textContaining('نام دیگری نشان داده نمی‌شود'), findsOneWidget);
+    expect(find.textContaining('«دو تکه، دومی جلوتر» از این سیستم فرستاده نمی‌شود'), findsOneWidget);
     expect(find.byKey(const ValueKey('cdn-names')), findsNothing);
     expect(find.byKey(const ValueKey('cdn-ttl')), findsNothing);
     expect(forms(tester), helloForms);

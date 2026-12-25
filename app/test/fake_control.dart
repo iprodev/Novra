@@ -181,6 +181,7 @@ class FakeControl implements Control {
     return (_copy({
       ...answer,
       'decoys': cdnDecoys,
+      'disorders': cdnDecoys,
       'servers': [server],
     }) as Map).cast<String, Object?>();
   }

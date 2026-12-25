@@ -1103,6 +1103,8 @@ class SCkb extends S {
   @override
   String get cdnNoDecoys => 'لەم سیستەمەوە ناتوانرێت پەیامێک بنێردرێت کە تەنیا تۆڕەکە بیبینێت؛ بۆیە ناوێکی تر پیشان نادرێت.';
   @override
+  String get cdnNoDisorder => 'شێوەی «${form('disorder')}» لەم سیستەمەوە نانێردرێت؛ لێرە بەسەریدا تێدەپەڕێت.';
+  @override
   String get cdnGiven => 'دوای ناونیشانەکانی خۆت تاقی دەکرێنەوە.';
   @override
   String get warpSearchTitle => 'گەڕان بۆ WARP';

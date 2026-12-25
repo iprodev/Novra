@@ -633,6 +633,7 @@ abstract class S {
   String get cdnStops;
   String cdnShown(String name);
   String get cdnNoDecoys;
+  String get cdnNoDisorder;
   String get cdnGiven;
 
   /// Where WARP is looked for, and what a connection to it shows
@@ -1834,6 +1835,8 @@ class SEn extends S {
   @override
   String get cdnNoDecoys => 'This system cannot send a message that only the network sees, so no other name is shown from it.';
   @override
+  String get cdnNoDisorder => 'The form «${form('disorder')}» cannot be sent from this system; it is passed over here.';
+  @override
   String get cdnGiven => 'Tried after yours.';
   @override
   String get warpSearchTitle => 'Where WARP is looked for';
@@ -2913,6 +2916,8 @@ class SFa extends S {
   String cdnShown(String name) => 'نامی که حالا به‌جایش نشان داده می‌شود: \u2066$name\u2069';
   @override
   String get cdnNoDecoys => 'از این سیستم نمی‌شود پیامی فرستاد که فقط شبکه آن را ببیند؛ برای همین نام دیگری نشان داده نمی‌شود.';
+  @override
+  String get cdnNoDisorder => 'شکل «${form('disorder')}» از این سیستم فرستاده نمی‌شود؛ این‌جا از آن رد می‌شود.';
   @override
   String get cdnGiven => 'بعد از آدرس‌های خودتان امتحان می‌شوند.';
   @override
