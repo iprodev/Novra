@@ -1032,9 +1032,9 @@ class STr extends S {
   @override
   String cdnSummary(int n) => n == 0 ? 'Henüz yok' : '${number('$n')} adres';
   @override
-  String get cdnStartTitle => 'CDN yolu başlangıcı';
+  String get cdnStartTitle => 'CDN ve TLS yolu başlangıcı';
   @override
-  String get cdnStartBody => 'Bazı ağlar CDN bağlantılarını gösterdikleri ada göre durdurur. Uygulama bunu görünce ağa sunucunun adı yerine başka bir ad gösterir. Burada bir şey değiştirmen gerekmez: kendininkini koyana kadar sunucunun verdiği ya da uygulamayla gelen kullanılır.';
+  String get cdnStartBody => 'Bazı ağlar CDN bağlantılarını ya da sunucunun kendisine giden TLS bağlantılarını gösterdikleri ada göre durdurur. Uygulama bunu görünce ağa sunucunun adı yerine başka bir ad gösterir. Burada bir şey değiştirmen gerekmez: kendininkini koyana kadar sunucunun verdiği ya da uygulamayla gelen kullanılır.';
   @override
   String cdnFrom(String source) => switch (source) {
         'user' => 'Sen ayarladın',
@@ -1052,7 +1052,7 @@ class STr extends S {
   @override
   String get cdnTtlAuto => 'Uygulama ölçer';
   @override
-  String get cdnTtlBody => 'Filtreyi geçmeli, sunucuya ulaşmamalı. 1 ile 64 arası bir sayı; boş: otomatik.';
+  String get cdnTtlBody => 'Filtreyi geçmeli, CDN\'e ulaşmamalı. 1 ile 64 arası bir sayı; boş: otomatik. Sunucunun kendisi için her zaman otomatiktir.';
   @override
   String get cdnTwo => 'İki parçalı biçimler';
   @override
@@ -1072,7 +1072,7 @@ class STr extends S {
   @override
   String get cdnAutomatic => 'Otomatiğe dön';
   @override
-  String get cdnStops => 'Bu ağ CDN bağlantılarını adlarına göre durduruyor.';
+  String get cdnStops => 'Bu ağ bağlantıları gösterdikleri ada göre durduruyor.';
   @override
   String cdnShown(String name) => 'Şu anda yerine gösterilen: \u2066$name\u2069';
   @override

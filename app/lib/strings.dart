@@ -1789,9 +1789,9 @@ class SEn extends S {
   @override
   String cdnSummary(int n) => n == 0 ? 'None yet' : n == 1 ? 'One address' : '${number('$n')} addresses';
   @override
-  String get cdnStartTitle => 'How CDN ways begin';
+  String get cdnStartTitle => 'How CDN and TLS ways begin';
   @override
-  String get cdnStartBody => 'Some networks stop connections to a CDN by the name they show. When the app sees that, it shows the network another name in the server\'s place. Nothing has to be changed here: what your server gives, or what comes with the app, is used until you set your own.';
+  String get cdnStartBody => 'Some networks stop connections to a CDN, or over TLS to a server itself, by the name they show. When the app sees that, it shows the network another name in the server\'s place. Nothing has to be changed here: what your server gives, or what comes with the app, is used until you set your own.';
   @override
   String cdnFrom(String source) => switch (source) {
         'user' => 'Set by you',
@@ -1809,7 +1809,7 @@ class SEn extends S {
   @override
   String get cdnTtlAuto => 'Measured by the app';
   @override
-  String get cdnTtlBody => 'It has to pass the filter and not reach the server. A number from 1 to 64; empty: automatic.';
+  String get cdnTtlBody => 'It has to pass the filter and not reach the CDN. A number from 1 to 64; empty: automatic. To a server itself it is always automatic.';
   @override
   String get cdnTwo => 'Forms in two parts';
   @override
@@ -1829,7 +1829,7 @@ class SEn extends S {
   @override
   String get cdnAutomatic => 'Back to automatic';
   @override
-  String get cdnStops => 'This network stops connections to a CDN by their name.';
+  String get cdnStops => 'This network stops connections by the name they show.';
   @override
   String cdnShown(String name) => 'Shown in its place now: \u2066$name\u2069';
   @override
@@ -2871,9 +2871,9 @@ class SFa extends S {
   @override
   String cdnSummary(int n) => n == 0 ? 'هنوز هیچ' : '${number('$n')} آدرس';
   @override
-  String get cdnStartTitle => 'شروع راه‌های CDN';
+  String get cdnStartTitle => 'شروع راه‌های CDN و TLS';
   @override
-  String get cdnStartBody => 'بعضی شبکه‌ها اتصال به CDN را از روی نامی که نشان می‌دهد قطع یا خفه می‌کنند. برنامه وقتی این را ببیند، به‌جای نام سرور نام دیگری به شبکه نشان می‌دهد. لازم نیست چیزی را عوض کنید: تا خودتان چیزی نگذاشته‌اید، آنچه سرورتان می‌دهد یا با برنامه می‌آید به کار می‌رود.';
+  String get cdnStartBody => 'بعضی شبکه‌ها اتصال به CDN، یا اتصال TLS به خود سرور، را از روی نامی که نشان می‌دهد قطع یا خفه می‌کنند. برنامه وقتی این را ببیند، به‌جای نام سرور نام دیگری به شبکه نشان می‌دهد. لازم نیست چیزی را عوض کنید: تا خودتان چیزی نگذاشته‌اید، آنچه سرورتان می‌دهد یا با برنامه می‌آید به کار می‌رود.';
   @override
   String cdnFrom(String source) => switch (source) {
         'user' => 'خودتان گذاشته‌اید',
@@ -2891,7 +2891,7 @@ class SFa extends S {
   @override
   String get cdnTtlAuto => 'برنامه اندازه می‌گیرد';
   @override
-  String get cdnTtlBody => 'باید از فیلتر بگذرد و به سرور نرسد. عددی از ۱ تا ۶۴؛ خالی: خودکار.';
+  String get cdnTtlBody => 'باید از فیلتر بگذرد و به CDN نرسد. عددی از ۱ تا ۶۴؛ خالی: خودکار. تا خود سرور همیشه خودکار است.';
   @override
   String get cdnTwo => 'شکل‌های دوتکه‌ای';
   @override
@@ -2911,7 +2911,7 @@ class SFa extends S {
   @override
   String get cdnAutomatic => 'برگشت به خودکار';
   @override
-  String get cdnStops => 'این شبکه اتصال به CDN را از روی نامش قطع می‌کند.';
+  String get cdnStops => 'این شبکه اتصال‌ها را از روی نامشان قطع می‌کند.';
   @override
   String cdnShown(String name) => 'نامی که حالا به‌جایش نشان داده می‌شود: \u2066$name\u2069';
   @override

@@ -999,9 +999,9 @@ class SZh extends S {
   @override
   String cdnSummary(int n) => n == 0 ? '暂无' : '${number('$n')} 个地址';
   @override
-  String get cdnStartTitle => 'CDN 线路如何开始';
+  String get cdnStartTitle => 'CDN 与 TLS 线路如何开始';
   @override
-  String get cdnStartBody => '有些网络会按连接所显示的名称阻断到 CDN 的连接。应用发现后，会向网络显示另一个名称来代替服务器的名称。这里无需改动：在你自行设置之前，使用服务器给出的或应用自带的内容。';
+  String get cdnStartBody => '有些网络会按连接所显示的名称阻断到 CDN 的连接，或直接到服务器的 TLS 连接。应用发现后，会向网络显示另一个名称来代替服务器的名称。这里无需改动：在你自行设置之前，使用服务器给出的或应用自带的内容。';
   @override
   String cdnFrom(String source) => switch (source) {
         'user' => '由你设置',
@@ -1019,7 +1019,7 @@ class SZh extends S {
   @override
   String get cdnTtlAuto => '由应用测量';
   @override
-  String get cdnTtlBody => '它必须越过过滤器而不到达服务器。1 到 64 之间的数字；留空：自动。';
+  String get cdnTtlBody => '它必须越过过滤器而不到达 CDN。1 到 64 之间的数字；留空：自动。到服务器本身始终为自动。';
   @override
   String get cdnTwo => '分成两部分的形式';
   @override
@@ -1039,7 +1039,7 @@ class SZh extends S {
   @override
   String get cdnAutomatic => '恢复自动';
   @override
-  String get cdnStops => '此网络按名称阻断到 CDN 的连接。';
+  String get cdnStops => '此网络按连接所显示的名称阻断连接。';
   @override
   String cdnShown(String name) => '现在代替它显示的是：\u2066$name\u2069';
   @override

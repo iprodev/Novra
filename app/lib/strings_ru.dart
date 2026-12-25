@@ -1052,9 +1052,9 @@ class SRu extends S {
   @override
   String cdnSummary(int n) => n == 0 ? 'Пока нет' : 'Адресов: ${number('$n')}';
   @override
-  String get cdnStartTitle => 'Начало путей CDN';
+  String get cdnStartTitle => 'Начало путей CDN и TLS';
   @override
-  String get cdnStartBody => 'Некоторые сети обрывают соединения с CDN по имени, которое в них видно. Заметив это, приложение показывает сети другое имя вместо имени сервера. Менять здесь ничего не нужно: пока вы не задали своё, используется то, что даёт ваш сервер или что идёт с приложением.';
+  String get cdnStartBody => 'Некоторые сети обрывают соединения с CDN и TLS-соединения с самим сервером по имени, которое в них видно. Заметив это, приложение показывает сети другое имя вместо имени сервера. Менять здесь ничего не нужно: пока вы не задали своё, используется то, что даёт ваш сервер или что идёт с приложением.';
   @override
   String cdnFrom(String source) => switch (source) {
         'user' => 'Задано вами',
@@ -1072,7 +1072,7 @@ class SRu extends S {
   @override
   String get cdnTtlAuto => 'Измеряет приложение';
   @override
-  String get cdnTtlBody => 'Оно должно пройти фильтр и не дойти до сервера. Число от 1 до 64; пусто — автоматически.';
+  String get cdnTtlBody => 'Оно должно пройти фильтр и не дойти до CDN. Число от 1 до 64; пусто — автоматически. До самого сервера — всегда автоматически.';
   @override
   String get cdnTwo => 'Формы из двух частей';
   @override
@@ -1092,7 +1092,7 @@ class SRu extends S {
   @override
   String get cdnAutomatic => 'Вернуть автоматический выбор';
   @override
-  String get cdnStops => 'Эта сеть обрывает соединения с CDN по их имени.';
+  String get cdnStops => 'Эта сеть обрывает соединения по имени, которое в них видно.';
   @override
   String cdnShown(String name) => 'Сейчас вместо него показывается: \u2066$name\u2069';
   @override

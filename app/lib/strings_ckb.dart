@@ -1057,9 +1057,9 @@ class SCkb extends S {
   @override
   String cdnSummary(int n) => n == 0 ? 'هێشتا هیچ' : '${number('$n')} ناونیشان';
   @override
-  String get cdnStartTitle => 'دەستپێکی ڕێگاکانی CDN';
+  String get cdnStartTitle => 'دەستپێکی ڕێگاکانی CDN و TLS';
   @override
-  String get cdnStartBody => 'هەندێک تۆڕ پەیوەندی بە CDN بەپێی ئەو ناوەی پیشانی دەدات دەوەستێنن. کاتێک ئەپەکە ئەمە دەبینێت، لە جیاتی ناوی ڕاژەکار ناوێکی تر پیشانی تۆڕەکە دەدات. پێویست ناکات هیچ بگۆڕیت: تا خۆت شتێک دانەنێیت، ئەوەی ڕاژەکارەکەت دەیدات یان لەگەڵ ئەپەکە دێت بەکار دەهێنرێت.';
+  String get cdnStartBody => 'هەندێک تۆڕ پەیوەندی بە CDN، یان پەیوەندی TLS بە خودی ڕاژەکار، بەپێی ئەو ناوەی پیشانی دەدات دەوەستێنن. کاتێک ئەپەکە ئەمە دەبینێت، لە جیاتی ناوی ڕاژەکار ناوێکی تر پیشانی تۆڕەکە دەدات. پێویست ناکات هیچ بگۆڕیت: تا خۆت شتێک دانەنێیت، ئەوەی ڕاژەکارەکەت دەیدات یان لەگەڵ ئەپەکە دێت بەکار دەهێنرێت.';
   @override
   String cdnFrom(String source) => switch (source) {
         'user' => 'خۆت داتناوە',
@@ -1077,7 +1077,7 @@ class SCkb extends S {
   @override
   String get cdnTtlAuto => 'ئەپەکە دەیپێوێت';
   @override
-  String get cdnTtlBody => 'دەبێت لە فلتەر تێپەڕێت و نەگاتە ڕاژەکار. ژمارەیەک لە ١ تا ٦٤؛ بەتاڵ: خۆکار.';
+  String get cdnTtlBody => 'دەبێت لە فلتەر تێپەڕێت و نەگاتە CDN. ژمارەیەک لە ١ تا ٦٤؛ بەتاڵ: خۆکار. تا خودی ڕاژەکار هەمیشە خۆکارە.';
   @override
   String get cdnTwo => 'شێوە دوو پارچەییەکان';
   @override
@@ -1097,7 +1097,7 @@ class SCkb extends S {
   @override
   String get cdnAutomatic => 'گەڕانەوە بۆ خۆکار';
   @override
-  String get cdnStops => 'ئەم تۆڕە پەیوەندی بە CDN بەپێی ناوەکەی دەوەستێنێت.';
+  String get cdnStops => 'ئەم تۆڕە پەیوەندییەکان بەپێی ناوەکانیان دەوەستێنێت.';
   @override
   String cdnShown(String name) => 'ئەوەی ئێستا لە جیاتی پیشان دەدرێت: \u2066$name\u2069';
   @override

@@ -11,9 +11,9 @@ import 'state.dart';
 import 'strings.dart';
 import 'ui.dart';
 
-/// What holds of the ways through a CDN of the profiles that have them, by
-/// the profile's id: asked for when it is shown, and again when the
-/// profiles, the settings or the connection change. Of an engine that does
+/// What holds of how the ways through a CDN and over TLS begin, of the profiles
+/// that have them, by the profile's id: asked for when it is shown, and again when
+/// the profiles, the settings or the connection change. Of an engine that does
 /// not say, nothing.
 class CdnNowBuilder extends StatefulWidget {
   const CdnNowBuilder({super.key, required this.state, required this.builder});
@@ -57,7 +57,7 @@ class _CdnNowBuilderState extends State<CdnNowBuilder> {
   Future<void> _ask(Object about) async {
     final now = <String, CdnNow>{};
     for (final p in widget.state.profiles) {
-      if (!AppState.hasCdnWay(p)) continue;
+      if (!AppState.hasNamedWay(p)) continue;
       try {
         now[p.id] = await widget.state.cdnNow(p.id);
       } catch (_) {
@@ -71,10 +71,10 @@ class _CdnNowBuilderState extends State<CdnNowBuilder> {
   Widget build(BuildContext context) => widget.builder(context, _now);
 }
 
-/// How the ways through a CDN begin where the network stops them by their
-/// name: the names shown in the server's place, how far such a message
-/// goes, where one that goes in two parts is cut, and the forms of the first
-/// message in the order they are tried.
+/// How the ways through a CDN and over TLS begin where the network stops them by
+/// their name: the names shown in the server's place, how far such a message
+/// goes to the CDN, where one that goes in two parts is cut, and the forms of the
+/// first message in the order they are tried.
 /// Each says where it comes from; what the user sets goes before what the
 /// server gives, and can be taken back.
 class CdnStartScreen extends StatefulWidget {

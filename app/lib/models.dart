@@ -694,7 +694,7 @@ class WarpNow {
   final Map<String, String> from;
 }
 
-/// What holds for the ways to one server through a CDN.
+/// What holds for how the ways to one server begin, through a CDN and over TLS.
 class CdnServer {
   const CdnServer({
     required this.host,
@@ -730,7 +730,8 @@ class CdnServer {
         stops: json['stops'] == true,
       );
 
-  /// The name the CDN serves it under.
+  /// The name the CDN serves it under; without one, the name its ways ask for,
+  /// or its address.
   final String host;
 
   /// The names shown to the network in the server's place, in the order

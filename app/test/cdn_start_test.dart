@@ -80,11 +80,39 @@ void main() {
     expect(find.textContaining('همراه برنامه. '), findsOneWidget);
     // Nothing of it is the user's, so nothing is there to be taken back.
     expect(find.text('برگشت به خودکار'), findsNothing);
-    expect(find.textContaining('از روی نامش قطع می‌کند'), findsNothing);
+    expect(find.textContaining('از روی نامشان قطع می‌کند'), findsNothing);
     expect(find.textContaining('از این سیستم'), findsNothing);
     tester.state<NavigatorState>(find.byType(Navigator).last).pop();
     await tester.pumpAndSettle();
     expect(within('cdn-start', 'خودکار'), findsOneWidget);
+  });
+
+  testWidgets('a server reached over TLS alone has them too', (tester) async {
+    final (control, state) = await start(tester, before: (control) {
+      control.profiles
+        ..clear()
+        ..add({
+          'id': 'plain',
+          'name': 'Plain',
+          'chains': ['relay > quic > direct', 'relay > xhttp:h3 > direct', 'relay > xhttp:plain > direct', 'relay > reality:whole > direct'],
+        })
+        ..add({
+          'id': 'own',
+          'name': 'Own',
+          'chains': ['relay > quic > direct', 'relay > tls:whole > direct', 'relay > tls:decoy > direct'],
+        });
+      control.cdnGiven['own'] = {
+        'names': ['c.example.test'],
+      };
+      control.cdnStops = true;
+    });
+    expect([for (final p in state.profiles) if (AppState.hasNamedWay(p)) p.id], ['own']);
+    expect(state.profiles.where(AppState.hasCdnWay), isEmpty);
+    await open(tester);
+    expect(within('cdn-names', 'c.example.test'), findsOneWidget);
+    expect(within('cdn-names', 'از سرور شما'), findsOneWidget);
+    expect(find.textContaining('از روی نامشان قطع می‌کند'), findsOneWidget);
+    expect(control.calls.where((c) => c.startsWith('cdn.now')), isNotEmpty);
   });
 
   testWidgets('names of the user\'s own go before the server\'s, and are taken back', (tester) async {
@@ -215,7 +243,7 @@ void main() {
       control.cdnStops = true;
     });
     await open(tester);
-    expect(find.textContaining('از روی نامش قطع می‌کند'), findsOneWidget);
+    expect(find.textContaining('از روی نامشان قطع می‌کند'), findsOneWidget);
     expect(find.textContaining('\u2066a.example.test\u2069'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('cdn-server')));
     await tester.pumpAndSettle();
