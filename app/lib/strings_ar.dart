@@ -1029,9 +1029,9 @@ class SAr extends S {
   @override
   String cdnSummary(int n) => n == 0 ? 'لا شيء بعد' : '${number('$n')} من العناوين';
   @override
-  String get cdnStartTitle => 'بداية طرق CDN';
+  String get cdnStartTitle => 'بداية طرق CDN وTLS';
   @override
-  String get cdnStartBody => 'بعض الشبكات توقف الاتصالات بشبكة CDN بحسب الاسم الذي تُظهره. حين يرى التطبيق ذلك يُظهر للشبكة اسمًا آخر مكان اسم الخادم. لا حاجة إلى تغيير شيء هنا: يُستعمل ما يعطيه خادمك أو ما يأتي مع التطبيق إلى أن تضع ما تريد.';
+  String get cdnStartBody => 'بعض الشبكات توقف الاتصالات بشبكة CDN، أو بالخادم نفسه عبر TLS، بحسب الاسم الذي تُظهره. حين يرى التطبيق ذلك يُظهر للشبكة اسمًا آخر مكان اسم الخادم. لا حاجة إلى تغيير شيء هنا: يُستعمل ما يعطيه خادمك أو ما يأتي مع التطبيق إلى أن تضع ما تريد.';
   @override
   String cdnFrom(String source) => switch (source) {
         'user' => 'وضعتَه بنفسك',
@@ -1049,7 +1049,7 @@ class SAr extends S {
   @override
   String get cdnTtlAuto => 'يقيسه التطبيق';
   @override
-  String get cdnTtlBody => 'يجب أن يعبر المرشّح ولا يصل إلى الخادم. رقم من 1 إلى 64؛ فارغ: تلقائي.';
+  String get cdnTtlBody => 'يجب أن يعبر المرشّح ولا يصل إلى CDN. رقم من 1 إلى 64؛ فارغ: تلقائي. وإلى الخادم نفسه تلقائي دائمًا.';
   @override
   String get cdnTwo => 'أشكال من جزأين';
   @override
@@ -1069,7 +1069,7 @@ class SAr extends S {
   @override
   String get cdnAutomatic => 'العودة إلى التلقائي';
   @override
-  String get cdnStops => 'هذه الشبكة توقف الاتصالات بشبكة CDN بحسب اسمها.';
+  String get cdnStops => 'هذه الشبكة توقف الاتصالات بحسب الاسم الذي تُظهره.';
   @override
   String cdnShown(String name) => 'ما يُظهَر مكانه الآن: \u2066$name\u2069';
   @override

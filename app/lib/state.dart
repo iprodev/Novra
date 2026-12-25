@@ -615,6 +615,18 @@ class AppState extends ChangeNotifier {
   /// looked for.
   static bool hasCdnWay(ProfileSummary profile) => profile.chains.any((chain) => chain.any((stage) => stage.split(':').first == 'cdn'));
 
+  /// Whether a profile has a way that begins with the server's own name to be
+  /// seen: through a CDN, or straight to it over TLS. What [CdnNow] says is of
+  /// these.
+  static bool hasNamedWay(ProfileSummary profile) => profile.chains.any((chain) => chain.any((stage) {
+        final [kind, ...form] = stage.split(':');
+        return switch (kind) {
+          'cdn' || 'tls' => true,
+          'xhttp' => form.isEmpty || !(form.first.startsWith('h3') || form.first == 'plain'),
+          _ => false,
+        };
+      }));
+
   /// Whether a profile has a DNS tunnel, for which resolvers can be
   /// looked for.
   static bool hasDnsTunnel(ProfileSummary profile) => profile.chains.any((chain) => chain.contains('dns'));
