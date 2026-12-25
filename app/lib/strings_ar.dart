@@ -515,6 +515,16 @@ class SAr extends S {
   @override
   String get dnsResting => 'لا يُجيب؛ مستبعَد لبعض الوقت';
   @override
+  String get dnsItself => 'الخادم نفسه';
+  @override
+  String dnsItselfLine(String over, int rttMs, int sharePct) => [
+        if (over.isNotEmpty) '${over.toUpperCase()}\u200F',
+        if (rttMs > 0) millis(rttMs),
+        '${percent(sharePct)} من الاستعلامات',
+      ].join(' · ');
+  @override
+  String get dnsItselfSilent => 'لا يُجيب على هذه الشبكة؛ يُسأل من جديد بين حين وآخر';
+  @override
   String get dnsLastOne => 'يجب أن يبقى محلّل واحد على الأقل قيد الاستعمال.';
   @override
   String percent(int n) => '${number('$n')}٪';

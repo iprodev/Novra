@@ -525,6 +525,16 @@ class SCkb extends S {
   @override
   String get dnsResting => 'وەڵام ناداتەوە؛ بۆ ماوەیەک وەلانراوە';
   @override
+  String get dnsItself => 'خودی ڕاژەکار';
+  @override
+  String dnsItselfLine(String over, int rttMs, int sharePct) => [
+        if (over.isNotEmpty) '${over.toUpperCase()}\u200F',
+        if (rttMs > 0) millis(rttMs),
+        '${percent(sharePct)} ی داواکارییەکان',
+      ].join(' · ');
+  @override
+  String get dnsItselfSilent => 'لەم تۆڕەدا وەڵام ناداتەوە؛ جاروبار دووبارە دەپرسرێتەوە';
+  @override
   String get dnsLastOne => 'لانیکەم یەک ڕیزۆڵڤەر دەبێت لە کاردا بمێنێت.';
   @override
   String percent(int n) => '${number('$n')}٪';

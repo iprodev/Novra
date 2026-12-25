@@ -286,6 +286,11 @@ abstract class S {
   String get dnsHealthNone;
   String dnsLine(String record, int rttMs, int lossPct, int sharePct);
   String get dnsResting;
+
+  /// The server of the profile, asked itself beside the resolvers.
+  String get dnsItself;
+  String dnsItselfLine(String over, int rttMs, int sharePct);
+  String get dnsItselfSilent;
   String get dnsLastOne;
 
   /// A share in hundredths, as the language writes it.
@@ -1287,6 +1292,16 @@ class SEn extends S {
       ].join(' · ');
   @override
   String get dnsResting => 'Not answering; set aside for a while';
+  @override
+  String get dnsItself => 'The server itself';
+  @override
+  String dnsItselfLine(String over, int rttMs, int sharePct) => [
+        if (over.isNotEmpty) over.toUpperCase(),
+        if (rttMs > 0) millis(rttMs),
+        '${percent(sharePct)} of queries',
+      ].join(' · ');
+  @override
+  String get dnsItselfSilent => 'Does not answer on this network; asked again now and then';
   @override
   String get dnsLastOne => 'At least one resolver has to stay in use.';
 
@@ -2339,6 +2354,16 @@ class SFa extends S {
       ].join(' · ');
   @override
   String get dnsResting => 'جواب نمی‌دهد؛ مدتی کنار گذاشته شده';
+  @override
+  String get dnsItself => 'خود سرور';
+  @override
+  String dnsItselfLine(String over, int rttMs, int sharePct) => [
+        if (over.isNotEmpty) '${over.toUpperCase()}\u200F',
+        if (rttMs > 0) millis(rttMs),
+        '${percent(sharePct)} از درخواست‌ها',
+      ].join(' · ');
+  @override
+  String get dnsItselfSilent => 'روی این شبکه جواب نمی‌دهد؛ گاهی دوباره پرسیده می‌شود';
   @override
   String get dnsLastOne => 'دست‌کم یک ریزالور باید به کار بماند.';
   @override

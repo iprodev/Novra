@@ -496,6 +496,16 @@ class SZh extends S {
   @override
   String get dnsResting => '没有回答；暂时搁置';
   @override
+  String get dnsItself => '服务器本身';
+  @override
+  String dnsItselfLine(String over, int rttMs, int sharePct) => [
+        if (over.isNotEmpty) over.toUpperCase(),
+        if (rttMs > 0) millis(rttMs),
+        '占查询的 ${percent(sharePct)}',
+      ].join(' · ');
+  @override
+  String get dnsItselfSilent => '在此网络上没有回答；会不时再次询问';
+  @override
   String get dnsLastOne => '至少要保留一个解析器在用。';
 
   @override

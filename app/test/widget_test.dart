@@ -1306,6 +1306,34 @@ void main() {
     expect(find.textContaining('جواب نمی‌دهد؛ مدتی کنار گذاشته شده'), findsNothing);
   });
 
+  testWidgets('the profile\'s server, asked itself, stands ahead of the resolvers, with nothing to turn off', (tester) async {
+    final (control, _) = await start(tester);
+    control.itself = {'over': 'udp', 'rtt_ms': 140, 'share': 0.97, 'alive': true, 'sent': 970, 'answered': 960};
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('پیشرفته'), 300);
+    await tester.tap(find.text('پیشرفته'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ریزالورها و نوع رکورد'));
+    await tester.pumpAndSettle();
+    control.setState('connected', chain: 'relay > noise-kcp > dns > dns');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    final screen = find.descendant(of: find.byType(DnsScreen), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('192.0.2.54:53'), 100, scrollable: screen);
+    final row = find.widgetWithText(ListTile, 'خود سرور');
+    expect(row, findsOneWidget);
+    expect(find.descendant(of: row, matching: find.byType(Switch)), findsNothing);
+    expect(find.text('UDP\u200F · ۱۴۰ میلی‌ثانیه · ۹۷٪ از درخواست‌ها'), findsOneWidget);
+    expect(find.byType(SwitchListTile), findsNWidgets(2));
+    expect(tester.getTopLeft(row).dy, lessThan(tester.getTopLeft(find.text('192.0.2.53:53')).dy));
+
+    control.itself = {'over': 'udp', 'share': 0.1, 'alive': false, 'sent': 32};
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: row, matching: find.text('روی این شبکه جواب نمی‌دهد؛ گاهی دوباره پرسیده می‌شود')), findsOneWidget);
+  });
+
   testWidgets('how each resolver fares is shown while connected, and one is left out and let back in', (tester) async {
     final (control, state) = await start(tester);
     await tester.tap(find.text('تنظیمات'));
