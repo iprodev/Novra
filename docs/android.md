@@ -135,7 +135,7 @@ Settings, Advanced, has two pages for the ways that go through a CDN.
 every such way tries first, a search for more from the network the phone is
 on (`cdn.scan`), and those the server gives for this network.
 
-"How CDN and TLS ways begin" (شروع راه‌های CDN و TLS, core v0.83.0) is for a
+"How CDN/TLS ways begin" (شروع راه‌های CDN و TLS, core v0.83.0) is for a
 network that
 stops a connection by the name it shows: to the CDN, and from core v0.87.0 on
 straight to a server over TLS too. Where the engine sees that, it
@@ -364,7 +364,7 @@ allocates as Chrome's does.
 They are the engine's own. Until app v0.73.0 some were made
 with Chrome's network stack, built into the app (Cronet), which gives nobody its
 sockets: what the ways through a CDN send ahead of their first message, or in it
-(*How CDN and TLS ways begin*, above), and STUN ahead of HTTP/3, need them. The app calls
+(*How CDN/TLS ways begin*, above), and STUN ahead of HTTP/3, need them. The app calls
 XHTTP ways by what they speak: HTTP/2 (with the form of its handshake), HTTP/3
 (begun as a call is, or not), and HTTP for the one without TLS.
 

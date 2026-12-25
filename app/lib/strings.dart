@@ -1789,7 +1789,7 @@ class SEn extends S {
   @override
   String cdnSummary(int n) => n == 0 ? 'None yet' : n == 1 ? 'One address' : '${number('$n')} addresses';
   @override
-  String get cdnStartTitle => 'How CDN and TLS ways begin';
+  String get cdnStartTitle => 'How CDN/TLS ways begin';
   @override
   String get cdnStartBody => 'Some networks stop connections to a CDN, or over TLS to a server itself, by the name they show. When the app sees that, it shows the network another name in the server\'s place. Nothing has to be changed here: what your server gives, or what comes with the app, is used until you set your own.';
   @override
