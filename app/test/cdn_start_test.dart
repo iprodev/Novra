@@ -13,7 +13,7 @@ import 'fake_control.dart';
 /// Starts the app in Persian, with a profile whose server has ways through
 /// a CDN, whose operator set names for them.
 Future<(FakeControl, AppState)> start(WidgetTester tester, {void Function(FakeControl control)? before}) async {
-  tester.view.physicalSize = const Size(780, 3400);
+  tester.view.physicalSize = const Size(780, 4400);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   tester.platformDispatcher.localesTestValue = [const Locale('fa', 'IR')];
@@ -81,6 +81,7 @@ void main() {
     // Nothing of it is the user's, so nothing is there to be taken back.
     expect(find.text('برگشت به خودکار'), findsNothing);
     expect(find.textContaining('از روی نامش قطع می‌کند'), findsNothing);
+    expect(find.textContaining('از این سیستم'), findsNothing);
     tester.state<NavigatorState>(find.byType(Navigator).last).pop();
     await tester.pumpAndSettle();
     expect(within('cdn-start', 'خودکار'), findsOneWidget);
@@ -133,16 +134,39 @@ void main() {
     expect(within('cdn-ttl', 'برنامه اندازه می‌گیرد'), findsOneWidget);
   });
 
+  testWidgets('where a form in two parts is cut is a number, the server\'s or the user\'s own', (tester) async {
+    final (control, state) = await start(tester, before: (control) => control.cdnGiven['edge']!['record'] = 8);
+    await open(tester);
+    expect(within('cdn-split', 'برش بعد از چند بایت (split): ۲'), findsOneWidget);
+    expect(within('cdn-split', 'همراه برنامه'), findsOneWidget);
+    expect(within('cdn-record', 'اندازه‌ی رکورد اول (records): ۸'), findsOneWidget);
+    expect(within('cdn-record', 'از سرور شما'), findsOneWidget);
+    await enter(tester, 'cdn-split', '5');
+    expect(state.cdnSplit, 0);
+    await tester.enterText(find.byType(TextField).last, '۱');
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await tester.pumpAndSettle();
+    await enter(tester, 'cdn-record', '64');
+    expect(control.settings['cdn'], {'split': 1, 'record': 64});
+    expect(within('cdn-split', 'برش بعد از چند بایت (split): ۱'), findsOneWidget);
+    expect(within('cdn-record', 'خودتان گذاشته‌اید'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('cdn-split-auto')));
+    await tester.pumpAndSettle();
+    await enter(tester, 'cdn-record', '');
+    expect(control.settings.containsKey('cdn'), isFalse);
+    expect(within('cdn-record', 'از سرور شما'), findsOneWidget);
+  });
+
   testWidgets('forms are turned off and put in another order, and one stays', (tester) async {
     final (control, _) = await start(tester);
     await open(tester);
     await tester.tap(find.byKey(const ValueKey('on-ech')));
     await tester.pumpAndSettle();
     expect(control.settings['cdn'], {
-      'forms': ['whole', 'decoy', 'oob', 'pieces', 'sni'],
+      'forms': ['whole', 'decoy', 'oob', 'split', 'disorder', 'records', 'pieces', 'sni'],
     });
     // Off, it keeps its place, and comes back to it.
-    expect(forms(tester), ['whole', 'decoy', 'oob', '-ech', 'pieces', 'sni']);
+    expect(forms(tester), ['whole', 'decoy', 'oob', 'split', 'disorder', 'records', '-ech', 'pieces', 'sni']);
 
     // The urgent byte dragged above the other name.
     final handle = tester.getCenter(find.byKey(const ValueKey('drag-oob')));
@@ -155,14 +179,14 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
     expect(control.settings['cdn'], {
-      'forms': ['whole', 'oob', 'decoy', 'pieces', 'sni'],
+      'forms': ['whole', 'oob', 'decoy', 'split', 'disorder', 'records', 'pieces', 'sni'],
     });
     await tester.tap(find.byKey(const ValueKey('on-ech')));
     await tester.pumpAndSettle();
     expect(control.settings['cdn'], {
-      'forms': ['whole', 'oob', 'decoy', 'ech', 'pieces', 'sni'],
+      'forms': ['whole', 'oob', 'decoy', 'split', 'disorder', 'records', 'ech', 'pieces', 'sni'],
     });
-    for (final form in ['whole', 'oob', 'decoy', 'ech', 'pieces', 'sni']) {
+    for (final form in ['whole', 'oob', 'decoy', 'split', 'disorder', 'records', 'ech', 'pieces', 'sni']) {
       await tester.tap(find.byKey(ValueKey('on-$form')));
       await tester.pumpAndSettle();
     }
@@ -200,7 +224,7 @@ void main() {
     expect(within('cdn-names', 'z.example.test'), findsOneWidget);
     expect(within('cdn-ttl', '۹'), findsOneWidget);
     expect(within('cdn-ttl', 'از سرور شما'), findsOneWidget);
-    expect(forms(tester), ['decoy', 'whole', '-oob', '-ech', '-pieces', '-sni']);
+    expect(forms(tester), ['decoy', 'whole', '-oob', '-split', '-disorder', '-records', '-ech', '-pieces', '-sni']);
     expect(find.textContaining('از سرور شما. '), findsOneWidget);
   });
 
@@ -208,6 +232,7 @@ void main() {
     final (_, _) = await start(tester, before: (control) => control.cdnDecoys = false);
     await open(tester);
     expect(find.textContaining('نام دیگری نشان داده نمی‌شود'), findsOneWidget);
+    expect(find.textContaining('«دو تکه، دومی جلوتر» از این سیستم فرستاده نمی‌شود'), findsOneWidget);
     expect(find.byKey(const ValueKey('cdn-names')), findsNothing);
     expect(find.byKey(const ValueKey('cdn-ttl')), findsNothing);
     expect(forms(tester), helloForms);
@@ -221,6 +246,7 @@ void main() {
       'names': ['c.example.test'],
     });
     expect(within('cdn-names', 'خودتان گذاشته‌اید'), findsOneWidget);
+    expect(within('cdn-split', 'برش بعد از چند بایت (split): خودکار'), findsOneWidget);
     expect(forms(tester), helloForms);
   });
 }

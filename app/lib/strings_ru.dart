@@ -38,6 +38,9 @@ const _forms = {
   'ech': 'имя зашифровано, ECH',
   'decoy': 'за другим именем',
   'oob': 'срочный байт в имени',
+  'split': 'разрез после первых байтов',
+  'disorder': 'две половины, вторая первой',
+  'records': 'в двух записях TLS',
 };
 
 const _countries = {
@@ -1071,9 +1074,19 @@ class SRu extends S {
   @override
   String get cdnTtlBody => 'Оно должно пройти фильтр и не дойти до сервера. Число от 1 до 64; пусто — автоматически.';
   @override
+  String get cdnTwo => 'Формы из двух частей';
+  @override
+  String get cdnSplit => 'Разрез после скольких байтов (split)';
+  @override
+  String get cdnSplitBody => 'Сколько байтов в первом пакете: фильтр, который судит по нему, по стольким не поймёт, что это TLS. Число от 1 до 4; пусто — автоматически.';
+  @override
+  String get cdnRecord => 'Размер первой записи (records)';
+  @override
+  String get cdnRecordBody => 'Сколько байтов первого сообщения идёт в первой из двух записей TLS. Имя сервера никогда не разрезается. Число от 1 до 64; пусто — автоматически.';
+  @override
   String get cdnForms => 'Формы в порядке проб';
   @override
-  String get cdnFormsBody => '«За другим именем» и «срочный байт» пробуются только там, где сеть остановила соединение, показавшее своё имя.';
+  String get cdnFormsBody => 'Формы, скрывающие имя сервера («за другим именем», «срочный байт» и три формы из двух частей), пробуются только там, где сеть остановила соединение, показавшее его.';
   @override
   String get cdnNoForm => 'Хотя бы одна форма должна остаться включённой.';
   @override
@@ -1084,6 +1097,8 @@ class SRu extends S {
   String cdnShown(String name) => 'Сейчас вместо него показывается: \u2066$name\u2069';
   @override
   String get cdnNoDecoys => 'Из этой системы нельзя отправить сообщение, которое увидит только сеть, поэтому другое имя не показывается.';
+  @override
+  String get cdnNoDisorder => 'Форму «${form('disorder')}» с этой системы отправить нельзя; здесь она пропускается.';
   @override
   String get cdnGiven => 'Пробуются после ваших.';
   @override

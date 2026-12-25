@@ -38,6 +38,9 @@ const _forms = {
   'ech': '名称加密，ECH',
   'decoy': '藏在另一个名称之后',
   'oob': '名称中带紧急字节',
+  'split': '在最初几个字节后切开',
+  'disorder': '分成两半，后半先到',
+  'records': '分成两个 TLS 记录',
 };
 
 const _countries = {
@@ -1018,9 +1021,19 @@ class SZh extends S {
   @override
   String get cdnTtlBody => '它必须越过过滤器而不到达服务器。1 到 64 之间的数字；留空：自动。';
   @override
+  String get cdnTwo => '分成两部分的形式';
+  @override
+  String get cdnSplit => '在多少字节后切开（split）';
+  @override
+  String get cdnSplitBody => '第一个数据包中有多少字节：只看它的过滤器无法从这几个字节看出这是 TLS。1 到 4 之间的数字；留空：自动。';
+  @override
+  String get cdnRecord => '第一个记录的大小（records）';
+  @override
+  String get cdnRecordBody => '第一条消息有多少字节放进两个 TLS 记录中的第一个。服务器的名称绝不会被切开。1 到 64 之间的数字；留空：自动。';
+  @override
   String get cdnForms => '形式，按尝试顺序';
   @override
-  String get cdnFormsBody => '“藏在另一个名称之后”和“紧急字节”仅在网络阻断过显示自身名称的连接时才会尝试。';
+  String get cdnFormsBody => '隐藏服务器名称的形式（“藏在另一个名称之后”、“紧急字节”以及三种分成两部分的形式）仅在网络阻断过显示该名称的连接时才会尝试。';
   @override
   String get cdnNoForm => '至少要开启一种形式。';
   @override
@@ -1031,6 +1044,8 @@ class SZh extends S {
   String cdnShown(String name) => '现在代替它显示的是：\u2066$name\u2069';
   @override
   String get cdnNoDecoys => '此系统无法发送只有网络能看到的消息，因此不会显示另一个名称。';
+  @override
+  String get cdnNoDisorder => '“${form('disorder')}”这种形式无法从此系统发送，在这里会被跳过。';
   @override
   String get cdnGiven => '在你的地址之后尝试。';
   @override

@@ -38,6 +38,9 @@ const _forms = {
   'ech': 'الاسم مشفّر، ECH',
   'decoy': 'خلف اسم آخر',
   'oob': 'بايت عاجل في الاسم',
+  'split': 'مقطوعة بعد بايتاتها الأولى',
+  'disorder': 'نصفان، الثاني أولًا',
+  'records': 'في سجلَّي TLS',
 };
 
 const _countries = {
@@ -1048,9 +1051,19 @@ class SAr extends S {
   @override
   String get cdnTtlBody => 'يجب أن يعبر المرشّح ولا يصل إلى الخادم. رقم من 1 إلى 64؛ فارغ: تلقائي.';
   @override
+  String get cdnTwo => 'أشكال من جزأين';
+  @override
+  String get cdnSplit => 'القطع بعد كم بايت (split)';
+  @override
+  String get cdnSplitBody => 'عدد البايتات في الحزمة الأولى: المرشّح الذي يحكم منها لا يعرف من هذا القدر أن هذا TLS. رقم من 1 إلى 4؛ فارغ: تلقائي.';
+  @override
+  String get cdnRecord => 'حجم السجل الأول (records)';
+  @override
+  String get cdnRecordBody => 'كم بايتًا من الرسالة الأولى يذهب في أول سجلَّي TLS. لا يُقطع اسم الخادم أبدًا. رقم من 1 إلى 64؛ فارغ: تلقائي.';
+  @override
   String get cdnForms => 'الأشكال، بترتيب تجربتها';
   @override
-  String get cdnFormsBody => '«خلف اسم آخر» و«بايت عاجل» لا يُجرَّبان إلا حيث أوقفت الشبكة اتصالًا أظهر اسمه.';
+  String get cdnFormsBody => 'الأشكال التي تخفي اسم الخادم («خلف اسم آخر» و«بايت عاجل» والثلاثة ذات الجزأين) لا تُجرَّب إلا حيث أوقفت الشبكة اتصالًا أظهر اسمه.';
   @override
   String get cdnNoForm => 'يجب أن يبقى شكل واحد مفعّلًا على الأقل.';
   @override
@@ -1061,6 +1074,8 @@ class SAr extends S {
   String cdnShown(String name) => 'ما يُظهَر مكانه الآن: \u2066$name\u2069';
   @override
   String get cdnNoDecoys => 'لا يمكن من هذا النظام إرسال رسالة تراها الشبكة وحدها، فلا يُظهَر منه اسم آخر.';
+  @override
+  String get cdnNoDisorder => 'لا يمكن إرسال الشكل «${form('disorder')}» من هذا النظام، فيُتجاوَز هنا.';
   @override
   String get cdnGiven => 'تُجرَّب بعد عناوينك.';
   @override

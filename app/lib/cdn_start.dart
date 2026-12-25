@@ -73,7 +73,8 @@ class _CdnNowBuilderState extends State<CdnNowBuilder> {
 
 /// How the ways through a CDN begin where the network stops them by their
 /// name: the names shown in the server's place, how far such a message
-/// goes, and the forms of the first message in the order they are tried.
+/// goes, where one that goes in two parts is cut, and the forms of the first
+/// message in the order they are tried.
 /// Each says where it comes from; what the user sets goes before what the
 /// server gives, and can be taken back.
 class CdnStartScreen extends StatefulWidget {
@@ -91,9 +92,9 @@ class _CdnStartScreenState extends State<CdnStartScreen> {
 
   void _say(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
-  Future<void> _set({List<String>? names, int? ttl, List<String>? forms}) async {
+  Future<void> _set({List<String>? names, int? ttl, int? split, int? record, List<String>? forms}) async {
     try {
-      await widget.state.setCdn(names: names, ttl: ttl, forms: forms);
+      await widget.state.setCdn(names: names, ttl: ttl, split: split, record: record, forms: forms);
     } catch (e) {
       if (mounted) _say(e is ControlError ? e.message : '$e');
     }
@@ -118,22 +119,22 @@ class _CdnStartScreenState extends State<CdnStartScreen> {
     if (text != null) await _set(names: namesIn(text));
   }
 
-  Future<void> _editTtl(int ttl) async {
-    final s = S.of(context);
+  /// Asks for a number of at most [most], 0 or nothing for automatic.
+  Future<void> _editNumber({required String title, required String help, required int now, required int most, required Future<void> Function(int? n) put}) async {
     final text = await showDialog<String>(
       context: context,
       builder: (context) => EditDialog(
-        title: s.cdnTtl,
-        help: s.cdnTtlBody,
-        text: ttl > 0 ? '$ttl' : '',
+        title: title,
+        help: help,
+        text: now > 0 ? '$now' : '',
         number: true,
         wrong: (text) {
           final n = numberIn(text);
-          return n == null || n > 64 ? s.cdnTtlBody : null;
+          return n == null || n > most ? help : null;
         },
       ),
     );
-    if (text != null) await _set(ttl: numberIn(text));
+    if (text != null) await put(numberIn(text));
   }
 
   @override
@@ -178,6 +179,11 @@ class _CdnStartScreenState extends State<CdnStartScreen> {
     final namesFrom = server?.namesFrom ?? (state.cdnNames.isNotEmpty ? 'user' : 'initial');
     final ttl = server?.ttl ?? state.cdnTtl;
     final ttlFrom = server?.ttlFrom ?? (state.cdnTtl > 0 ? 'user' : 'initial');
+    int first(int own, int? other) => own > 0 ? own : other ?? 0;
+    final split = server?.split ?? first(state.cdnSplit, initial?.split);
+    final splitFrom = server?.splitFrom ?? (state.cdnSplit > 0 ? 'user' : 'initial');
+    final record = server?.record ?? first(state.cdnRecord, initial?.record);
+    final recordFrom = server?.recordFrom ?? (state.cdnRecord > 0 ? 'user' : 'initial');
     final forms = server?.forms ?? (state.cdnForms.isNotEmpty ? state.cdnForms : initial?.forms ?? helloForms);
     final formsFrom = server?.formsFrom ?? (state.cdnForms.isNotEmpty ? 'user' : 'initial');
     final decoys = initial?.decoys ?? true;
@@ -243,7 +249,7 @@ class _CdnStartScreenState extends State<CdnStartScreen> {
                 key: const ValueKey('cdn-ttl'),
                 title: ttl > 0 ? s.number('$ttl') : s.cdnTtlAuto,
                 subtitle: s.cdnFrom(ttlFrom),
-                onTap: () => _editTtl(ttl),
+                onTap: () => _editNumber(title: s.cdnTtl, help: s.cdnTtlBody, now: ttl, most: 64, put: (n) => _set(ttl: n)),
               ),
               if (state.cdnTtl > 0) back('cdn-ttl-auto', () => _set(ttl: 0)),
             ],
@@ -251,6 +257,27 @@ class _CdnStartScreenState extends State<CdnStartScreen> {
           const SizedBox(height: 24),
         ] else
           note(s.cdnNoDecoys, icon: Icons.info_outline),
+        Group(
+          heading: s.cdnTwo,
+          children: [
+            GroupTile(
+              key: const ValueKey('cdn-split'),
+              title: '${s.cdnSplit}: ${split > 0 ? s.number('$split') : s.dnsAuto}',
+              subtitle: s.cdnFrom(splitFrom),
+              onTap: () => _editNumber(title: s.cdnSplit, help: s.cdnSplitBody, now: split, most: 4, put: (n) => _set(split: n)),
+            ),
+            if (state.cdnSplit > 0) back('cdn-split-auto', () => _set(split: 0)),
+            GroupTile(
+              key: const ValueKey('cdn-record'),
+              title: '${s.cdnRecord}: ${record > 0 ? s.number('$record') : s.dnsAuto}',
+              subtitle: s.cdnFrom(recordFrom),
+              onTap: () => _editNumber(title: s.cdnRecord, help: s.cdnRecordBody, now: record, most: 64, put: (n) => _set(record: n)),
+            ),
+            if (state.cdnRecord > 0) back('cdn-record-auto', () => _set(record: 0)),
+          ],
+        ),
+        if (!(initial?.disorders ?? true)) note(s.cdnNoDisorder, icon: Icons.info_outline),
+        const SizedBox(height: 24),
         Group(
           heading: s.cdnForms,
           children: [

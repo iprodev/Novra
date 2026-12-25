@@ -290,16 +290,19 @@ void main() {
         'names': ['www.example.com', 'shop.example.net'],
       };
       control.cdnStops = true;
-      await state.setCdn(ttl: 7);
+      await state.setCdn(ttl: 7, record: 9);
       await state.refresh();
       await tester.pumpAndSettle();
       Navigator.of(tester.element(find.byType(Scaffold).first)).push(MaterialPageRoute<void>(builder: (_) => CdnStartScreen(state: state)));
       await tester.pumpAndSettle();
       await shot(tester, '${language}_cdn_start');
-      await tester.drag(find.byType(ListView).last, const Offset(0, -700));
+      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+      await tester.pumpAndSettle();
+      await shot(tester, '${language}_cdn_start_two');
+      await tester.drag(find.byType(ListView).last, const Offset(0, -900));
       await tester.pumpAndSettle();
       await shot(tester, '${language}_cdn_start_end');
-      await tester.drag(find.byType(ListView).last, const Offset(0, 900));
+      await tester.drag(find.byType(ListView).last, const Offset(0, 1600));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('cdn-names')));
       await tester.pumpAndSettle();

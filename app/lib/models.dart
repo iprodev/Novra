@@ -608,13 +608,15 @@ class FoundAddress {
 
 /// The forms the first message of a way through a CDN is sent in, by the
 /// engine's words, in the order that comes with it.
-const helloForms = ['whole', 'decoy', 'oob', 'ech', 'pieces', 'sni'];
+const helloForms = ['whole', 'decoy', 'oob', 'split', 'disorder', 'records', 'ech', 'pieces', 'sni'];
+
+int _number(Object? v) => v is num ? v.toInt() : 0;
 
 /// How a profile's ways through a CDN begin on the network the device is
 /// on, and where each setting comes from (`cdn.now` in
 /// docs/control-api.md).
 class CdnNow {
-  const CdnNow({this.servers = const [], this.names = const [], this.forms = helloForms, this.decoys = true});
+  const CdnNow({this.servers = const [], this.names = const [], this.split = 0, this.record = 0, this.forms = helloForms, this.decoys = true, this.disorders = true});
 
   factory CdnNow.fromJson(Map<String, Object?> json) {
     final initial = json['initial'] is Map ? json['initial'] as Map : const <String, Object?>{};
@@ -624,8 +626,11 @@ class CdnNow {
           if (s is Map) CdnServer.fromJson(s.cast<String, Object?>()),
       ],
       names: _strings(initial['names']),
+      split: _number(initial['split']),
+      record: _number(initial['record']),
       forms: _strings(initial['forms']),
       decoys: json['decoys'] == true,
+      disorders: json['disorders'] != false,
     );
   }
 
@@ -634,10 +639,15 @@ class CdnNow {
 
   /// What comes with the app.
   final List<String> names;
+  final int split;
+  final int record;
   final List<String> forms;
 
   /// Whether this system can show the network another name.
   final bool decoys;
+
+  /// Whether it can send a first message's second half ahead of its first.
+  final bool disorders;
 }
 
 /// The lists WARP is looked for with, by the engine's words: those of a
@@ -691,9 +701,13 @@ class CdnServer {
     this.names = const [],
     this.clean = const [],
     this.ttl = 0,
+    this.split = 0,
+    this.record = 0,
     this.forms = const [],
     this.namesFrom = 'initial',
     this.ttlFrom = 'initial',
+    this.splitFrom = 'initial',
+    this.recordFrom = 'initial',
     this.formsFrom = 'initial',
     this.shown = '',
     this.stops = false,
@@ -703,10 +717,14 @@ class CdnServer {
         host: '${json['host'] ?? ''}',
         names: _strings(json['names']),
         clean: _strings(json['clean']),
-        ttl: json['ttl'] is num ? (json['ttl'] as num).toInt() : 0,
+        ttl: _number(json['ttl']),
+        split: _number(json['split']),
+        record: _number(json['record']),
         forms: _strings(json['forms']),
         namesFrom: '${json['names_from'] ?? 'initial'}',
         ttlFrom: '${json['ttl_from'] ?? 'initial'}',
+        splitFrom: '${json['split_from'] ?? 'initial'}',
+        recordFrom: '${json['record_from'] ?? 'initial'}',
         formsFrom: '${json['forms_from'] ?? 'initial'}',
         shown: '${json['shown'] ?? ''}',
         stops: json['stops'] == true,
@@ -726,12 +744,20 @@ class CdnServer {
   /// engine measures.
   final int ttl;
 
+  /// After how many bytes the form "split" cuts, and how many the first of
+  /// the two records has in the form "records"; 0 of an engine that has
+  /// neither.
+  final int split;
+  final int record;
+
   /// The forms used, in the order they are tried.
   final List<String> forms;
 
   /// Where each comes from: "user", "panel" (the server) or "initial".
   final String namesFrom;
   final String ttlFrom;
+  final String splitFrom;
+  final String recordFrom;
   final String formsFrom;
 
   /// The name shown next, and whether the network was lately seen to stop

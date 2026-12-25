@@ -167,7 +167,7 @@ class FakeControl implements Control {
     final own = ((settings['cdn'] as Map?) ?? const {}).cast<String, Object?>();
     final given = cdnGiven[id] ?? const <String, Object?>{};
     final server = <String, Object?>{'host': '$id.example.test', 'stops': cdnStops};
-    for (final key in ['names', 'ttl', 'forms']) {
+    for (final key in ['names', 'ttl', 'split', 'record', 'forms']) {
       final (value, from) = own[key] != null
           ? (own[key], 'user')
           : given[key] != null
@@ -181,6 +181,7 @@ class FakeControl implements Control {
     return (_copy({
       ...answer,
       'decoys': cdnDecoys,
+      'disorders': cdnDecoys,
       'servers': [server],
     }) as Map).cast<String, Object?>();
   }

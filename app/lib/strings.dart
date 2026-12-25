@@ -621,6 +621,11 @@ abstract class S {
   String get cdnTtl;
   String get cdnTtlAuto;
   String get cdnTtlBody;
+  String get cdnTwo;
+  String get cdnSplit;
+  String get cdnSplitBody;
+  String get cdnRecord;
+  String get cdnRecordBody;
   String get cdnForms;
   String get cdnFormsBody;
   String get cdnNoForm;
@@ -628,6 +633,7 @@ abstract class S {
   String get cdnStops;
   String cdnShown(String name);
   String get cdnNoDecoys;
+  String get cdnNoDisorder;
   String get cdnGiven;
 
   /// Where WARP is looked for, and what a connection to it shows
@@ -749,6 +755,9 @@ const _formsEn = {
   'ech': 'name encrypted, ECH',
   'decoy': 'behind another name',
   'oob': 'an urgent byte in the name',
+  'split': 'cut after its first bytes',
+  'disorder': 'two halves, the second first',
+  'records': 'in two TLS records',
 };
 
 const _stagesFa = {
@@ -784,6 +793,9 @@ const _formsFa = {
   'ech': 'نام رمزشده، ECH',
   'decoy': 'پشت نام دیگر',
   'oob': 'بایت فوری در نام',
+  'split': 'بریده بعد از بایت‌های اول',
+  'disorder': 'دو تکه، دومی جلوتر',
+  'records': 'در دو رکورد TLS',
 };
 
 const _countriesEn = {
@@ -1799,9 +1811,19 @@ class SEn extends S {
   @override
   String get cdnTtlBody => 'It has to pass the filter and not reach the server. A number from 1 to 64; empty: automatic.';
   @override
+  String get cdnTwo => 'Forms in two parts';
+  @override
+  String get cdnSplit => 'Cut after how many bytes (split)';
+  @override
+  String get cdnSplitBody => 'How many bytes go in the first packet: a filter that goes by it cannot tell from so few that this is TLS. A number from 1 to 4; empty: automatic.';
+  @override
+  String get cdnRecord => 'Size of the first record (records)';
+  @override
+  String get cdnRecordBody => 'How many bytes of the first message go in the first of the two TLS records. The server\'s name is never cut. A number from 1 to 64; empty: automatic.';
+  @override
   String get cdnForms => 'Forms, in the order they are tried';
   @override
-  String get cdnFormsBody => 'Behind another name, and an urgent byte, are tried only where the network stopped a connection that showed its own name.';
+  String get cdnFormsBody => 'Those that hide the server\'s name (behind another name, an urgent byte, and the three in two parts) are tried only where the network stopped a connection that showed it.';
   @override
   String get cdnNoForm => 'At least one form has to stay on.';
   @override
@@ -1812,6 +1834,8 @@ class SEn extends S {
   String cdnShown(String name) => 'Shown in its place now: \u2066$name\u2069';
   @override
   String get cdnNoDecoys => 'This system cannot send a message that only the network sees, so no other name is shown from it.';
+  @override
+  String get cdnNoDisorder => 'The form «${form('disorder')}» cannot be sent from this system; it is passed over here.';
   @override
   String get cdnGiven => 'Tried after yours.';
   @override
@@ -2869,9 +2893,19 @@ class SFa extends S {
   @override
   String get cdnTtlBody => 'باید از فیلتر بگذرد و به سرور نرسد. عددی از ۱ تا ۶۴؛ خالی: خودکار.';
   @override
+  String get cdnTwo => 'شکل‌های دوتکه‌ای';
+  @override
+  String get cdnSplit => 'برش بعد از چند بایت (split)';
+  @override
+  String get cdnSplitBody => 'بسته‌ی اول چند بایت داشته باشد: فیلتری که از روی آن تصمیم می‌گیرد، از این چند بایت نمی‌فهمد که این TLS است. عددی از ۱ تا ۴؛ خالی: خودکار.';
+  @override
+  String get cdnRecord => 'اندازه‌ی رکورد اول (records)';
+  @override
+  String get cdnRecordBody => 'چند بایت از پیام اول در رکورد اولِ TLS برود. نام سرور هیچ‌وقت بریده نمی‌شود. عددی از ۱ تا ۶۴؛ خالی: خودکار.';
+  @override
   String get cdnForms => 'شکل‌ها، به ترتیب امتحان';
   @override
-  String get cdnFormsBody => '«پشت نام دیگر» و «بایت فوری» فقط جایی امتحان می‌شوند که شبکه اتصالی را که نام خودش را نشان می‌داد قطع یا خفه کرده باشد.';
+  String get cdnFormsBody => 'شکل‌هایی که نام سرور را پنهان می‌کنند («پشت نام دیگر»، «بایت فوری» و سه شکل دوتکه‌ای) فقط جایی امتحان می‌شوند که شبکه اتصالی را که نام خودش را نشان می‌داد قطع یا خفه کرده باشد.';
   @override
   String get cdnNoForm => 'دست‌کم یک شکل باید روشن بماند.';
   @override
@@ -2882,6 +2916,8 @@ class SFa extends S {
   String cdnShown(String name) => 'نامی که حالا به‌جایش نشان داده می‌شود: \u2066$name\u2069';
   @override
   String get cdnNoDecoys => 'از این سیستم نمی‌شود پیامی فرستاد که فقط شبکه آن را ببیند؛ برای همین نام دیگری نشان داده نمی‌شود.';
+  @override
+  String get cdnNoDisorder => 'شکل «${form('disorder')}» از این سیستم فرستاده نمی‌شود؛ این‌جا از آن رد می‌شود.';
   @override
   String get cdnGiven => 'بعد از آدرس‌های خودتان امتحان می‌شوند.';
   @override
