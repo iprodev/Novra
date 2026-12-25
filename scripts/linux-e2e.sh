@@ -33,7 +33,9 @@ set -euo pipefail
 DEB=$(realpath "${1:?the .deb to test}")
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d)
-ORIGIN=198.19.80.80
+# Not of 198.18.0.0/15: an address there is one another VPN made up, which the
+# engine refuses where no site is named.
+ORIGIN=203.0.113.80
 pids=()
 systemd=false
 [ -d /run/systemd/system ] && systemd=true
