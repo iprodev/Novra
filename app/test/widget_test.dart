@@ -13,6 +13,7 @@ import 'package:novra/rules.dart';
 import 'package:novra/dns.dart';
 import 'package:novra/home.dart';
 import 'package:novra/log.dart';
+import 'package:novra/more_settings.dart';
 import 'package:novra/state.dart';
 import 'package:novra/strings.dart';
 import 'package:novra/ui.dart';
@@ -1717,6 +1718,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(state.profiles.map((p) => p.id), ['home']);
     expect(find.text('Mine'), findsNothing);
+  });
+
+  testWidgets('the page of the DNS opens, and takes one of the user\'s own', (tester) async {
+    phone(tester);
+    final (_, state) = await start(tester);
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('DNS'), 300);
+    await tester.ensureVisible(find.text('DNS'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('DNS'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TunnelDnsScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // The button is as wide as its word, with the one beside it on the screen.
+    final save = find.widgetWithText(FilledButton, 'ذخیره');
+    await tester.scrollUntilVisible(save, 200, scrollable: find.descendant(of: find.byType(TunnelDnsScreen), matching: find.byType(Scrollable)).first);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(save).width, lessThan(180));
+    expect(find.text('پیش‌فرض').hitTestable(), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'https://dns.example.test/dns-query');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(state.tunnelDns, ['https://dns.example.test/dns-query']);
+    await tester.tap(find.text('پیش‌فرض'));
+    await tester.pumpAndSettle();
+    expect(state.tunnelDns, isEmpty);
   });
 
   testWidgets('the details say where the tunnel comes out; the settings share it, and name Novra on Telegram', (tester) async {
