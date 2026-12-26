@@ -58,18 +58,36 @@ shot("app")
 tap("no server", "add a server", "choose")
 shot("servers")
 tap("scan a qr code") or (tap("add a server") and tap("scan a qr code"))
-time.sleep(3)
-shot("camera")
-print("the macro:", subprocess.run(["adb", "emu", "automation", "play", macro], capture_output=True, text=True), flush=True)
-began = time.time()
-while time.time() - began < 45:
-    n = found()
-    if int(time.time() - began) % 3 == 0: shot(f"at-{time.time() - began:04.1f}s")
-    if n:
-        print(f"READ after {time.time() - began:.1f} s of walking: {n} characters, the link has {len(link)}", flush=True)
-        time.sleep(1)
-        shot("read")
-        sys.exit(0 if n == len(link) else 1)
-print("not read; where it is:", adb("shell", "dumpsys", "activity", "top")[:200], flush=True)
-print("\n".join(adb("logcat", "-d", "-t", "60").splitlines()[-40:]))
-sys.exit(1)
+
+def scan(name):
+    """Plays the walk, and says after how long the app offers the link."""
+    time.sleep(3)
+    subprocess.run(["adb", "emu", "automation", "play", macro], capture_output=True)
+    began = time.time()
+    while time.time() - began < 50:
+        top = adb("shell", "dumpsys", "activity", "activities")
+        if not re.search(r"(ResumedActivity|mFocusedApp).*CaptureActivity", top):
+            took = time.time() - began
+            time.sleep(1.5)
+            seen = [t for t, _, _ in nodes()]
+            shot(name + "-read")
+            print(f"{name}: READ {took:.1f} s after the walk began; on the screen: {[t[:60] for t in seen][:6]}", flush=True)
+            return True
+        time.sleep(.2)
+    shot(name + "-not-read")
+    print(f"{name}: not read in 50 s", flush=True)
+    return False
+
+ok = scan("short")
+if ok:
+    # The code may be read a moment before it is all in the frame: what it says is whole or nothing.
+    [adb("shell", "input", "tap", str(x), str(y)) for t, x, y in nodes() if t.strip() == "Add"]
+    time.sleep(3)
+    shot("added")
+    print("after Add:", [t[:60] for t, _, _ in nodes()][:8], flush=True)
+print(subprocess.run(["adb", "emu", "virtualscene-image", "wall", os.path.abspath("poster-old.png")], capture_output=True, text=True), flush=True)
+subprocess.run(["adb", "emu", "automation", "play", macro.replace("Walk_to_image_room", "Reset_position")], capture_output=True)
+time.sleep(4)
+tap("add a server") and tap("scan a qr code")
+scan("old")
+sys.exit(0 if ok else 1)
