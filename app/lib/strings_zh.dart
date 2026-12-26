@@ -426,6 +426,10 @@ class SZh extends S {
   @override
   String get renewBody => "每条连接大约每半小时，或传输约 1 GB 后，会被新的连接无缝替换：持续数小时的连接更容易被审查者识别。需要 NovraServer 0.33 或更新版本。";
   @override
+  String get learnTitle => "学习各网络的限制";
+  @override
+  String get learnBody => "有些网络会在每条连接传输一定数据或持续几秒后，悄无声息地将其切断。应用会了解每个网络的这个限度，此后每条连接在达到限度之前就会被新的连接无缝替换。在不切断连接的网络上，什么都不会改变。";
+  @override
   String get checkWaysTitle => "不时检查其他线路";
   @override
   String get checkWaysBody => "连接期间，应用每 20 到 30 分钟会短暂尝试一两条其他线路（几 KB），以便在当前线路被切断时知道这里哪些可用。省电模式或流量节省程序开启时不会进行。";

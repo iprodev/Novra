@@ -455,6 +455,10 @@ class STr extends S {
   @override
   String get renewBody => "Her bağlantı yaklaşık yarım saatte bir ya da yaklaşık bir gigabayttan sonra kesintisiz olarak yenisiyle değiştirilir: saatlerce süren bir bağlantıyı sansürcü daha kolay ayırt eder. NovraServer 0.33 veya sonrası gerekir.";
   @override
+  String get learnTitle => "Her ağın sınırını öğren";
+  @override
+  String get learnBody => "Bazı ağlar her bağlantıyı belli bir miktar veriden ya da birkaç saniyeden sonra sessizce keser. Uygulama bu sınırı her ağ için öğrenir ve bundan sonra her bağlantıyı sınıra varmadan, kesintisiz olarak yenisiyle değiştirir. Hiçbir şeyin kesilmediği yerde hiçbir şey değişmez.";
+  @override
   String get checkWaysTitle => "Diğer yolları ara sıra dene";
   @override
   String get checkWaysBody => "Bağlıyken uygulama her 20–30 dakikada bir diğer yollarından bir ikisini kısa bir an dener (birkaç kilobayt); böylece kullanılan yol kesilirse burada hangilerinin çalıştığını bilir. Pil tasarrufu veya Veri Tasarrufu açıkken denemez.";
