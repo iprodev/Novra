@@ -257,6 +257,8 @@ abstract class S {
   String get lanesBody;
   String get renewTitle;
   String get renewBody;
+  String get learnTitle;
+  String get learnBody;
   String get checkWaysTitle;
   String get checkWaysBody;
   String get phoneBrowserTitle;
@@ -1219,6 +1221,10 @@ class SEn extends S {
   String get renewTitle => "Renew connections";
   @override
   String get renewBody => "Each connection is replaced by a new one every half hour or so, or after about a gigabyte, without a break: one that lasts for hours is easier for a censor to single out. Needs NovraServer 0.33 or later.";
+  @override
+  String get learnTitle => "Learn each network's limit";
+  @override
+  String get learnBody => "Some networks cut every connection off without a word after so much data or so many seconds. The app learns how much that is on each network, and from then on replaces each connection with a new one before it gets there, without a break. Where nothing is cut off, nothing changes.";
   @override
   String get checkWaysTitle => "Check the other ways now and then";
   @override
@@ -2283,6 +2289,10 @@ class SFa extends S {
   String get renewTitle => "تازه کردن اتصال‌ها";
   @override
   String get renewBody => "هر اتصال حدود هر نیم ساعت، یا بعد از حدود یک گیگابایت، بی‌وقفه با اتصالی تازه عوض می‌شود: اتصالی که ساعت‌ها بماند را سانسورچی راحت‌تر تشخیص می‌دهد. سرور نورا ۰٫۳۳ یا تازه‌تر لازم است.";
+  @override
+  String get learnTitle => "یاد گرفتن حد هر شبکه";
+  @override
+  String get learnBody => "بعضی شبکه‌ها هر اتصال را بعد از مقداری داده یا چند ثانیه بی‌صدا قطع می‌کنند. برنامه این حد را برای هر شبکه یاد می‌گیرد و از آن به بعد هر اتصال پیش از رسیدن به آن، بی‌وقفه با اتصالی تازه عوض می‌شود. جایی که چیزی قطع نمی‌شود، هیچ چیز عوض نمی‌شود.";
   @override
   String get checkWaysTitle => "هر از گاهی راه‌های دیگر را امتحان کن";
   @override

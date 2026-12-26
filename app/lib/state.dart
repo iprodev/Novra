@@ -794,6 +794,10 @@ class AppState extends ChangeNotifier {
   /// engine's default), or kept.
   bool get waysRenew => (settings['ways'] as Map?)?['renew'] != 'off';
 
+  /// Whether how much each network lets a connection carry before it stops it is
+  /// learned, for the next to be made before that (the engine's default).
+  bool get waysLearn => (settings['ways'] as Map?)?['learn'] != 'off';
+
   /// Whether the WebRTC ways open their channels with the phone's own
   /// browser, on Android (the engine's default).
   bool get waysBrowser => (settings['ways'] as Map?)?['browser'] != 'off';
@@ -812,17 +816,22 @@ class AppState extends ChangeNotifier {
   /// Sets whether the ways' connections are renewed now and then.
   Future<void> setRenew(bool renew) => _setWays(renew: renew);
 
+  /// Sets whether how much each network lets a connection carry is learned, at
+  /// once. What the user chose is said, on too: it is theirs, whatever a server says.
+  Future<void> setLearn(bool learn) => _setWays(learn: learn ? 'auto' : 'off');
+
   /// Sets whether the WebRTC ways use the phone's own browser.
   Future<void> setBrowser(bool browser) => _setWays(browser: browser);
 
   /// Sets whether the other ways are tried now and then.
   Future<void> setCheck(bool check) => _setWays(check: check);
 
-  Future<void> _setWays({String? mode, int? most, int? lanes, bool? renew, bool? browser, bool? check}) async {
+  Future<void> _setWays({String? mode, int? most, int? lanes, bool? renew, String? learn, bool? browser, bool? check}) async {
     mode ??= waysMode;
     most ??= waysMost;
     lanes ??= waysLanes;
     renew ??= waysRenew;
+    final learned = learn ?? (settings['ways'] as Map?)?['learn'];
     browser ??= waysBrowser;
     check ??= waysCheck;
     final ways = <String, Object?>{};
@@ -830,6 +839,7 @@ class AppState extends ChangeNotifier {
     if (mode != 'one' && most > 2) ways['most'] = most.clamp(2, 4);
     if (lanes != 2) ways['lanes'] = lanes.clamp(1, 4);
     if (!renew) ways['renew'] = 'off';
+    if (learned == 'auto' || learned == 'off') ways['learn'] = learned;
     if (!browser) ways['browser'] = 'off';
     if (!check) ways['check'] = 'off';
     if (ways.isEmpty) {

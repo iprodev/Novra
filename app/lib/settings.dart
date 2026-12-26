@@ -253,6 +253,13 @@ class WaysScreen extends StatelessWidget {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
+              title: Text(s.learnTitle, style: theme.textTheme.titleMedium),
+              subtitle: Padding(padding: const EdgeInsets.only(top: 6), child: Text(s.learnBody, style: theme.textTheme.bodySmall)),
+              value: state.waysLearn,
+              onChanged: state.setLearn,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
               title: Text(s.checkWaysTitle, style: theme.textTheme.titleMedium),
               subtitle: Padding(padding: const EdgeInsets.only(top: 6), child: Text(s.checkWaysBody, style: theme.textTheme.bodySmall)),
               value: state.waysCheck,
