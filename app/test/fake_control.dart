@@ -39,6 +39,10 @@ class FakeControl implements Control {
   /// by its address.
   final resolverChanges = <String, Map<String, Object?>>{};
 
+  /// What engine.resolvers says of the profile's server, asked itself; null
+  /// where it is not.
+  Map<String, Object?>? itself;
+
   /// What the last scan.start was asked with.
   Map<String, Object?>? scanAsked;
 
@@ -432,6 +436,12 @@ class FakeControl implements Control {
             r['off'] = true;
             r['alive'] = false;
           }
+        }
+        if (itself != null) {
+          answer['resolvers'] = [
+            {'chain': 0, 'address': '', 'itself': true, ...itself!},
+            ...(answer['resolvers'] as List),
+          ];
         }
         return answer;
       case 'engine.faster':

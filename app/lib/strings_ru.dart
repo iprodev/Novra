@@ -537,6 +537,16 @@ class SRu extends S {
   @override
   String get dnsResting => 'Не отвечает; на время отложен';
   @override
+  String get dnsItself => 'Сам сервер';
+  @override
+  String dnsItselfLine(String over, int rttMs, int sharePct) => [
+        if (over.isNotEmpty) over.toUpperCase(),
+        if (rttMs > 0) millis(rttMs),
+        '${percent(sharePct)} запросов',
+      ].join(' · ');
+  @override
+  String get dnsItselfSilent => 'Не отвечает в этой сети; время от времени спрашивается снова';
+  @override
   String get dnsLastOne => 'Хотя бы один резолвер должен остаться в работе.';
   @override
   String percent(int n) => '${number('$n')} %';

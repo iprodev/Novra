@@ -83,6 +83,36 @@ class AppState extends ChangeNotifier {
   bool loaded = false;
   StreamSubscription<Map<String, Object?>>? _events;
 
+  /// The newer version of the app that the home page tells of, and where to get it;
+  /// null where there is none, or the user closed what was told of it.
+  ({String version, String url})? get news {
+    final n = _news;
+    if (n == null || status.state != EngineState.connected || n.version == _newsClosed) return null;
+    return newer(n.version, appVersion) ? n : null;
+  }
+
+  ({String version, String url})? _news;
+  String _newsClosed = '';
+  DateTime? _newsAsked;
+  DateTime? _newsNot;
+  bool _newsAsking = false;
+  Timer? _newsTimer;
+
+  /// How often the newest version of the app is asked for: once a day, while a
+  /// connection is on the screen, and not in its first seconds, which are the
+  /// user's. What gets no answer is asked again after an hour at the soonest,
+  /// and nothing is said of it.
+  static const newsEvery = Duration(days: 1);
+  static const newsAgain = Duration(hours: 1);
+  static const newsAfter = Duration(seconds: 3);
+  static const _newsVersionPref = 'news.version';
+  static const _newsUrlPref = 'news.url';
+  static const _newsAskedPref = 'news.asked';
+  static const _newsClosedPref = 'news.closed';
+
+  /// The time, for the tests to set.
+  DateTime Function() clock = DateTime.now;
+
   /// How often the engine is asked what it has carried, while a connection
   /// is on the screen. The engine tells of its state when the state
   /// changes; the counts change without it, so they have to be asked for.
@@ -128,12 +158,14 @@ class AppState extends ChangeNotifier {
     appsMode = AppsMode.parse(await control.pref(_appsMode));
     appsChosen = _chosenOf(await control.pref(_appsList));
     await _loadServerPrefs();
+    await _loadNews();
     await refresh();
     await _settleRouting();
     await _settleMode();
     pendingLink = await control.initialLink();
     appVersion = await control.appVersion();
     loaded = true;
+    _count();
     notifyListeners();
     if (updateOnOpen) unawaited(updateSubscriptions().catchError((Object _) => 0));
   }
@@ -180,6 +212,57 @@ class AppState extends ChangeNotifier {
     } else {
       _counting ??= Timer.periodic(countsEvery, (_) => _askCounts());
     }
+    _newsTimer?.cancel();
+    _newsTimer = wanted && loaded ? Timer(_newsIn(), _askNews) : null;
+  }
+
+  /// How long until the newest version is to be asked for.
+  Duration _newsIn() {
+    final now = clock();
+    var at = (status.since ?? now).add(newsAfter);
+    // A day not over yet; of one that is to come, the clock was put back since.
+    if (_newsAsked case final asked? when !asked.isAfter(now) && asked.add(newsEvery).isAfter(at)) at = asked.add(newsEvery);
+    if (_newsNot case final not? when not.isAfter(at)) at = not;
+    return at.isAfter(now) ? at.difference(now) : Duration.zero;
+  }
+
+  Future<void> _loadNews() async {
+    final version = await control.pref(_newsVersionPref) ?? '';
+    final url = await control.pref(_newsUrlPref) ?? '';
+    if (version.isNotEmpty && url.isNotEmpty) _news = (version: version, url: url);
+    _newsClosed = await control.pref(_newsClosedPref) ?? '';
+    final asked = int.tryParse(await control.pref(_newsAskedPref) ?? '');
+    if (asked != null) _newsAsked = DateTime.fromMillisecondsSinceEpoch(asked);
+  }
+
+  Future<void> _askNews() async {
+    if (_newsAsking || !_shown || status.state != EngineState.connected) return;
+    _newsAsking = true;
+    _newsNot = clock().add(newsAgain);
+    try {
+      final found = await newerApp();
+      _news = found;
+      _newsAsked = clock();
+      notifyListeners();
+      await control.setPref(_newsVersionPref, found?.version ?? '');
+      await control.setPref(_newsUrlPref, found?.url ?? '');
+      await control.setPref(_newsAskedPref, '${_newsAsked!.millisecondsSinceEpoch}');
+    } catch (_) {
+      // No answer: nothing is said, and it is asked again later.
+    } finally {
+      _newsAsking = false;
+      _count();
+    }
+  }
+
+  /// Closes what the home page tells of a newer version: it is not told of that one
+  /// again.
+  Future<void> closeNews() async {
+    final n = _news;
+    if (n == null) return;
+    _newsClosed = n.version;
+    notifyListeners();
+    await control.setPref(_newsClosedPref, n.version);
   }
 
   Future<void> _askCounts() async {
@@ -1360,6 +1443,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _counting?.cancel();
+    _newsTimer?.cancel();
     _events?.cancel();
     super.dispose();
   }

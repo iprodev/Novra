@@ -986,6 +986,8 @@ class ResolverHealth {
     this.service = '',
     this.banned = false,
     this.bannedUntil = 0,
+    this.itself = false,
+    this.over = '',
   });
 
   factory ResolverHealth.fromJson(Map<String, Object?> json) => ResolverHealth(
@@ -1001,7 +1003,14 @@ class ResolverHealth {
         service: '${json['service'] ?? ''}',
         banned: json['banned'] == true,
         bannedUntil: _int(json['banned_until']),
+        itself: json['itself'] == true,
+        over: '${json['over'] ?? ''}',
       );
+
+  /// That it is no resolver but the profile's server, asked itself on port
+  /// 53, whose address is not said: over what it answers, udp or tcp.
+  final bool itself;
+  final String over;
 
   /// The service it belongs to: google, cloudflare, quad9, local (the
   /// network's own) or its address; its resolvers share one budget.

@@ -12,7 +12,8 @@ import 'strings.dart';
 /// The settings of every profile that runs over DNS: the user's own
 /// resolvers, beside each profile's or instead of them, the type of record
 /// answers come in, the resolvers left out; and, while connected over DNS,
-/// how each resolver fares, where one can be left out or let back in.
+/// how each resolver fares, where one can be left out or let back in, and
+/// the profile's server, where it is asked itself beside them.
 class DnsScreen extends StatefulWidget {
   const DnsScreen({super.key, required this.state});
 
@@ -87,7 +88,7 @@ class _DnsScreenState extends State<DnsScreen> {
       await _set(off: [for (final o in off) if (!_same(o, r.address)) o]);
       return;
     }
-    final inUse = _health.where((h) => h.chain == r.chain && !h.off).length;
+    final inUse = _health.where((h) => h.chain == r.chain && !h.off && !h.itself).length;
     if (inUse <= 1) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(S.of(context).dnsLastOne)));
       return;
@@ -203,7 +204,22 @@ class _DnsScreenState extends State<DnsScreen> {
                 heading(s.dnsHealth),
                 if (!connected || _health.isEmpty) note(s.dnsHealthNone),
                 if (connected)
-                  for (final r in _health)
+                  for (final r in _health.where((r) => r.itself))
+                    ListTile(
+                      key: ValueKey('health ${r.chain} itself'),
+                      contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 0, 16, 0),
+                      leading: Icon(
+                        r.alive ? Icons.check_circle_outline : Icons.pause_circle_outline,
+                        color: r.alive ? theme.colorScheme.primary : theme.colorScheme.outline,
+                      ),
+                      title: Text(s.dnsItself),
+                      subtitle: Text(
+                        r.alive ? s.dnsItselfLine(r.over, r.rttMs, (r.share * 100).round()) : s.dnsItselfSilent,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                if (connected)
+                  for (final r in _health.where((r) => !r.itself))
                     SwitchListTile(
                       key: ValueKey('health ${r.chain} ${r.address}'),
                       contentPadding: const EdgeInsetsDirectional.fromSTEB(24, 0, 16, 0),

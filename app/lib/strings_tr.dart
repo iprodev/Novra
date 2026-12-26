@@ -526,6 +526,16 @@ class STr extends S {
   @override
   String get dnsResting => 'Yanıt vermiyor; bir süre kenara alındı';
   @override
+  String get dnsItself => 'Sunucunun kendisi';
+  @override
+  String dnsItselfLine(String over, int rttMs, int sharePct) => [
+        if (over.isNotEmpty) over.toUpperCase(),
+        if (rttMs > 0) millis(rttMs),
+        'sorgu payı ${percent(sharePct)}',
+      ].join(' · ');
+  @override
+  String get dnsItselfSilent => 'Bu ağda yanıt vermiyor; arada bir yeniden sorulur';
+  @override
   String get dnsLastOne => 'En az bir çözümleyici kullanımda kalmalı.';
   @override
   String percent(int n) => '%${number('$n')}';

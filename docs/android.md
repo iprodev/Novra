@@ -291,6 +291,13 @@ the app's newest release (`releases.latest`), through the tunnel while
 connected, where GitHub may be out of reach otherwise; when it is newer,
 "Get it" opens the APK for the phone's processor in the browser.
 
+The app asks by itself too, once a day, while it is on the screen and connected,
+three seconds after connecting at the soonest. A newer version is told of on the home
+page, for as long as there is a connection to get it through, in one line with "Get it"
+and a cross: closed, that version is told of no more, and the next one is. Where no
+answer comes nothing is said, and it is asked again an hour later at the soonest. The
+computers' app does the same.
+
 ## How fast it is, and a faster way
 
 Connected, the details offer "Speed test": it says first that it
@@ -364,9 +371,9 @@ allocates as Chrome's does.
 They are the engine's own. Until app v0.73.0 some were made
 with Chrome's network stack, built into the app (Cronet), which gives nobody its
 sockets: what the ways through a CDN send ahead of their first message, or in it
-(*How CDN/TLS ways begin*, above), and STUN ahead of HTTP/3, need them. The app calls
-XHTTP ways by what they speak: HTTP/2 (with the form of its handshake), HTTP/3
-(begun as a call is, or not), and HTTP for the one without TLS.
+(*How CDN/TLS ways begin*, above), and what goes ahead of HTTP/3, need them. The app
+calls XHTTP ways by what they speak: HTTP/2 (with the form of its handshake), HTTP/3
+(with a STUN request first, a DNS query, or neither), and HTTP for the one without TLS.
 
 ## What the app keeps, and where
 
