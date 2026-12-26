@@ -1259,6 +1259,56 @@ void main() {
     expect(state.waysLearn, isTrue);
   });
 
+  testWidgets('the home page says that the phone took the VPN, and opens its settings, until the next connection', (tester) async {
+    final (control, state) = await start(tester);
+    const other = 'یک VPN دیگر جای نورا را گرفت. آن را ببند و دوباره وصل شو.';
+    const off = 'VPN نورا در گوشی خاموش شد.';
+    void says(String? text) {
+      expect(find.text(other), text == other ? findsOneWidget : findsNothing);
+      expect(find.text(off), text == off ? findsOneWidget : findsNothing);
+      expect(find.text('تنظیمات VPN گوشی'), text == null ? findsNothing : findsOneWidget);
+    }
+
+    control.setState('connected', chain: 'relay > cdn:whole > direct');
+    await tester.pumpAndSettle();
+    says(null);
+    // Disconnected by the user, with the app's button: nothing is said.
+    control.setState('idle');
+    await tester.pumpAndSettle();
+    says(null);
+    // Taken by the phone; and another VPN is up a moment later.
+    control.emit({'taken': 'off'});
+    await tester.pumpAndSettle();
+    says(off);
+    control.emit({'taken': 'other'});
+    await tester.pumpAndSettle();
+    says(other);
+    await tester.tap(find.text('تنظیمات VPN گوشی'));
+    await tester.pumpAndSettle();
+    expect(control.vpnSettingsOpened, isTrue);
+    // It is still so while the engine is asked again.
+    await state.refresh();
+    await tester.pumpAndSettle();
+    says(other);
+    // Connecting again, it is over, and does not come back.
+    control.emit({'taken': ''});
+    control.setState('connecting');
+    await tester.pump();
+    says(null);
+    control.setState('idle');
+    await tester.pumpAndSettle();
+    says(null);
+  });
+
+  testWidgets('taken with no screen open, it is said once the app is opened, and is looked at again as it is come back to', (tester) async {
+    final (control, state) = await start(tester, before: (control) => control.taken = 'off');
+    expect(find.text('VPN نورا در گوشی خاموش شد.'), findsOneWidget);
+    control.taken = 'other';
+    state.shown(true);
+    await tester.pumpAndSettle();
+    expect(find.text('یک VPN دیگر جای نورا را گرفت. آن را ببند و دوباره وصل شو.'), findsOneWidget);
+  });
+
   testWidgets('connection reports are on at first, and turned off and on again', (tester) async {
     final (control, state) = await start(tester);
     await tester.tap(find.text('تنظیمات'));

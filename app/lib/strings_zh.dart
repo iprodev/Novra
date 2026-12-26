@@ -964,6 +964,13 @@ class SZh extends S {
 
 
   @override
+  String get vpnTakenOther => '另一个 VPN 占用了 Novra 的位置。请关闭它，然后重新连接。';
+  @override
+  String get vpnTakenOff => 'Novra 的 VPN 已在手机上关闭。';
+  @override
+  String get phoneVpnSettings => '手机的 VPN 设置';
+
+  @override
   String get steadyMoved => '此服务器的部分线路在此网络上连接几秒后即被切断；连接已由另一条线路承载。';
   @override
   String get steadyNot => '此服务器的线路在此网络上无法保持：每条连接几秒后即被切断。网络可能在干扰服务器的地址。';

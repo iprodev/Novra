@@ -95,7 +95,7 @@ class MainActivity : FlutterActivity() {
             }
             "connect" -> connect(call.argument<String>("profile") ?: "", call.argument<Int>("way") ?: -1, result)
             "disconnect" -> inBackground(result) {
-                Engine.call(applicationContext, "engine.disconnect")
+                Engine.disconnect(applicationContext, NovraVpnService.BY_APP)
                 null
             }
             "pref.get" -> result.success(prefs().getString(call.argument<String>("key"), null))
@@ -132,6 +132,7 @@ class MainActivity : FlutterActivity() {
                     result.error("api", e.message, null)
                 }
             }
+            "vpn.taken" -> result.success(Taken.look(applicationContext))
             else -> result.notImplemented()
         }
     }

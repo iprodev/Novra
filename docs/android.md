@@ -65,6 +65,17 @@ The profile that is connected when nobody says which — by the tile, or by
 Android itself for an always-on VPN — is the one chosen in the app, kept in
 the settings as `connect_on_start`.
 
+Android has one VPN at a time, and takes it from Novra when another app asks
+for it, or when it is turned off in the phone's settings (`onRevoke`). Novra
+then disconnects and does not connect again by itself: two apps would take it
+from each other without end. Until the next connection the home page says under
+the button what happened (`Taken.kt`): that another VPN has Novra's place, where
+one is up, then or later (`TRANSPORT_VPN`; whose it is Android does not say),
+else that Novra's VPN was turned off; with a button that opens the phone's VPN
+settings. And each time it is disconnected the engine's log has a line that says
+by whom: the app's button, the notification, the quick settings tile or the
+phone (`by` of `engine.disconnect`).
+
 ## QR codes, and resolvers
 
 A profile can be shown as a QR code, made in the app from its link
@@ -441,14 +452,16 @@ go on if it is not the one of the core in `go.mod`, and
 connects as the system starts an always-on VPN, checks
 what the phone's applications get (through the tunnel, refused by a rule,
 a name looked up through the tunnel), that the screen finds the engine,
-that disconnecting gives the phone its traffic back, and that the tile in
-the quick settings connects and disconnects. The `android` workflow runs it
+that disconnecting gives the phone its traffic back, that the tile in
+the quick settings connects and disconnects, and what the log and the screen
+say once Novra was disconnected from the app, the notification, the tile, the
+phone's settings, or by another VPN (`scripts/other-vpn`). The `android` workflow runs it
 for every pull request, on Android 14, and what it ran is what a release
 carries.
 
 That emulator is where the app has run so far. The question Android asks
-before an app may be a VPN is answered ahead of time there, and the screens
-are started but not touched: the screens' own tests are the ones without a
+before an app may be a VPN is answered ahead of time there, and of the screens
+little but the button is touched: the screens' own tests are the ones without a
 phone. Other versions of Android, and real phones, are still to be heard
 from.
 

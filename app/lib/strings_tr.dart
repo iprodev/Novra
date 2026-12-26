@@ -997,6 +997,13 @@ class STr extends S {
 
 
   @override
+  String get vpnTakenOther => 'Novra’nın yerini başka bir VPN aldı. Onu kapat ve yeniden bağlan.';
+  @override
+  String get vpnTakenOff => 'Novra’nın VPN’i telefonda kapatıldı.';
+  @override
+  String get phoneVpnSettings => 'Telefonun VPN ayarları';
+
+  @override
   String get steadyMoved => 'Bu sunucunun bazı yolları bu ağda bağlandıktan birkaç saniye sonra kesiliyor; bağlantıyı başka bir yol taşıyor.';
   @override
   String get steadyNot => 'Bu sunucunun yolları bu ağda tutunmuyor: her biri bağlandıktan birkaç saniye sonra kesiliyor. Ağ, sunucunun adresini engelliyor olabilir.';

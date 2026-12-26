@@ -88,6 +88,9 @@ class FakeControl implements Control {
   List<String> phoneAddresses = const ['192.168.43.1 wlan0'];
   bool vpnSettingsOpened = false;
 
+  /// What the phone did with the VPN: "other", "off", or "" for nothing.
+  String taken = '';
+
   /// What engine.faster answers, and what the speed test waits for
   /// before it answers, if anything.
   Map<String, Object?> fasterAnswer = {
@@ -596,6 +599,9 @@ class FakeControl implements Control {
 
   @override
   Future<void> openVpnSettings() async => vpnSettingsOpened = true;
+
+  @override
+  Future<String> vpnTaken() async => taken;
 
   int enginesInstalled = 0;
 

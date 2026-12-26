@@ -54,6 +54,11 @@ object Engine : Host {
     fun call(context: Context, method: String, params: String = ""): String =
         start(context).call(method, params)
 
+    /** Disconnects, and has the engine's log say who asked for it, where that is known. */
+    fun disconnect(context: Context, by: String?) {
+        call(context, "engine.disconnect", if (by == null) "" else JSONObject().put("by", by).toString())
+    }
+
     /** The engine's state, as the control API names it; "idle" if it cannot be asked. */
     fun state(context: Context): String = try {
         JSONObject(call(context, "engine.status")).optString("state", "idle")

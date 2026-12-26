@@ -68,6 +68,8 @@ class _Recorded implements Control {
   Future<List<String>> addresses() async => const [];
   @override
   Future<void> openVpnSettings() async {}
+  @override
+  Future<String> vpnTaken() async => '';
 
   @override
   Future<void> installEngine() async {}

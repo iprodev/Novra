@@ -1017,6 +1017,13 @@ class SRu extends S {
 
 
   @override
+  String get vpnTakenOther => 'Место Novra заняла другая VPN. Закройте её и подключитесь снова.';
+  @override
+  String get vpnTakenOff => 'VPN Novra отключена на телефоне.';
+  @override
+  String get phoneVpnSettings => 'Настройки VPN телефона';
+
+  @override
   String get steadyMoved => 'Часть путей к этому серверу в этой сети обрывается через несколько секунд после подключения; соединение держит другой путь.';
   @override
   String get steadyNot => 'Пути к этому серверу в этой сети не держатся: каждый обрывается через несколько секунд после подключения. Возможно, сеть блокирует адрес сервера.';

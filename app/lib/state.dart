@@ -64,6 +64,10 @@ class AppState extends ChangeNotifier {
   /// "no_qr" or "not_novra".
   String? sharedNotice;
 
+  /// That the phone took the VPN from Novra, until it connects again: "other"
+  /// where another VPN has its place, "off" where none does; "" otherwise.
+  String vpnTaken = '';
+
   /// The search for resolvers under way, or the last one, as the engine
   /// tells of it.
   ResolverSearch? search;
@@ -164,6 +168,7 @@ class AppState extends ChangeNotifier {
     await _settleMode();
     pendingLink = await control.initialLink();
     appVersion = await control.appVersion();
+    vpnTaken = await control.vpnTaken();
     loaded = true;
     _count();
     notifyListeners();
@@ -200,6 +205,19 @@ class AppState extends ChangeNotifier {
     _shown = yes;
     _count();
     if (yes) _askCounts();
+    if (yes && vpnTaken.isNotEmpty) unawaited(_askTaken());
+  }
+
+  /// Another VPN may have come up since.
+  Future<void> _askTaken() async {
+    try {
+      final now = await control.vpnTaken();
+      if (now == vpnTaken) return;
+      vpnTaken = now;
+      notifyListeners();
+    } on ControlError {
+      // It stays as it was told.
+    }
   }
 
   /// Starts or stops asking for the counts, as the state and the screen
@@ -290,6 +308,7 @@ class AppState extends ChangeNotifier {
     final scanJson = event['scan'];
     final cdnJson = event['cdn_scan'];
     final shared = event['shared'];
+    final taken = event['taken'];
     if (engine == 'gone') {
       // With its engine gone, nothing is connected.
       unreachable = '${event['error'] ?? ''}';
@@ -312,6 +331,9 @@ class AppState extends ChangeNotifier {
       pendingLink = link;
     } else if (shared is String) {
       sharedNotice = shared;
+    } else if (taken is String) {
+      if (taken.isNotEmpty) debugPrint('novra: the phone took the VPN, $taken');
+      vpnTaken = taken;
     } else if (cdnJson is Map) {
       cdnSearch = CdnSearch.fromJson(cdnJson.cast<String, Object?>());
       // What carried the way is now first among the user's addresses:

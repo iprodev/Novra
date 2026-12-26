@@ -36,6 +36,13 @@ class NovraVpnService : VpnService() {
         const val ACTION_DISCONNECT = "app.iprodev.novra.DISCONNECT"
         const val EXTRA_PROFILE = "profile"
         const val EXTRA_WAY = "way"
+
+        /** Who asked to disconnect, as the engine's log is to say it ("engine.disconnect"). */
+        const val EXTRA_BY = "by"
+        const val BY_APP = "app"
+        const val BY_NOTIFICATION = "notification"
+        const val BY_TILE = "tile"
+        const val BY_PHONE = "phone"
         private const val TAG = "Novra"
         private const val CHANNEL = "connection"
         private const val NOTIFICATION = 1
@@ -109,9 +116,11 @@ class NovraVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_DISCONNECT) {
-            worker.execute { disconnect() }
+            val by = intent.getStringExtra(EXTRA_BY)
+            worker.execute { disconnect(by) }
             return START_NOT_STICKY
         }
+        Taken.over(this)
         // Asked by the app, with a profile; or started by the system, which
         // does that for an always-on VPN and says nothing about profiles.
         foreground(getString(R.string.state_connecting))
@@ -144,18 +153,23 @@ class NovraVpnService : VpnService() {
         }
     }
 
-    private fun disconnect() {
+    private fun disconnect(by: String?) {
         try {
-            Engine.call(this, "engine.disconnect")
+            Engine.disconnect(this, by)
         } catch (e: Exception) {
             Log.w(TAG, "disconnecting: ${e.message}")
         }
         finish()
     }
 
-    /** The user took the VPN away in the system's settings, or another VPN took its place. */
+    /**
+     * The user took the VPN away in the system's settings, or another VPN
+     * took its place: the screen says which ([Taken]), and Novra stays
+     * disconnected until it is asked to connect.
+     */
     override fun onRevoke() {
-        worker.execute { disconnect() }
+        Taken.now(this)
+        worker.execute { disconnect(BY_PHONE) }
     }
 
     private fun busy(state: String) = state != "idle" && state != "failed"
@@ -267,7 +281,7 @@ class NovraVpnService : VpnService() {
             Notification.Builder(this)
         }
         val stop = PendingIntent.getService(
-            this, 1, Intent(this, NovraVpnService::class.java).setAction(ACTION_DISCONNECT),
+            this, 1, Intent(this, NovraVpnService::class.java).setAction(ACTION_DISCONNECT).putExtra(EXTRA_BY, BY_NOTIFICATION),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         @Suppress("DEPRECATION")
