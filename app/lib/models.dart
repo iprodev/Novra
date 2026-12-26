@@ -38,6 +38,7 @@ class EngineStatus {
     this.refusal = '',
     this.steadiness = '',
     this.stalled = false,
+    this.learnOff = false,
     this.account,
     this.since,
   });
@@ -61,6 +62,7 @@ class EngineStatus {
         refusal: '${json['refusal'] ?? ''}',
         steadiness: '${json['steadiness'] ?? ''}',
         stalled: json['stalled'] == true,
+        learnOff: json['learn_off'] == true,
         account: json['account'] is Map ? Account.fromJson((json['account'] as Map).cast<String, Object?>()) : null,
         since: DateTime.tryParse('${json['since'] ?? ''}'),
       );
@@ -100,6 +102,10 @@ class EngineStatus {
   /// asked through it: the engine is making another in its place.
   final bool stalled;
 
+  /// Whether the owner of the server connected to has it that how much a
+  /// network lets a connection carry is not learned, for those who set nothing.
+  final bool learnOff;
+
   /// Whether the device is connected, and what is asked is answered.
   bool get carries => state == EngineState.connected && !stalled;
 
@@ -128,6 +134,7 @@ class EngineStatus {
         refusal: refusal,
         steadiness: steadiness,
         stalled: stalled,
+        learnOff: learnOff,
         account: account,
         since: since,
       );

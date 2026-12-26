@@ -254,7 +254,8 @@ so that a page does not wait behind a download on the same connection; and
 "Renew connections" (on unless turned off; `ways.renew`): each connection
 replaced by a new one every 20 to 40 minutes, or after 0.5 to 1.5 GB,
 without a break, where the server is NovraServer 0.33 or later; and "Learn
-each network's limit" (on unless turned off; `ways.learn`): where a network
+each network's limit" (on unless turned off, here or, where it was not touched
+here, by the server's owner in NovraPanel; `ways.learn`): where a network
 stops each connection after so much, the next is made before that. The look
 is light by day and the night's blue by night, as the phone is set.
 

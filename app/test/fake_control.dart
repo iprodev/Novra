@@ -130,6 +130,7 @@ class FakeControl implements Control {
       String refusal = '',
       String steadiness = '',
       bool stalled = false,
+      bool learnOff = false,
       Map<String, Object?>? account}) {
     status = {...status, 'state': state, 'chain': chain, 'error': error, 'trying': trying, 'refusal': refusal};
     if (steadiness.isNotEmpty) {
@@ -141,6 +142,11 @@ class FakeControl implements Control {
       status['stalled'] = true;
     } else {
       status.remove('stalled');
+    }
+    if (learnOff) {
+      status['learn_off'] = true;
+    } else {
+      status.remove('learn_off');
     }
     if (state == 'connected') {
       status['since'] = DateTime.now().subtract(upFor).toIso8601String();

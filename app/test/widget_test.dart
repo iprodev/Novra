@@ -1233,6 +1233,32 @@ void main() {
     expect(state.waysLearn, isTrue);
   });
 
+  testWidgets('where the owner of the server has it off the key shows it, until the user sets it', (tester) async {
+    final (control, state) = await start(tester);
+    await tester.tap(find.text('تنظیمات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('راه‌ها به سرور نورا'));
+    await tester.pumpAndSettle();
+    final learn = find.widgetWithText(SwitchListTile, 'یاد گرفتن حد هر شبکه');
+    await tester.scrollUntilVisible(learn, 300, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    control.setState('connected', chain: 'relay > cdn:whole > direct', learnOff: true);
+    await tester.pumpAndSettle();
+    expect(state.waysLearn, isFalse);
+    expect(tester.widget<SwitchListTile>(learn).value, isFalse);
+    // What else is set there does not say it is the user's word.
+    await tester.tap(find.widgetWithText(SwitchListTile, 'تازه کردن اتصال‌ها'));
+    await tester.pumpAndSettle();
+    expect(control.settings['ways'], {'renew': 'off'});
+    await tester.tap(learn);
+    await tester.pumpAndSettle();
+    expect(control.settings['ways'], {'renew': 'off', 'learn': 'auto'});
+    expect(tester.widget<SwitchListTile>(learn).value, isTrue);
+    control.setState('connected', chain: 'relay > cdn:whole > direct');
+    await tester.pumpAndSettle();
+    expect(state.waysLearn, isTrue);
+  });
+
   testWidgets('connection reports are on at first, and turned off and on again', (tester) async {
     final (control, state) = await start(tester);
     await tester.tap(find.text('تنظیمات'));

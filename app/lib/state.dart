@@ -795,8 +795,13 @@ class AppState extends ChangeNotifier {
   bool get waysRenew => (settings['ways'] as Map?)?['renew'] != 'off';
 
   /// Whether how much each network lets a connection carry before it stops it is
-  /// learned, for the next to be made before that (the engine's default).
-  bool get waysLearn => (settings['ways'] as Map?)?['learn'] != 'off';
+  /// learned, for the next to be made before that: as the user set it; else as the
+  /// owner of the server connected to has it, or on (the engine's default).
+  bool get waysLearn => switch ((settings['ways'] as Map?)?['learn']) {
+        'off' => false,
+        'auto' => true,
+        _ => !status.learnOff,
+      };
 
   /// Whether the WebRTC ways open their channels with the phone's own
   /// browser, on Android (the engine's default).
