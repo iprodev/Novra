@@ -21,8 +21,8 @@
 #   - disconnects, and checks that the phone's traffic is its own again;
 #   - connects and disconnects once more from the tile in the quick
 #     settings;
-#   - shares a picture of the profile's QR code with the app, which reads
-#     it and offers the link;
+#   - shares pictures of QR codes with the app, the profile's and a short
+#     link's, which reads them and offers the links;
 #   - lets only the shell's apps through the tunnel, then all but them,
 #     as the screen of the apps chooses, and checks that the shell's
 #     traffic goes in, then around;
@@ -191,20 +191,26 @@ say "a picture of a QR code shared with the app"
 # profile of the link in it is offered to be added (the app logs the
 # link's length, never the link).
 command -v qrencode > /dev/null || sudo apt-get install -y -qq qrencode > /dev/null
-qrencode -l L -s 6 -m 4 -o "$WORK/qr.png" "$link"
 adb shell "mkdir -p /data/data/$PKG/cache"
-adb push "$WORK/qr.png" "/data/data/$PKG/cache/qr.png" > /dev/null
-adb shell "chown \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/cache/qr.png && restorecon /data/data/$PKG/cache/qr.png"
-adb logcat -c || true
-adb shell am start -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM "file:///data/data/$PKG/cache/qr.png" -n "$PKG/.MainActivity" > /dev/null
-for _ in $(seq 1 20); do
-	adb logcat -d -s flutter:V 2>/dev/null | grep -q "novra: a link to add" && break
-	sleep 1
-done
-got=$(adb logcat -d -s flutter:V | grep "novra: a link to add" | tail -n 1 | tr -d '\r')
-echo "$got"
-echo "$got" | grep -q "novra: a link to add, ${#link} characters" || fail "the picture of the QR code did not offer its link (${#link} characters): '$got'"
-adb shell input keyevent KEYCODE_BACK
+picture_of() {
+	qrencode -l L -s 6 -m 4 -o "$WORK/qr.png" "$1"
+	adb push "$WORK/qr.png" "/data/data/$PKG/cache/qr.png" > /dev/null
+	adb shell "chown \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/cache/qr.png && restorecon /data/data/$PKG/cache/qr.png"
+	adb logcat -c || true
+	adb shell am start -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM "file:///data/data/$PKG/cache/qr.png" -n "$PKG/.MainActivity" > /dev/null
+	for _ in $(seq 1 20); do
+		adb logcat -d -s flutter:V 2>/dev/null | grep -q "novra: a link to add" && break
+		sleep 1
+	done
+	got=$(adb logcat -d -s flutter:V | grep "novra: a link to add" | tail -n 1 | tr -d '\r')
+	echo "$got"
+	echo "$got" | grep -q "novra: a link to add, ${#1} characters" || fail "the picture of the QR code did not offer its link (${#1} characters): '$got'"
+	adb shell input keyevent KEYCODE_BACK
+}
+picture_of "$link"
+# A short link's, of a server that there is not, and one of those codes that
+# ZXing reads only upside down (Qr.kt).
+picture_of "novra://$(cat "$HERE/scripts/e2e-qr.txt")"
 
 say "disconnecting"
 adb shell am start-service -n "$PKG/.NovraVpnService" -a "$PKG.DISCONNECT" > /dev/null

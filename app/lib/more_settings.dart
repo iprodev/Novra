@@ -119,6 +119,7 @@ class _TunnelDnsScreenState extends State<TunnelDnsScreen> {
             Row(
               children: [
                 FilledButton.tonal(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                   onPressed: () => _set([for (final l in _own.text.split(RegExp(r'[\s,]+'))) if (l.trim().isNotEmpty) l.trim()]),
                   child: Text(s.save),
                 ),
