@@ -28,8 +28,13 @@ jobs:
       - name: the poster
         run: |
           sudo apt-get install -y -qq qrencode > /dev/null
-          qrencode -l L -s 16 -m 4 -o poster.png "novra://$(cat scripts/e2e-qr.txt)"
-          file poster.png; ls dist
+          sudo apt-get install -y -qq imagemagick > /dev/null
+          for v in short old; do
+            [ $v = short ] && link="novra://$(cat scripts/e2e-qr.txt)" || link="novra://$(cat scripts/old-qr.txt)"
+            qrencode -l L -s 10 -m 4 -o qr.png "$link"
+            convert -size 1600x1600 xc:white \( qr.png -filter point -resize 990x990 \) -geometry +355+385 -composite poster-$v.png
+          done
+          convert -size 400x400 xc:white blank.png; file poster-*.png; ls dist
       - name: an emulator
         run: |
           set -euo pipefail
@@ -46,12 +51,14 @@ jobs:
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd --force -n novra -k "$image"
+          printf 'hw.lcd.width=1080\nhw.lcd.height=2160\nhw.lcd.density=480\nhw.ramSize=3072\n' >> "$ANDROID_AVD_HOME/novra.avd/config.ini"
+          cp poster-short.png poster.png
           emulator="$ANDROID_HOME/emulator/emulator"
           adb="$ANDROID_HOME/platform-tools/adb"
           log="$RUNNER_TEMP/emulator.log"
           ls -l /dev/kvm
           "$emulator" -accel-check || true
-          nohup "$emulator" -avd novra -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back virtualscene -virtualscene-poster wall="$PWD/poster.png" -virtualscene-poster table="$PWD/poster.png" > "$log" 2>&1 &
+          nohup "$emulator" -avd novra -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back virtualscene -virtualscene-poster wall="$PWD/poster.png" -virtualscene-poster table="$PWD/blank.png" > "$log" 2>&1 &
           pid=$!
           "$adb" start-server
           up=

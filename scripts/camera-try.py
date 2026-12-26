@@ -62,9 +62,9 @@ time.sleep(3)
 shot("camera")
 print("the macro:", subprocess.run(["adb", "emu", "automation", "play", macro], capture_output=True, text=True), flush=True)
 began = time.time()
-while time.time() - began < 60:
+while time.time() - began < 45:
     n = found()
-    shot(f"at-{time.time() - began:04.1f}s")
+    if int(time.time() - began) % 3 == 0: shot(f"at-{time.time() - began:04.1f}s")
     if n:
         print(f"READ after {time.time() - began:.1f} s of walking: {n} characters, the link has {len(link)}", flush=True)
         time.sleep(1)
