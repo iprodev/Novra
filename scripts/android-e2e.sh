@@ -303,6 +303,8 @@ for _ in $(seq 1 8); do
 done
 echo "the shell left out: its traffic is its own while the tunnel is up"
 disconnect
+# The app is stopped first: a running one keeps what it read, and would write it again.
+adb shell am force-stop "$PKG"
 adb shell "rm -f /data/data/$PKG/shared_prefs/novra.xml"
 
 say "who disconnected, and a VPN that the phone took"
@@ -362,13 +364,14 @@ tap() { # touches the first thing there is of these
 OTHERS="Another VPN took Novra's place. Close it and connect again."
 OFFS="Novra's VPN was turned off on the phone."
 screen() { # that the app's home page says $1 of the VPN, or, with nothing, neither
+	local here=${1:-Servers} # the name of another page of the app, at the bottom of this one
 	adb shell am start -n "$PKG/.MainActivity" > /dev/null
 	for _ in $(seq 1 15); do
 		sleep 1
 		look
-		python3 -I "$WORK/ui.py" "$WORK/ui.xml" has "${1:-Novra}" && break
+		python3 -I "$WORK/ui.py" "$WORK/ui.xml" has "$here" && break
 	done
-	python3 -I "$WORK/ui.py" "$WORK/ui.xml" has "${1:-Novra}" || fail "the screen does not say '${1:-Novra}': $(python3 -I "$WORK/ui.py" "$WORK/ui.xml" all)"
+	python3 -I "$WORK/ui.py" "$WORK/ui.xml" has "$here" || fail "the screen does not say '$here': $(python3 -I "$WORK/ui.py" "$WORK/ui.xml" all)"
 	for text in "$OTHERS" "$OFFS"; do
 		[ "$text" != "${1:-}" ] || continue
 		if python3 -I "$WORK/ui.py" "$WORK/ui.xml" has "$text"; then fail "the screen says '$text'"; fi
@@ -449,7 +452,8 @@ echo "$(who); the screen was told: $(taken)"
 # Its button opens those settings again.
 tap "The phone's VPN settings" || fail "the screen has no button for the phone's VPN settings"
 awaits "the phone's VPN settings opened" 10 sh -c "adb shell dumpsys activity activities | grep -i 'ResumedActivity' | grep -qi 'com.android.settings'"
-# With the next connection it is gone.
+# With the next connection it is gone. (The settings are left as a person leaves them.)
+adb shell input keyevent KEYCODE_BACK
 connect
 screen
 picture connected-again
