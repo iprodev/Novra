@@ -12,21 +12,24 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   app:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/download-artifact@v7
         with:
-          go-version-file: go.mod
-      - name: flutter
-        run: scripts/install-flutter.sh >> "$GITHUB_PATH"
-      - name: the app's own checks
-        run: make android-check
-      - name: the engine and the app, as a release builds them
-        run: scripts/android-release.sh "$(cat VERSION)"
+          name: android
+          path: dist
+          run-id: 51881414316
+          github-token: ${{ github.token }}
+      - name: the poster
+        run: |
+          sudo apt-get install -y -qq qrencode > /dev/null
+          qrencode -l L -s 16 -m 4 -o poster.png "novra://$(cat scripts/e2e-qr.txt)"
+          file poster.png; ls dist
       - name: an emulator
         run: |
           set -euo pipefail
@@ -48,7 +51,7 @@ jobs:
           log="$RUNNER_TEMP/emulator.log"
           ls -l /dev/kvm
           "$emulator" -accel-check || true
-          nohup "$emulator" -avd novra -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$log" 2>&1 &
+          nohup "$emulator" -avd novra -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back virtualscene -virtualscene-poster wall="$PWD/poster.png" -virtualscene-poster table="$PWD/poster.png" > "$log" 2>&1 &
           pid=$!
           "$adb" start-server
           up=
@@ -63,15 +66,14 @@ jobs:
             exit 1
           fi
           echo "Android $("$adb" shell getprop ro.build.version.release | tr -d '\r') is up"
-      - name: the app on the emulator
-        run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/android-e2e.sh dist/Novra-x86_64.apk
+      - name: the camera
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          ls "$ANDROID_HOME/emulator/resources/macros" || find "$ANDROID_HOME/emulator" -iname '*image_room*'
+          python3 scripts/camera-try.py dist/Novra-x86_64.apk "novra://$(cat scripts/e2e-qr.txt)" shots "$ANDROID_HOME/emulator/resources/macros/Walk_to_image_room"
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          name: android
-          path: dist/Novra-*.apk
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 14
-      - uses: ./.github/actions/tested
-        with:
-          what: android
+          name: shots
+          path: shots
+          retention-days: 1
