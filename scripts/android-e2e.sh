@@ -459,6 +459,77 @@ screen
 picture connected-again
 disconnect
 
+# What the way in from the VPN's device costs the phone, and that what goes
+# through it is whole. For this branch alone, which is for trying a change of
+# the core's.
+layer() {
+	say "the device layer"
+	local bytes=60000000 big none
+	head -c $bytes /dev/urandom > "$WORK/www/big"
+	big=$(sha256sum < "$WORK/www/big" | cut -d' ' -f1)
+	none=$(head -c $bytes /dev/zero | sha256sum | cut -d' ' -f1)
+	cat > "$WORK/layer.py" <<'LAYER'
+import hashlib, socket, threading, time
+def serve(port, fn):
+    s = socket.socket()
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("0.0.0.0", port))
+    s.listen(16)
+    while True:
+        c, _ = s.accept()
+        threading.Thread(target=fn, args=(c,), daemon=True).start()
+def sink(c):  # says how much it got, and its sum
+    h, n = hashlib.sha256(), 0
+    while True:
+        b = c.recv(65536)
+        if not b:
+            break
+        h.update(b)
+        n += len(b)
+    c.sendall(("%d %s\n" % (n, h.hexdigest())).encode())
+    c.close()
+def paced(c):  # 50 Mbit/s for ten seconds
+    c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    start, sent = time.time(), 0
+    while time.time() - start < 10:
+        c.sendall(b"x" * 14000)
+        sent += 14000
+        time.sleep(max(0, start + sent * 8 / 50e6 - time.time()))
+    c.close()
+threading.Thread(target=serve, args=(8084, sink), daemon=True).start()
+serve(8085, paced)
+LAYER
+	python3 -I "$WORK/layer.py" &
+	pids+=($!)
+	cat > "$WORK/layer.sh" <<'LAYER'
+#!/system/bin/sh
+# layer.sh WHAT COMMAND: how long it takes, what it says, what the app's
+# processes took, and the packets the device was given and gave
+cpu() { for p in $(pidof app.iprodev.novra); do sed 's/.*) //' /proc/$p/stat; done | awk '{t += $12 + $13} END {print t}'; }
+tun() { sed -n 's/^ *tun0: *//p' /proc/net/dev | awk '{print $1, $2, $9, $10}'; }
+what=$1
+c0=$(cpu); t0=$(date +%s%N); d0=$(tun)
+said=$(su shell sh -c "$2")
+t1=$(date +%s%N); c1=$(cpu); d1=$(tun)
+echo "$d0 $d1 $((c1 - c0)) $(((t1 - t0) / 1000000))" | awk -v what="$what" -v said="$said" '{
+  printf "%s: %.2f s, processor %.2f s (%.1f %% of a core); to the apps %d packets of %d bytes, from them %d of %d; %s\n", what, $10 / 1000, $9 / 100, 1000 * $9 / $10,
+    $6 - $2, ($5 - $1) / ($6 - $2 + 0.001), $8 - $4, ($7 - $3) / ($8 - $4 + 0.001), said}'
+LAYER
+	adb push "$WORK/layer.sh" /data/local/tmp/layer.sh > /dev/null
+	echo "kernel $(adb shell uname -r | tr -d '\r'), $(adb shell nproc | tr -d '\r') processors; $(adb shell ip link show tun0 | head -n 1 | tr -d '\r')"
+	local i got
+	for i in 1 2 3; do
+		got=$(adb shell sh /data/local/tmp/layer.sh download "\"printf 'GET /big HTTP/1.0\r\n\r\n' | nc -w 20 $HOST 8082 | tail -c $bytes | sha256sum | cut -c1-64\"" | tr -d '\r')
+		echo "$got"
+		echo "$got" | grep -q "$big" || fail "what was downloaded is not what was there ($big)"
+		got=$(adb shell sh /data/local/tmp/layer.sh upload "\"head -c $bytes /dev/zero | nc -w 60 $HOST 8084\"" | tr -d '\r')
+		echo "$got"
+		echo "$got" | grep -q "$bytes $none" || fail "what was uploaded did not arrive whole"
+		adb shell sh /data/local/tmp/layer.sh 50mbit "\"nc -w 20 $HOST 8085 < /dev/null | wc -c\"" | tr -d '\r'
+	done
+	adb logcat -d -s GoLog:V | grep -i "large packet" || echo "nothing said of large packets"
+}
+
 say "an XHTTP way without TLS"
 # A server from its file, with one way: XHTTP without TLS. The phone
 # reaches it through a tap here, which keeps the start of what each
@@ -544,6 +615,7 @@ for said in "User-Agent: Mozilla/.* Chrome/[0-9]" "Accept-Language: " "Accept-En
 	grep -aq "^$said" "$WORK/tap.log" || fail "the XHTTP requests did not say '$said': $(head -c 600 "$WORK/tap.log")"
 done
 echo "over XHTTP without TLS: $got"
+layer
 disconnect
 
 say "a WebRTC way, by the WebView's WebRTC"
