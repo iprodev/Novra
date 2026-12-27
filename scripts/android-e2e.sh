@@ -508,11 +508,12 @@ LAYER
 cpu() { for p in $(pidof app.iprodev.novra); do sed 's/.*) //' /proc/$p/stat; done | awk '{t += $12 + $13} END {print t}'; }
 tun() { sed -n 's/^ *tun0: *//p' /proc/net/dev | awk '{print $1, $2, $9, $10}'; }
 what=$1
-c0=$(cpu); t0=$(date +%s%N); d0=$(tun)
+now() { cut -d' ' -f1 /proc/uptime; } # the shell's sums are of 32 bits
+c0=$(cpu); t0=$(now); d0=$(tun)
 said=$(su shell sh -c "$2")
-t1=$(date +%s%N); c1=$(cpu); d1=$(tun)
-echo "$d0 $d1 $((c1 - c0)) $(((t1 - t0) / 1000000))" | awk -v what="$what" -v said="$said" '{
-  printf "%s: %.2f s, processor %.2f s (%.1f %% of a core); to the apps %d packets of %d bytes, from them %d of %d; %s\n", what, $10 / 1000, $9 / 100, 1000 * $9 / $10,
+t1=$(now); c1=$(cpu); d1=$(tun)
+echo "$d0 $d1 $((c1 - c0)) $t0 $t1" | awk -v what="$what" -v said="$said" '{
+  printf "%s: %.2f s, processor %.2f s (%.1f %% of a core); to the apps %d packets of %d bytes, from them %d of %d; %s\n", what, $11 - $10, $9 / 100, $9 / ($11 - $10 + 0.001),
     $6 - $2, ($5 - $1) / ($6 - $2 + 0.001), $8 - $4, ($7 - $3) / ($8 - $4 + 0.001), said}'
 LAYER
 	adb push "$WORK/layer.sh" /data/local/tmp/layer.sh > /dev/null
