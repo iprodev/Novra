@@ -183,6 +183,39 @@ class Account {
   int? get left => showsVolume && quota > 0 ? (quota - used).clamp(0, quota) : null;
 }
 
+/// What goes ahead of the ways over UDP that begin with what is written for a network: one
+/// to three packets, each a text, and what they are called.
+class Beginning {
+  const Beginning(this.name, this.packets);
+
+  factory Beginning.fromJson(Map<String, Object?> json) => Beginning('${json['name'] ?? ''}', [for (final p in (json['packets'] as List? ?? const [])) '$p']);
+
+  final String name;
+  final List<String> packets;
+
+  Map<String, Object?> toJson() => {'name': name, 'packets': packets};
+}
+
+/// What is wrong with one, as firsts.check says it: in which packet, and at which character of
+/// its text (each from 1; 0 where it is about none), and what stands there.
+class BeginningWrong {
+  const BeginningWrong({required this.what, this.beginning = 0, this.packet = 0, this.at = 0, this.found = ''});
+
+  factory BeginningWrong.fromJson(Map<String, Object?> json) => BeginningWrong(
+        what: '${json['what'] ?? ''}',
+        beginning: EngineStatus._int(json['beginning']),
+        packet: EngineStatus._int(json['packet']),
+        at: EngineStatus._int(json['at']),
+        found: '${json['is'] ?? ''}',
+      );
+
+  final String what;
+  final int beginning;
+  final int packet;
+  final int at;
+  final String found;
+}
+
 /// A profile as profiles.list returns it: no options, so no keys.
 class ProfileSummary {
   const ProfileSummary({
@@ -190,6 +223,7 @@ class ProfileSummary {
     required this.name,
     this.chains = const [],
     this.off = const {},
+    this.unwritten = const {},
     this.subscription = '',
     this.page,
     this.servers = const [],
@@ -204,6 +238,7 @@ class ProfileSummary {
         for (final chain in (json['chains'] as List? ?? const [])) stagesOf('$chain'),
       ],
       off: {for (final i in (json['off'] as List? ?? const [])) if (i is num) i.toInt()},
+      unwritten: {for (final i in (json['unwritten'] as List? ?? const [])) if (i is num) i.toInt()},
       subscription: page?.url ?? '',
       page: page,
       servers: [for (final s in (json['servers'] as List? ?? const [])) '$s'],
@@ -233,6 +268,10 @@ class ProfileSummary {
 
   /// The chains the user turned off, by their place in [chains].
   final Set<int> off;
+
+  /// Those that begin with what is written for the network, where nothing is for the one the
+  /// device is on: there they are none, and are not shown.
+  final Set<int> unwritten;
 }
 
 /// The page a subscription's profiles came from, as profiles.list says it.

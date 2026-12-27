@@ -6,6 +6,7 @@ import 'cdn.dart';
 import 'cdn_start.dart';
 import 'control.dart';
 import 'dns.dart';
+import 'firsts.dart';
 import 'log.dart';
 import 'models.dart';
 import 'more_settings.dart';
@@ -258,6 +259,18 @@ class WaysScreen extends StatelessWidget {
               value: state.waysLearn,
               onChanged: state.setLearn,
             ),
+            const SizedBox(height: 8),
+            Group(
+              children: [
+                GroupTile(
+                  key: const ValueKey('firsts'),
+                  title: s.firstsTitle,
+                  subtitle: state.firsts.isEmpty ? s.firstsFromServer : [for (final b in state.firsts) b.name].join(s.listSeparator),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FirstsScreen(state: state))),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(s.checkWaysTitle, style: theme.textTheme.titleMedium),

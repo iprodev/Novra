@@ -853,12 +853,40 @@ class AppState extends ChangeNotifier {
   /// Sets whether the other ways are tried now and then.
   Future<void> setCheck(bool check) => _setWays(check: check);
 
-  Future<void> _setWays({String? mode, int? most, int? lanes, bool? renew, String? learn, bool? browser, bool? check}) async {
+  /// The user's own of what goes ahead of the ways over UDP that begin so, in the place of
+  /// what a server gives.
+  List<Beginning> get firsts => [
+        for (final b in ((settings['ways'] as Map?)?['firsts'] as List? ?? const []))
+          if (b is Map) Beginning.fromJson(b.cast<String, Object?>()),
+      ];
+
+  /// Puts them, and leaves the rest; none is what the server gives again. The ways there are
+  /// may be others with them ([ProfileSummary.unwritten]). It throws what the engine refuses
+  /// them with.
+  Future<void> setFirsts(List<Beginning> list) async {
+    try {
+      await _setWays(firsts: list);
+    } finally {
+      await refresh();
+    }
+  }
+
+  /// What is wrong with them, if anything.
+  Future<BeginningWrong?> wrongFirsts(List<Beginning> list) async {
+    final answer = await control.call('firsts.check', {
+      'firsts': [for (final b in list) b.toJson()],
+    });
+    final wrong = answer is Map ? answer['wrong'] : null;
+    return wrong is Map ? BeginningWrong.fromJson(wrong.cast<String, Object?>()) : null;
+  }
+
+  Future<void> _setWays({String? mode, int? most, int? lanes, bool? renew, String? learn, bool? browser, bool? check, List<Beginning>? firsts}) async {
     mode ??= waysMode;
     most ??= waysMost;
     lanes ??= waysLanes;
     renew ??= waysRenew;
     final learned = learn ?? (settings['ways'] as Map?)?['learn'];
+    final written = firsts ?? this.firsts;
     browser ??= waysBrowser;
     check ??= waysCheck;
     final ways = <String, Object?>{};
@@ -869,6 +897,7 @@ class AppState extends ChangeNotifier {
     if (learned == 'auto' || learned == 'off') ways['learn'] = learned;
     if (!browser) ways['browser'] = 'off';
     if (!check) ways['check'] = 'off';
+    if (written.isNotEmpty) ways['firsts'] = [for (final b in written) b.toJson()];
     if (ways.isEmpty) {
       settings.remove('ways');
     } else {

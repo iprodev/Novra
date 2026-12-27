@@ -259,6 +259,32 @@ abstract class S {
   String get renewBody;
   String get learnTitle;
   String get learnBody;
+  String get firstsTitle;
+  String get firstsBody;
+  String get firstsFromServer;
+  String get firstsTurns;
+  String firstsPackets(int n);
+  String firstsOne(String n);
+  String get firstsName;
+  String get firstsNameBody;
+  String firstsPacket(String n);
+  String get firstsAddPacket;
+  String firstsDropPacket(String n);
+  String get firstsAdd;
+  String get firstsLanguage;
+  String get firstsLanguageBody;
+
+  /// The parts of a packet's text, with what each gives.
+  List<(String, String)> get firstsParts;
+
+  /// That something is wrong at a character of a text, and what is, by the engine's word for
+  /// it ([BeginningWrong.what]) with what stands there.
+  String firstsAt(String n, String what);
+  String firstsWrongWhat(String what, String found);
+  String firstsWrong(BeginningWrong w) {
+    final said = firstsWrongWhat(w.what, w.what == 'long' ? number(w.found) : '\u2068${w.found}\u2069');
+    return w.at > 0 ? firstsAt(number('${w.at}'), said) : said;
+  }
   String get checkWaysTitle;
   String get checkWaysBody;
   String get phoneBrowserTitle;
@@ -763,6 +789,7 @@ const _formsEn = {
   'sni': 'name in tiny pieces',
   'stun': 'a STUN request first',
   'dns': 'a DNS query first',
+  'own': 'packets written for this network first',
   'uneven': 'second form',
   'plain': 'without TLS',
   'relay': 'through a relay',
@@ -801,6 +828,7 @@ const _formsFa = {
   'sni': 'نام در تکه‌های ریز',
   'stun': 'اول یک درخواست STUN',
   'dns': 'اول یک پرسش DNS',
+  'own': 'اول متن نوشته‌شده برای این شبکه',
   'uneven': 'شکل دوم',
   'plain': 'بدون TLS',
   'relay': 'از راه رله',
@@ -1232,6 +1260,62 @@ class SEn extends S {
   String get learnTitle => "Learn each network's limit";
   @override
   String get learnBody => "Some networks cut every connection off without a word after so much data or so many seconds. The app learns how much that is on each network, and from then on replaces each connection with a new one before it gets there, without a break. Where nothing is cut off, nothing changes.";
+  @override
+  String get firstsTitle => "First packets over UDP";
+  @override
+  String get firstsBody => "Filters of some networks know a UDP flow by its first packets, and what gets through differs from one operator to another. What you write here goes ahead of the QUIC ways and of XHTTP over HTTP/\u20603, on every network, in the place of what the server gives. Where nothing is written, neither here nor on the server, these ways are not there.";
+  @override
+  String get firstsFromServer => "As the server gives it";
+  @override
+  String get firstsTurns => "Up to four. Each is given two seconds, then it is the next one's turn; the one that was answered goes first the next time.";
+  @override
+  String firstsPackets(int n) => n == 1 ? 'One packet' : '$n packets';
+  @override
+  String firstsOne(String n) => "Beginning $n";
+  @override
+  String get firstsName => "Name";
+  @override
+  String get firstsNameBody => "The reports say by it which one was answered.";
+  @override
+  String firstsPacket(String n) => "Packet $n";
+  @override
+  String get firstsAddPacket => "Add a packet";
+  @override
+  String firstsDropPacket(String n) => "Remove packet $n";
+  @override
+  String get firstsAdd => "Add another beginning";
+  @override
+  String get firstsLanguage => "How a packet is written";
+  @override
+  String get firstsLanguageBody => "As Xray (noise of type exp) and AmneziaWG (I1 to I5) write it: their texts work as they are. One to three packets, each of 1250 bytes at most, made anew each time.";
+  @override
+  List<(String, String)> get firstsParts => const [
+        ('<b 0d0a>', "these bytes, in hexadecimal, with 0x before them or without"),
+        ('<r\u00a024>, <r\u00a010-20>', "so many random bytes"),
+        ('<rc 5>', "random letters, a-z and A-Z"),
+        ('<rd 5>', "random digits"),
+        ('<t>', "the time, in 4 bytes"),
+        ('<c>', "a counter, in 4 bytes"),
+        ('<n>', "8 random bytes"),
+      ];
+  @override
+  String firstsAt(String n, String what) => "Character $n: $what";
+  @override
+  String firstsWrongWhat(String what, String found) => switch (what) {
+        'outside' => "“$found” is outside < and >",
+        'open' => "there is no > after “$found”",
+        'part' => "there is no part “$found”; there are b, r, rc, rd, t, c and n",
+        'hex' => "“$found” is not pairs of hexadecimal digits",
+        'count' => "“$found” is neither a number nor two such as 5-10",
+        'more' => "“$found” is too much here: t, c and n take nothing",
+        'empty' => "the packet is empty",
+        'long' => "it may have $found bytes; a packet has 1250 at most",
+        'name' => "“$found” is not a name: up to 24 letters, digits, spaces, . _ and -",
+        'twice' => "there are two named “$found”",
+        'packets' => "a beginning has one to three packets",
+        'many' => "a network has four at most",
+        _ => what,
+      };
   @override
   String get checkWaysTitle => "Check the other ways now and then";
   @override
@@ -2307,6 +2391,62 @@ class SFa extends S {
   String get learnTitle => "یاد گرفتن حد هر شبکه";
   @override
   String get learnBody => "بعضی شبکه‌ها هر اتصال را بعد از مقداری داده یا چند ثانیه بی‌صدا قطع می‌کنند. برنامه این حد را برای هر شبکه یاد می‌گیرد و از آن به بعد هر اتصال پیش از رسیدن به آن، بی‌وقفه با اتصالی تازه عوض می‌شود. جایی که چیزی قطع نمی‌شود، هیچ چیز عوض نمی‌شود.";
+  @override
+  String get firstsTitle => "بسته‌ی اول راه‌های UDP";
+  @override
+  String get firstsBody => "فیلتر بعضی شبکه‌ها هر جریان UDP را از روی بسته‌های اولش می‌شناسد، و آنچه رد می‌شود برای هر اپراتور فرق دارد. آنچه اینجا بنویسید پیش از بسته‌های راه‌های QUIC و XHTTP روی HTTP/\u20603 می‌رود، روی هر شبکه‌ای و به‌جای آنچه سرور می‌دهد. جایی که نه اینجا چیزی نوشته شده و نه در سرور، این راه‌ها نیستند.";
+  @override
+  String get firstsFromServer => "همان که سرور می‌دهد";
+  @override
+  String get firstsTurns => "تا چهار شروع. به هر کدام دو ثانیه فرصت داده می‌شود و بعد نوبت بعدی است؛ آن که جواب بگیرد دفعه‌ی بعد اول می‌رود.";
+  @override
+  String firstsPackets(int n) => '${number('$n')} بسته';
+  @override
+  String firstsOne(String n) => "شروع $n";
+  @override
+  String get firstsName => "نام";
+  @override
+  String get firstsNameBody => "گزارش‌ها با همین نام می‌گویند کدام جواب گرفت.";
+  @override
+  String firstsPacket(String n) => "بسته‌ی $n";
+  @override
+  String get firstsAddPacket => "افزودن بسته";
+  @override
+  String firstsDropPacket(String n) => "حذف بسته‌ی $n";
+  @override
+  String get firstsAdd => "افزودن شروع دیگر";
+  @override
+  String get firstsLanguage => "هر بسته چطور نوشته می‌شود";
+  @override
+  String get firstsLanguageBody => "همان زبان Xray (‏noise از نوع exp) و AmneziaWG (‏I1 تا I5)؛ متن‌های آن‌ها بی‌تغییر کار می‌کند. یک تا سه بسته، هر کدام حداکثر ۱۲۵۰ بایت، و هر بار از نو ساخته می‌شود.";
+  @override
+  List<(String, String)> get firstsParts => const [
+        ('<b 0d0a>', "همین بایت‌ها، به‌صورت هگز، با 0x یا بی آن"),
+        ('<r\u00a024>, <r\u00a010-20>', "این تعداد بایت تصادفی"),
+        ('<rc 5>', "حرف تصادفی، a-z و A-Z"),
+        ('<rd 5>', "رقم تصادفی"),
+        ('<t>', "زمان، در ۴ بایت"),
+        ('<c>', "شمارنده، در ۴ بایت"),
+        ('<n>', "۸ بایت تصادفی"),
+      ];
+  @override
+  String firstsAt(String n, String what) => "نویسه‌ی $n: $what";
+  @override
+  String firstsWrongWhat(String what, String found) => switch (what) {
+        'outside' => "«$found» بیرون از < و > است",
+        'open' => "بعد از «$found» علامت > نیست",
+        'part' => "جزء «$found» نداریم؛ فقط b، r، rc، rd، t، c و n",
+        'hex' => "«$found» جفت‌جفت رقم هگز نیست",
+        'count' => "«$found» نه عدد است و نه دو عدد مثل 5-10",
+        'more' => "«$found» اینجا اضافی است: t، c و n چیزی نمی‌گیرند",
+        'empty' => "بسته خالی است",
+        'long' => "تا $found بایت می‌شود؛ هر بسته حداکثر ۱۲۵۰ بایت است",
+        'name' => "«$found» نام نمی‌شود: تا ۲۴ حرف، رقم، فاصله، نقطه، _ و -",
+        'twice' => "دو شروع نام «$found» دارند",
+        'packets' => "هر شروع یک تا سه بسته دارد",
+        'many' => "برای هر شبکه حداکثر چهار شروع",
+        _ => what,
+      };
   @override
   String get checkWaysTitle => "هر از گاهی راه‌های دیگر را امتحان کن";
   @override

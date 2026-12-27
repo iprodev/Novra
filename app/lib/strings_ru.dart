@@ -32,6 +32,7 @@ const _forms = {
   'sni': 'имя мелкими частями',
   'stun': 'сначала запрос STUN',
   'dns': 'сначала запрос DNS',
+  'own': 'сначала пакеты, написанные для этой сети',
   'uneven': 'вторая форма',
   'plain': 'без TLS',
   'relay': 'через ретранслятор',
@@ -469,6 +470,62 @@ class SRu extends S {
   String get learnTitle => "Узнавать предел каждой сети";
   @override
   String get learnBody => "Некоторые сети молча обрывают каждое соединение после какого-то объёма данных или через несколько секунд. Приложение узнаёт этот предел для каждой сети и дальше заменяет каждое соединение новым ещё до него, без перерыва. Там, где ничего не обрывают, ничего не меняется.";
+  @override
+  String get firstsTitle => "Первые пакеты по UDP";
+  @override
+  String get firstsBody => "Фильтры некоторых сетей узнают поток UDP по его первым пакетам, и то, что проходит, у каждого оператора своё. Написанное здесь идёт перед пакетами путей QUIC и XHTTP поверх HTTP/\u20603, в любой сети и вместо того, что даёт сервер. Там, где ничего не написано ни здесь, ни на сервере, этих путей нет.";
+  @override
+  String get firstsFromServer => "Как даёт сервер";
+  @override
+  String get firstsTurns => "До четырёх. Каждому даётся две секунды, затем очередь следующего; то, на которое ответили, в следующий раз пойдёт первым.";
+  @override
+  String firstsPackets(int n) => n == 1 ? '1 пакет' : '$n пакета';
+  @override
+  String firstsOne(String n) => "Начало $n";
+  @override
+  String get firstsName => "Название";
+  @override
+  String get firstsNameBody => "По нему отчёты говорят, на какое ответили.";
+  @override
+  String firstsPacket(String n) => "Пакет $n";
+  @override
+  String get firstsAddPacket => "Добавить пакет";
+  @override
+  String firstsDropPacket(String n) => "Убрать пакет $n";
+  @override
+  String get firstsAdd => "Добавить ещё начало";
+  @override
+  String get firstsLanguage => "Как пишется пакет";
+  @override
+  String get firstsLanguageBody => "Так же, как в Xray (noise типа exp) и AmneziaWG (I1–I5): их тексты работают без изменений. От одного до трёх пакетов, не больше 1250 байт каждый; они составляются заново каждый раз.";
+  @override
+  List<(String, String)> get firstsParts => const [
+        ('<b 0d0a>', "эти байты в шестнадцатеричном виде, с 0x или без"),
+        ('<r\u00a024>, <r\u00a010-20>', "столько случайных байтов"),
+        ('<rc 5>', "случайные буквы, a-z и A-Z"),
+        ('<rd 5>', "случайные цифры"),
+        ('<t>', "время, 4 байта"),
+        ('<c>', "счётчик, 4 байта"),
+        ('<n>', "8 случайных байтов"),
+      ];
+  @override
+  String firstsAt(String n, String what) => "Символ $n: $what";
+  @override
+  String firstsWrongWhat(String what, String found) => switch (what) {
+        'outside' => "«$found» стоит вне < и >",
+        'open' => "после «$found» нет >",
+        'part' => "части «$found» нет; есть b, r, rc, rd, t, c и n",
+        'hex' => "«$found» — не пары шестнадцатеричных цифр",
+        'count' => "«$found» — ни число, ни два числа вида 5-10",
+        'more' => "«$found» здесь лишнее: t, c и n ничего не принимают",
+        'empty' => "пакет пуст",
+        'long' => "выходит до $found байт, а в пакете не больше 1250",
+        'name' => "«$found» не годится как название: до 24 букв, цифр, пробелов, . _ и -",
+        'twice' => "два с названием «$found»",
+        'packets' => "в начале от одного до трёх пакетов",
+        'many' => "не больше четырёх для сети",
+        _ => what,
+      };
   @override
   String get checkWaysTitle => "Время от времени проверять другие пути";
   @override

@@ -1175,6 +1175,9 @@ void main() {
   });
 
   testWidgets('WebRTC with the phone\'s browser is turned off and on again, the others kept', (tester) async {
+    // As tall as the page of the ways, for each of its keys to be there to tap.
+    tester.view.physicalSize = const Size(1200, 4200);
+    addTearDown(tester.view.reset);
     // It is the Android app's.
     final was = onDesktop;
     onDesktop = false;
@@ -1210,6 +1213,9 @@ void main() {
   });
 
   testWidgets('learning each network\'s limit is on at first, and what the user chose is said', (tester) async {
+    // As tall as the page of the ways, for each of its keys to be there to tap.
+    tester.view.physicalSize = const Size(1200, 4200);
+    addTearDown(tester.view.reset);
     final (control, state) = await start(tester);
     await tester.tap(find.text('تنظیمات'));
     await tester.pumpAndSettle();
@@ -1234,6 +1240,9 @@ void main() {
   });
 
   testWidgets('where the owner of the server has it off the key shows it, until the user sets it', (tester) async {
+    // As tall as the page of the ways, for each of its keys to be there to tap.
+    tester.view.physicalSize = const Size(1200, 4200);
+    addTearDown(tester.view.reset);
     final (control, state) = await start(tester);
     await tester.tap(find.text('تنظیمات'));
     await tester.pumpAndSettle();

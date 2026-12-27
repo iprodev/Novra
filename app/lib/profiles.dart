@@ -514,7 +514,7 @@ class _ProfileTile extends StatelessWidget {
     final inUse = state.status.state.busy && state.status.profile == profile.id;
     final ways = [
       for (var i = 0; i < profile.chains.length; i++)
-        if (profile.chains[i].isNotEmpty && !profile.off.contains(i)) i,
+        if (profile.chains[i].isNotEmpty && !profile.off.contains(i) && !profile.unwritten.contains(i)) i,
     ].length;
     final account = inUse ? state.status.account : null;
     final left = account?.left;
@@ -1039,10 +1039,15 @@ class _SearchDialogState extends State<_SearchDialog> {
 bool isWarp(ProfileSummary profile) => profile.chains.any((chain) => chain.any((stage) => stage.startsWith('warp-')));
 
 /// Puts a profile's ways in another order.
-Future<void> showOrderDialog(BuildContext context, AppState state, ProfileSummary profile) => showDialog<void>(
-      context: context,
-      builder: (context) => _OrderDialog(state: state, profile: profile),
-    );
+Future<void> showOrderDialog(BuildContext context, AppState state, ProfileSummary profile) async {
+  // Which ways there are may be other than it was: the network may be another.
+  if (profile.unwritten.isNotEmpty) await state.refresh().catchError((Object _) {});
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (context) => _OrderDialog(state: state, profile: state.profiles.where((p) => p.id == profile.id).firstOrNull ?? profile),
+  );
+}
 
 class _OrderDialog extends StatefulWidget {
   const _OrderDialog({required this.state, required this.profile});
@@ -1055,7 +1060,11 @@ class _OrderDialog extends StatefulWidget {
 }
 
 class _OrderDialogState extends State<_OrderDialog> {
-  late final List<int> _order = [for (var i = 0; i < widget.profile.chains.length; i++) i];
+  // Those that are none on this network keep their places, and are not shown.
+  late final List<int> _order = [
+    for (var i = 0; i < widget.profile.chains.length; i++)
+      if (!widget.profile.unwritten.contains(i)) i,
+  ];
   late final Set<int> _off = {...widget.profile.off};
   bool _saving = false;
   String? _error;
@@ -1109,7 +1118,12 @@ class _OrderDialogState extends State<_OrderDialog> {
       _error = null;
     });
     try {
-      await widget.state.reorder(widget.profile.id, _order, off: _off, was: widget.profile);
+      final shown = _order.iterator;
+      final order = [
+        for (var i = 0; i < widget.profile.chains.length; i++)
+          if (widget.profile.unwritten.contains(i)) i else (shown..moveNext()).current,
+      ];
+      await widget.state.reorder(widget.profile.id, order, off: _off, was: widget.profile);
       if (mounted) Navigator.pop(context);
     } on ControlError catch (e) {
       if (mounted) {
@@ -1126,10 +1140,10 @@ class _OrderDialogState extends State<_OrderDialog> {
     final s = S.of(context);
     final theme = Theme.of(context);
     final chains = widget.profile.chains;
-    final changed = [for (var i = 0; i < _order.length; i++) _order[i] != i].contains(true) ||
+    final changed = [for (var i = 1; i < _order.length; i++) _order[i] < _order[i - 1]].contains(true) ||
         _off.length != widget.profile.off.length ||
         !_off.containsAll(widget.profile.off);
-    final allOff = _off.length == chains.length;
+    final allOff = _order.every(_off.contains);
     // A Dialog of its own: AlertDialog measures its content's width, which a
     // list that can be reordered cannot be asked.
     return Dialog(

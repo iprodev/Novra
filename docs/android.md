@@ -267,8 +267,11 @@ replaced by a new one every 20 to 40 minutes, or after 0.5 to 1.5 GB,
 without a break, where the server is NovraServer 0.33 or later; and "Learn
 each network's limit" (on unless turned off, here or, where it was not touched
 here, by the server's owner in NovraPanel; `ways.learn`): where a network
-stops each connection after so much, the next is made before that. The look
-is light by day and the night's blue by night, as the phone is set.
+stops each connection after so much, the next is made before that; and
+"First packets over UDP" (nothing until something is written; `ways.firsts`):
+what goes ahead of the packets of the ways over QUIC and of XHTTP over HTTP/3,
+written as text, before what the server gives for the network the phone is on.
+The look is light by day and the night's blue by night, as the phone is set.
 
 ## Subscriptions
 
