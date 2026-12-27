@@ -64,7 +64,16 @@ jobs:
           fi
           echo "Android $("$adb" shell getprop ro.build.version.release | tr -d '\r') is up"
       - name: the app on the emulator
+        env:
+          SCREENS: ${{ runner.temp }}/screens
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/android-e2e.sh dist/Novra-x86_64.apk
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-screens
+          path: ${{ runner.temp }}/screens/*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v7
         with:
           name: android

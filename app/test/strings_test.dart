@@ -23,6 +23,16 @@ void main() {
     }
   });
 
+  test('every language says that the phone took the VPN, each in its own words', () {
+    for (final words in [(S s) => s.vpnTakenOther, (S s) => s.vpnTakenOff, (S s) => s.phoneVpnSettings]) {
+      final said = {for (final s in languages.values) words(s)};
+      expect(said.length, languages.length);
+      for (final text in said) {
+        expect(text, contains('VPN'));
+      }
+    }
+  });
+
   test('every language has a name for each country offered, and each stage', () {
     for (final MapEntry(key: code, value: s) in languages.entries) {
       for (final country in countries) {

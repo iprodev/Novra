@@ -994,6 +994,13 @@ class SAr extends S {
 
 
   @override
+  String get vpnTakenOther => 'أخذ VPN آخر مكان Novra. أغلقه ثم اتصل من جديد.';
+  @override
+  String get vpnTakenOff => 'أُوقف VPN الخاص بـ Novra في الهاتف.';
+  @override
+  String get phoneVpnSettings => 'إعدادات VPN في الهاتف';
+
+  @override
   String get steadyMoved => 'بعض طرق هذا الخادم تنقطع على هذه الشبكة بعد ثوانٍ من اتصالها؛ طريق آخر يحمل الاتصال.';
   @override
   String get steadyNot => 'طرق هذا الخادم لا تصمد على هذه الشبكة: كل منها ينقطع بعد ثوانٍ من اتصاله. قد تكون الشبكة تعطّل عنوان الخادم.';

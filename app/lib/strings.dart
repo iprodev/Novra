@@ -591,6 +591,13 @@ abstract class S {
 
   String get steadyMoved;
   String get steadyNot;
+
+  /// Under the button once the phone took the VPN from Novra, until the next
+  /// connection: another VPN has its place, or it was turned off; and what opens
+  /// the phone's VPN settings.
+  String get vpnTakenOther;
+  String get vpnTakenOff;
+  String get phoneVpnSettings;
   String get stalled;
   String get stalledHint;
 
@@ -1761,6 +1768,13 @@ class SEn extends S {
 
 
   @override
+  String get vpnTakenOther => 'Another VPN took Novra\'s place. Close it and connect again.';
+  @override
+  String get vpnTakenOff => 'Novra\'s VPN was turned off on the phone.';
+  @override
+  String get phoneVpnSettings => 'The phone\'s VPN settings';
+
+  @override
   String get steadyMoved => 'Some of this server\'s ways are cut off seconds after they connect on this network; another way carries the connection.';
   @override
   String get steadyNot => 'This server\'s ways do not hold on this network: each is cut off seconds after it connects. The network may be blocking the server\'s address.';
@@ -2855,6 +2869,13 @@ class SFa extends S {
   @override
   String get logLevelNoneHelp => 'هیچ';
 
+
+  @override
+  String get vpnTakenOther => 'یک VPN دیگر جای نورا را گرفت. آن را ببند و دوباره وصل شو.';
+  @override
+  String get vpnTakenOff => 'VPN نورا در گوشی خاموش شد.';
+  @override
+  String get phoneVpnSettings => 'تنظیمات VPN گوشی';
 
   @override
   String get steadyMoved => 'بعضی راه‌های این سرور روی این شبکه چند ثانیه پس از وصل شدن قطع می‌شوند؛ راه دیگری اتصال را نگه داشته است.';

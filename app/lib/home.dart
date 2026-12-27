@@ -72,6 +72,26 @@ class HomeScreen extends StatelessWidget {
                               ],
                             ),
                           ),
+                        if (state.vpnTaken.isNotEmpty && status.state == EngineState.idle)
+                          Padding(
+                            key: const ValueKey('taken'),
+                            padding: const EdgeInsets.fromLTRB(32, 14, 32, 0),
+                            child: Column(
+                              children: [
+                                Text(
+                                  state.vpnTaken == 'other' ? s.vpnTakenOther : s.vpnTakenOff,
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: state.vpnTaken == 'other' ? signal.failure : theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: state.control.openVpnSettings,
+                                  child: Text(s.phoneVpnSettings),
+                                ),
+                              ],
+                            ),
+                          ),
                         if (why != null)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(32, 14, 32, 0),

@@ -1022,6 +1022,13 @@ class SCkb extends S {
 
 
   @override
+  String get vpnTakenOther => 'VPNێکی تر جێگای Novraی گرتەوە. دایبخە و دووبارە پەیوەست بە.';
+  @override
+  String get vpnTakenOff => 'VPNی Novra لە مۆبایلەکەدا کوژێنرایەوە.';
+  @override
+  String get phoneVpnSettings => 'ڕێکخستنەکانی VPNی مۆبایل';
+
+  @override
   String get steadyMoved => 'هەندێک ڕێگای ئەم ڕاژەکارە لەسەر ئەم تۆڕە چەند چرکەیەک دوای پەیوەستبوون دەپچڕێن؛ ڕێگایەکی تر پەیوەندییەکە هەڵدەگرێت.';
   @override
   String get steadyNot => 'ڕێگاکانی ئەم ڕاژەکارە لەسەر ئەم تۆڕە نامێننەوە: هەر یەکێک چەند چرکەیەک دوای پەیوەستبوون دەپچڕێت. لەوانەیە تۆڕەکە ناونیشانی ڕاژەکارەکە تێکبدات.';

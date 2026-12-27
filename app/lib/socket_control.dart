@@ -353,6 +353,10 @@ class SocketControl implements Control {
   @override
   Future<void> openVpnSettings() async {}
 
+  // The tunnel is the system's service's own.
+  @override
+  Future<String> vpnTaken() async => '';
+
   /// Lets go of the engine, which goes on as it was.
   Future<void> close() async {
     _closed = true;

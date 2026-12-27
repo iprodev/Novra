@@ -79,6 +79,11 @@ abstract class Control {
   /// is always on.
   Future<void> openVpnSettings();
 
+  /// Whether the phone took the VPN from Novra since it last connected: "other"
+  /// where another VPN has its place, "off" where none does, "" where it did
+  /// not. The events tell of a change too, as `{taken: ...}`.
+  Future<String> vpnTaken();
+
   /// Makes the engine that comes with the app the computer's service, or
   /// puts it in place of an older one, asking for the computer's password
   /// (macOS and Windows); throws [ControlError] where it cannot.
@@ -234,6 +239,9 @@ class PlatformControl implements Control {
 
   @override
   Future<void> openVpnSettings() => _invoke<void>('vpn.settings');
+
+  @override
+  Future<String> vpnTaken() async => await _invoke<String>('vpn.taken') ?? '';
 
   // The engine is in the app.
   @override

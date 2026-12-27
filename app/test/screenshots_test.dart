@@ -125,6 +125,18 @@ void main() {
     }
   });
 
+  testWidgets('the VPN taken by the phone, in every language, and by night', skip: !_shots, (tester) async {
+    for (final (language, light) in [('fa', Brightness.light), ('en', Brightness.dark), ('ckb', Brightness.light), ('ar', Brightness.light), ('tr', Brightness.light), ('ru', Brightness.light), ('zh', Brightness.light)]) {
+      for (final taken in ['other', 'off']) {
+        final (control, _) = await start(tester, language: language, light: light);
+        control.emit({'taken': taken});
+        await tester.pumpAndSettle();
+        await shot(tester, '${language}_home_taken_$taken');
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
   testWidgets('servers, settings and routing, in Persian', skip: !_shots, (tester) async {
     await start(tester);
     await tester.tap(find.text('سرورها'));

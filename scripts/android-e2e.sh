@@ -21,6 +21,11 @@
 #   - disconnects, and checks that the phone's traffic is its own again;
 #   - connects and disconnects once more from the tile in the quick
 #     settings;
+#   - disconnects from the app's button and from the notification, has
+#     another VPN (scripts/other-vpn) take Novra's place, and turns Novra off
+#     in the phone's settings: the engine's log says each time who it was, the
+#     screen what the phone did, and only that, and Novra does not connect
+#     again by itself;
 #   - shares pictures of QR codes with the app, the profile's and a short
 #     link's, which reads them and offers the links;
 #   - lets only the shell's apps through the tunnel, then all but them,
@@ -240,7 +245,11 @@ for _ in $(seq 1 20); do
 done
 [ "$(ask "$HOST" 8083)" = "novra-e2e-page" ] || fail "after the tile was touched again the phone's traffic is not its own again"
 adb shell cmd statusbar collapse
-echo "the tile connects and disconnects"
+# What the engine's log says of who disconnected last, since it was emptied.
+who() { adb logcat -d -s GoLog:V | grep 'msg=disconnecting' | tail -n 1 | tr -d '\r'; }
+who | grep -q 'the quick settings tile' || fail "disconnected from the tile, the engine's log says: '$(who)'"
+if adb logcat -d -s flutter:V | grep 'novra: the phone took the VPN'; then fail "disconnected from the tile, the screen was told that the phone did it"; fi
+echo "the tile connects and disconnects: $(who)"
 
 say "the apps that go through the tunnel"
 # What the screen of the apps keeps, where the VPN reads it when it
@@ -294,7 +303,161 @@ for _ in $(seq 1 8); do
 done
 echo "the shell left out: its traffic is its own while the tunnel is up"
 disconnect
+# The app is stopped first: a running one keeps what it read, and would write it again.
+adb shell am force-stop "$PKG"
 adb shell "rm -f /data/data/$PKG/shared_prefs/novra.xml"
+
+say "who disconnected, and a VPN that the phone took"
+# What the screen was told that the phone did with the VPN.
+taken() { adb logcat -d -s flutter:V | grep -o 'novra: the phone took the VPN, [a-z]*' | sed 's/.*, //' | tr '\n' ' '; }
+up() { adb logcat -d -s GoLog:V 2>/dev/null | grep -c 'msg=connected' || true; }
+connect() {
+	adb logcat -c || true
+	adb shell am start-foreground-service -n "$PKG/.NovraVpnService" > /dev/null
+	for _ in $(seq 1 60); do
+		[ "$(up)" -gt 0 ] && return 0
+		sleep 1
+	done
+	fail "the engine did not say it is connected"
+}
+# What is on the screen: "at TEXT..." says where the first thing is that has one
+# of these for a line of its text, or of what it is called; "has TEXT" whether
+# anything on it says so.
+cat > "$WORK/ui.py" <<'PY'
+import re, sys
+import xml.etree.ElementTree as ET
+try:
+    nodes = list(ET.parse(sys.argv[1]).iter("node"))
+except (ET.ParseError, OSError):
+    sys.exit(2)
+says = [(n, [x.strip() for a in ("text", "content-desc") for x in n.get(a, "").splitlines() if x.strip()]) for n in nodes]
+if sys.argv[2] == "has":
+    sys.exit(0 if any(sys.argv[3] in x for _, lines in says for x in lines) else 1)
+if sys.argv[2] == "all":
+    print(" | ".join(x for _, lines in says for x in lines)[:1500])
+    sys.exit()
+for want in sys.argv[3:]:
+    for n, lines in says:
+        if want.lower() in [x.lower() for x in lines]:
+            x0, y0, x1, y1 = map(int, re.findall(r"\d+", n.get("bounds")))
+            print((x0 + x1) // 2, (y0 + y1) // 2)
+            sys.exit()
+PY
+look() {
+	adb shell uiautomator dump /data/local/tmp/ui.xml > /dev/null 2>&1 || true
+	adb shell cat /data/local/tmp/ui.xml > "$WORK/ui.xml" 2> /dev/null || true
+}
+tap() { # touches the first thing there is of these
+	for _ in $(seq 1 15); do
+		look
+		at=$(python3 -I "$WORK/ui.py" "$WORK/ui.xml" at "$@" || true)
+		if [ -n "$at" ]; then
+			# shellcheck disable=SC2086 # two numbers
+			adb shell input tap $at
+			return 0
+		fi
+		sleep 1
+	done
+	echo "on the screen: $(python3 -I "$WORK/ui.py" "$WORK/ui.xml" all || true)"
+	return 1
+}
+OTHERS="Another VPN took Novra's place. Close it and connect again."
+OFFS="Novra's VPN was turned off on the phone."
+screen() { # that the app's home page says $1 of the VPN, or, with nothing, neither
+	local here=${1:-Servers} # the name of another page of the app, at the bottom of this one
+	adb shell am start -n "$PKG/.MainActivity" > /dev/null
+	for _ in $(seq 1 15); do
+		sleep 1
+		look
+		python3 -I "$WORK/ui.py" "$WORK/ui.xml" has "$here" && break
+	done
+	python3 -I "$WORK/ui.py" "$WORK/ui.xml" has "$here" || fail "the screen does not say '$here': $(python3 -I "$WORK/ui.py" "$WORK/ui.xml" all)"
+	for text in "$OTHERS" "$OFFS"; do
+		[ "$text" != "${1:-}" ] || continue
+		if python3 -I "$WORK/ui.py" "$WORK/ui.xml" has "$text"; then fail "the screen says '$text'"; fi
+	done
+}
+# The screen as it is, for a person to look at.
+picture() {
+	mkdir -p "${SCREENS:=$WORK/screens}"
+	adb exec-out screencap -p > "$SCREENS/$1.png" || true
+}
+awaits() { # what, for how many seconds, and what is to say that it is so
+	local what=$1 most=$2
+	shift 2
+	for _ in $(seq 1 "$most"); do
+		if "$@"; then return 0; fi
+		sleep 1
+	done
+	fail "$what: $(adb logcat -d -s GoLog:V flutter:V | tail -n 12)"
+}
+says() { who | grep -q "$1"; }
+stays() { # that Novra is down, and stays so, with what this phone did said as $1
+	sleep 15
+	[ "$(up)" = 1 ] || fail "Novra connected again by itself: $(adb logcat -d -s GoLog:V | grep 'msg=connected')"
+	[ "$(adb logcat -d -s GoLog:V | grep -c 'msg=disconnecting')" = 1 ] || fail "it disconnected more than once: $(adb logcat -d -s GoLog:V | grep msg=disconnecting)"
+	[ "$(taken)" = "$1" ] || fail "of the VPN the screen was told '$(taken)', and not '$1'"
+}
+
+# The notification is shown only once the phone was asked for it.
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+adb shell am start -n "$PKG/.MainActivity" > /dev/null
+connect
+tap "Disconnect" || fail "the app's button was not found"
+awaits "disconnected with the app's button" 20 says "the app's button"
+stays ""
+screen
+echo "$(who)"
+
+connect
+adb shell cmd statusbar expand-notifications
+sleep 2
+tap "Disconnect" || { tap "Expand" && tap "Disconnect"; } || fail "the notification's button was not found"
+awaits "disconnected from the notification" 20 says "the notification"
+adb shell cmd statusbar collapse
+stays ""
+screen
+echo "$(who)"
+
+# Another VPN takes the phone's as soon as it is opened, and is up itself some
+# seconds later, as one that connects first.
+OTHER=test.other.vpn
+"$HERE/scripts/other-vpn/build.sh" "$WORK/other.apk"
+adb install -r "$WORK/other.apk" > /dev/null
+adb shell appops set "$OTHER" ACTIVATE_VPN allow
+adb shell am start -n "$PKG/.MainActivity" > /dev/null
+connect
+adb shell am start -n "$OTHER/.Open" --ei after 4000 > /dev/null
+awaits "another VPN took the phone's" 20 says "the phone"
+stays "off other "
+adb logcat -d -s OtherVpn:V | grep -q ': up' || fail "the other VPN is not up: $(adb logcat -d -s OtherVpn:V)"
+screen "$OTHERS"
+picture taken-other
+echo "$(who); the screen was told: $(taken)"
+adb shell am force-stop "$OTHER"
+adb uninstall "$OTHER" > /dev/null
+
+# Turned off in the phone's own settings.
+connect
+[ -z "$(taken)" ] || fail "connected again, the screen was told '$(taken)'"
+adb shell am start -a android.settings.VPN_SETTINGS > /dev/null
+tap "Novra" || fail "the phone's VPN settings do not list Novra"
+sleep 1
+tap "Disconnect" || fail "the phone's VPN settings do not offer to disconnect Novra"
+awaits "disconnected in the phone's settings" 20 says "the phone"
+stays "off "
+screen "$OFFS"
+picture taken-off
+echo "$(who); the screen was told: $(taken)"
+# Its button opens those settings again.
+tap "The phone's VPN settings" || fail "the screen has no button for the phone's VPN settings"
+awaits "the phone's VPN settings opened" 10 sh -c "adb shell dumpsys activity activities | grep -i 'ResumedActivity' | grep -qi 'com.android.settings'"
+# With the next connection it is gone. (The settings are left as a person leaves them.)
+adb shell input keyevent KEYCODE_BACK
+connect
+screen
+picture connected-again
+disconnect
 
 say "an XHTTP way without TLS"
 # A server from its file, with one way: XHTTP without TLS. The phone

@@ -52,7 +52,11 @@ class NovraTileService : TileService() {
             val state = Engine.state(applicationContext)
             main.post {
                 if (state != "idle" && state != "failed") {
-                    startService(Intent(this, NovraVpnService::class.java).setAction(NovraVpnService.ACTION_DISCONNECT))
+                    startService(
+                        Intent(this, NovraVpnService::class.java)
+                            .setAction(NovraVpnService.ACTION_DISCONNECT)
+                            .putExtra(NovraVpnService.EXTRA_BY, NovraVpnService.BY_TILE),
+                    )
                 } else if (VpnService.prepare(this) != null) {
                     // The phone has to ask first, and only a screen can be asked on.
                     openApp()
