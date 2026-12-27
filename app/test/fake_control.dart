@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:novra/control.dart';
 import 'package:novra/models.dart';
@@ -414,6 +415,19 @@ class FakeControl implements Control {
         return _answer('engine.speed');
       case 'geo.info':
         return _answer('geo.info');
+      case 'firsts.check':
+        // A text is wrong here at the first part "q", as the engine says it.
+        for (final (i, b) in (params!['firsts'] as List).indexed) {
+          for (final (k, text) in ((b as Map)['packets'] as List).indexed) {
+            final at = '$text'.indexOf('<q>');
+            if (at < 0 && '$text'.isNotEmpty) continue;
+            return {
+              'wrong': {'what': at < 0 ? 'empty' : 'part', 'beginning': i + 1, 'packet': k + 1, 'at': max(at, -1) + 2, if (at >= 0) 'is': 'q'},
+              'error': 'it is wrong',
+            };
+          }
+        }
+        return <String, Object?>{};
       case 'routing.check':
         return _check(params!);
       case 'routing.import':

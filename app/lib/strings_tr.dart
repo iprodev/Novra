@@ -32,6 +32,7 @@ const _forms = {
   'sni': 'ad küçük parçalarda',
   'stun': 'önce bir STUN isteği',
   'dns': 'önce bir DNS sorgusu',
+  'own': 'önce bu ağ için yazılan paketler',
   'uneven': 'ikinci biçim',
   'plain': 'TLS\'siz',
   'relay': 'bir aktarıcı üzerinden',
@@ -458,6 +459,62 @@ class STr extends S {
   String get learnTitle => "Her ağın sınırını öğren";
   @override
   String get learnBody => "Bazı ağlar her bağlantıyı belli bir miktar veriden ya da birkaç saniyeden sonra sessizce keser. Uygulama bu sınırı her ağ için öğrenir ve bundan sonra her bağlantıyı sınıra varmadan, kesintisiz olarak yenisiyle değiştirir. Hiçbir şeyin kesilmediği yerde hiçbir şey değişmez.";
+  @override
+  String get firstsTitle => "UDP yollarının ilk paketleri";
+  @override
+  String get firstsBody => "Bazı ağların filtreleri bir UDP akışını ilk paketlerinden tanır ve neyin geçtiği operatörden operatöre değişir. Buraya yazdığınız, QUIC yollarının ve HTTP/3 üzerinden XHTTP'nin paketlerinden önce gider; her ağda ve sunucunun verdiğinin yerine. Ne burada ne de sunucuda bir şey yazılıysa bu yollar yoktur.";
+  @override
+  String get firstsFromServer => "Sunucunun verdiği gibi";
+  @override
+  String get firstsTurns => "En çok dört. Her birine iki saniye verilir, sonra sıra bir sonrakine geçer; yanıt alan, bir dahaki sefere önce gider.";
+  @override
+  String firstsPackets(int n) => '$n paket';
+  @override
+  String firstsOne(String n) => "Başlangıç $n";
+  @override
+  String get firstsName => "Adı";
+  @override
+  String get firstsNameBody => "Raporlar hangisinin yanıt aldığını bu adla söyler.";
+  @override
+  String firstsPacket(String n) => "Paket $n";
+  @override
+  String get firstsAddPacket => "Paket ekle";
+  @override
+  String firstsDropPacket(String n) => "Paket $n kalksın";
+  @override
+  String get firstsAdd => "Başka bir başlangıç ekle";
+  @override
+  String get firstsLanguage => "Bir paket nasıl yazılır";
+  @override
+  String get firstsLanguageBody => "Xray (exp türü noise) ve AmneziaWG (I1–I5) nasıl yazıyorsa öyle: onların metinleri olduğu gibi çalışır. Bir ile üç paket, her biri en çok 1250 bayt; her seferinde yeniden yapılır.";
+  @override
+  List<(String, String)> get firstsParts => const [
+        ('<b 0d0a>', "bu baytlar, onaltılık, başında 0x olsa da olmasa da"),
+        ('<r 24>, <r 10-20>', "bu kadar rastgele bayt"),
+        ('<rc 5>', "rastgele harfler, a-z ve A-Z"),
+        ('<rd 5>', "rastgele rakamlar"),
+        ('<t>', "zaman, 4 bayt"),
+        ('<c>', "sayaç, 4 bayt"),
+        ('<n>', "8 rastgele bayt"),
+      ];
+  @override
+  String firstsAt(String n, String what) => "$n. karakter: $what";
+  @override
+  String firstsWrongWhat(String what, String found) => switch (what) {
+        'outside' => "“$found”, < ve > dışında",
+        'open' => "“$found” sonrasında > yok",
+        'part' => "“$found” diye bir parça yok; b, r, rc, rd, t, c ve n var",
+        'hex' => "“$found” onaltılık rakam çiftleri değil",
+        'count' => "“$found” ne bir sayı ne de 5-10 gibi iki sayı",
+        'more' => "“$found” burada fazla: t, c ve n bir şey almaz",
+        'empty' => "paket boş",
+        'long' => "$found bayta varabilir; bir paket en çok 1250 bayttır",
+        'name' => "“$found” bir ad değil: en çok 24 harf, rakam, boşluk, . _ ve -",
+        'twice' => "“$found” adında iki tane var",
+        'packets' => "bir başlangıçta bir ile üç paket olur",
+        'many' => "bir ağ için en çok dört",
+        _ => what,
+      };
   @override
   String get checkWaysTitle => "Diğer yolları ara sıra dene";
   @override

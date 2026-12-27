@@ -32,6 +32,7 @@ const _forms = {
   'sni': '域名拆成小段',
   'stun': '先发一个 STUN 请求',
   'dns': '先发一个 DNS 查询',
+  'own': '先发为此网络编写的数据包',
   'uneven': '第二种形式',
   'plain': '无 TLS',
   'relay': '经中继',
@@ -429,6 +430,62 @@ class SZh extends S {
   String get learnTitle => "学习各网络的限制";
   @override
   String get learnBody => "有些网络会在每条连接传输一定数据或持续几秒后，悄无声息地将其切断。应用会了解每个网络的这个限度，此后每条连接在达到限度之前就会被新的连接无缝替换。在不切断连接的网络上，什么都不会改变。";
+  @override
+  String get firstsTitle => "UDP 线路的首个数据包";
+  @override
+  String get firstsBody => "有些网络的过滤器会根据最初的数据包来识别 UDP 流，而能通过的内容因运营商而异。你在这里写的内容会在 QUIC 线路和基于 HTTP/3 的 XHTTP 的数据包之前发出，适用于所有网络，并取代服务器给出的内容。如果这里和服务器上都没有写任何内容，这些线路就不存在。";
+  @override
+  String get firstsFromServer => "以服务器给出的为准";
+  @override
+  String get firstsTurns => "最多四个。每个给两秒，然后轮到下一个；得到应答的下次先发。";
+  @override
+  String firstsPackets(int n) => '$n 个数据包';
+  @override
+  String firstsOne(String n) => "开头 $n";
+  @override
+  String get firstsName => "名称";
+  @override
+  String get firstsNameBody => "报告用它来说明哪一个得到了应答。";
+  @override
+  String firstsPacket(String n) => "数据包 $n";
+  @override
+  String get firstsAddPacket => "添加数据包";
+  @override
+  String firstsDropPacket(String n) => "移除数据包 $n";
+  @override
+  String get firstsAdd => "再添加一个开头";
+  @override
+  String get firstsLanguage => "数据包的写法";
+  @override
+  String get firstsLanguageBody => "与 Xray（exp 类型的 noise）和 AmneziaWG（I1 至 I5）的写法相同，它们的文本可原样使用。一至三个数据包，每个最多 1250 字节，每次都重新生成。";
+  @override
+  List<(String, String)> get firstsParts => const [
+        ('<b 0d0a>', "这些字节（十六进制），前面可加 0x"),
+        ('<r 24>, <r 10-20>', "这么多随机字节"),
+        ('<rc 5>', "随机字母，a-z 与 A-Z"),
+        ('<rd 5>', "随机数字"),
+        ('<t>', "时间，4 字节"),
+        ('<c>', "计数器，4 字节"),
+        ('<n>', "8 个随机字节"),
+      ];
+  @override
+  String firstsAt(String n, String what) => "第 $n 个字符：$what";
+  @override
+  String firstsWrongWhat(String what, String found) => switch (what) {
+        'outside' => "“$found”在 < 与 > 之外",
+        'open' => "“$found”之后没有 >",
+        'part' => "没有“$found”这一部分；只有 b、r、rc、rd、t、c 和 n",
+        'hex' => "“$found”不是成对的十六进制数字",
+        'count' => "“$found”既不是数字，也不是 5-10 这样的两个数字",
+        'more' => "“$found”在此多余：t、c 和 n 不带参数",
+        'empty' => "数据包为空",
+        'long' => "可能达到 $found 字节；每个数据包最多 1250 字节",
+        'name' => "“$found”不能作名称：最多 24 个字母、数字、空格、. _ 和 -",
+        'twice' => "有两个都叫“$found”",
+        'packets' => "一个开头有一至三个数据包",
+        'many' => "每个网络最多四个",
+        _ => what,
+      };
   @override
   String get checkWaysTitle => "不时检查其他线路";
   @override

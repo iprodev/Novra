@@ -32,6 +32,7 @@ const _forms = {
   'sni': 'ناو لە پارچەی ورددا',
   'stun': 'یەکەم داواکارییەکی STUN',
   'dns': 'یەکەم پرسیارێکی DNS',
+  'own': 'یەکەم پاکەتی نووسراو بۆ ئەم تۆڕە',
   'uneven': 'شێوەی دووەم',
   'plain': 'بێ TLS',
   'relay': 'لە ڕێگەی ڕیلەوە',
@@ -457,6 +458,62 @@ class SCkb extends S {
   String get learnTitle => "فێربوونی سنووری هەر تۆڕێک";
   @override
   String get learnBody => "هەندێک تۆڕ هەموو پەیوەندییەک دوای بڕێک داتا یان چەند چرکەیەک بێدەنگ دەپچڕێنن. بەرنامەکە ئەم سنوورە بۆ هەر تۆڕێک فێر دەبێت و لەوە بەدواوە هەر پەیوەندییەک پێش گەیشتن بەو سنوورە، بێ پچڕان بە پەیوەندییەکی نوێ دەگۆڕدرێت. لەو شوێنەی هیچ ناپچڕێت، هیچ ناگۆڕدرێت.";
+  @override
+  String get firstsTitle => "یەکەم پاکەتی ڕێگاکانی UDP";
+  @override
+  String get firstsBody => "پاڵێوەری هەندێک تۆڕ هەر لێشاوێکی UDP بە پاکەتە یەکەمەکانی دەناسێتەوە، و ئەوەی تێدەپەڕێت لە ئۆپەراتۆرێکەوە بۆ یەکێکی تر جیاوازە. ئەوەی لێرە دەینووسیت لە پێش پاکەتەکانی ڕێگاکانی QUIC و XHTTP بەسەر HTTP/3 دەڕوات، لە هەموو تۆڕێکدا و لە جێی ئەوەی ڕاژەکار دەیدات. لەو شوێنەی نە لێرە و نە لە ڕاژەکار هیچ نەنووسرابێت، ئەم ڕێگایانە نین.";
+  @override
+  String get firstsFromServer => "هەر وەک ئەوەی ڕاژەکار دەیدات";
+  @override
+  String get firstsTurns => "تا چوار دەستپێک. هەر یەکەیان دوو چرکەی پێ دەدرێت و پاشان نۆرەی ئەوەی دواترە؛ ئەوەی وەڵامی وەرگرت جاری داهاتوو یەکەم دەڕوات.";
+  @override
+  String firstsPackets(int n) => '${number('$n')} پاکەت';
+  @override
+  String firstsOne(String n) => "دەستپێکی $n";
+  @override
+  String get firstsName => "ناوەکەی";
+  @override
+  String get firstsNameBody => "ڕاپۆرتەکان بەم ناوە دەڵێن کامیان وەڵامی وەرگرت.";
+  @override
+  String firstsPacket(String n) => "پاکەتی $n";
+  @override
+  String get firstsAddPacket => "پاکەتێک زیاد بکە";
+  @override
+  String firstsDropPacket(String n) => "سڕینەوەی پاکەتی $n";
+  @override
+  String get firstsAdd => "دەستپێکێکی تر زیاد بکە";
+  @override
+  String get firstsLanguage => "پاکەت چۆن دەنووسرێت";
+  @override
+  String get firstsLanguageBody => "هەر وەک Xray (‏noise لە جۆری exp) و AmneziaWG (‏I1 تا I5) دەینووسن: دەقەکانیان بەبێ گۆڕین کار دەکەن. یەک تا سێ پاکەت، هەر یەک لانی زۆر ١٢٥٠ بایت، و هەموو جارێک لە نوێ دروست دەکرێن.";
+  @override
+  List<(String, String)> get firstsParts => const [
+        ('<b 0d0a>', "ئەم بایتانە بە هێکس، بە 0x یان بەبێ ئەو"),
+        ('<r 24>, <r 10-20>', "ئەوەندە بایتی هەڕەمەکی"),
+        ('<rc 5>', "پیتی هەڕەمەکی، a-z و A-Z"),
+        ('<rd 5>', "ژمارەی هەڕەمەکی"),
+        ('<t>', "کات، لە ٤ بایتدا"),
+        ('<c>', "ژمێرەر، لە ٤ بایتدا"),
+        ('<n>', "٨ بایتی هەڕەمەکی"),
+      ];
+  @override
+  String firstsAt(String n, String what) => "نووسەی $n: $what";
+  @override
+  String firstsWrongWhat(String what, String found) => switch (what) {
+        'outside' => "«$found» لە دەرەوەی < و >ـە",
+        'open' => "دوای «$found» نیشانەی > نییە",
+        'part' => "بەشی «$found» نییە؛ تەنها b، r، rc، rd، t، c و n هەن",
+        'hex' => "«$found» جووت‌جووتی ژمارەی هێکس نییە",
+        'count' => "«$found» نە ژمارەیە و نە دوو ژمارەی وەک 5-10",
+        'more' => "«$found» لێرە زیادە: t، c و n هیچ وەرناگرن",
+        'empty' => "پاکەتەکە بەتاڵە",
+        'long' => "دەگاتە $found بایت؛ پاکەت لانی زۆر ١٢٥٠ بایتە",
+        'name' => "«$found» ناو نییە: تا ٢٤ پیت، ژمارە، بۆشایی، . و _ و -",
+        'twice' => "دووان ناویان «$found»ـە",
+        'packets' => "دەستپێک یەک تا سێ پاکەتی هەیە",
+        'many' => "بۆ هەر تۆڕێک لانی زۆر چوار",
+        _ => what,
+      };
   @override
   String get checkWaysTitle => "جار جار ڕێگاکانی تر تاقی بکەرەوە";
   @override

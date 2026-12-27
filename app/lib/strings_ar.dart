@@ -32,6 +32,7 @@ const _forms = {
   'sni': 'الاسم في أجزاء صغيرة',
   'stun': 'طلب STUN أولًا',
   'dns': 'استعلام DNS أولًا',
+  'own': 'الحزم المكتوبة لهذه الشبكة أولًا',
   'uneven': 'الشكل الثاني',
   'plain': 'بلا TLS',
   'relay': 'عبر مُرحِّل',
@@ -447,6 +448,62 @@ class SAr extends S {
   String get learnTitle => "تعلّم حدّ كل شبكة";
   @override
   String get learnBody => "بعض الشبكات تقطع كل اتصال بصمت بعد قدر من البيانات أو بعد ثوانٍ. يتعلّم التطبيق هذا الحدّ لكل شبكة، ومن ثمّ يُستبدل كل اتصال باتصال جديد قبل بلوغه، دون انقطاع. وحيث لا يُقطع شيء لا يتغيّر شيء.";
+  @override
+  String get firstsTitle => "أول حزم طرق UDP";
+  @override
+  String get firstsBody => "مرشّحات بعض الشبكات تعرف تدفّق UDP من حزمه الأولى، وما يمرّ يختلف من مشغّل إلى آخر. ما تكتبه هنا يسبق حزم طرق QUIC وXHTTP عبر HTTP/3، على كل شبكة، ومكان ما يعطيه الخادم. وحيث لم يُكتب شيء، لا هنا ولا على الخادم، لا وجود لهذه الطرق.";
+  @override
+  String get firstsFromServer => "كما يعطيه الخادم";
+  @override
+  String get firstsTurns => "حتى أربع بدايات. تُعطى كل واحدة ثانيتين ثم يأتي دور التي بعدها؛ والتي أُجيبت تذهب أولًا في المرة التالية.";
+  @override
+  String firstsPackets(int n) => n == 1 ? 'حزمة واحدة' : n == 2 ? 'حزمتان' : '${number('$n')} حزم';
+  @override
+  String firstsOne(String n) => "بداية $n";
+  @override
+  String get firstsName => "اسمها";
+  @override
+  String get firstsNameBody => "به تقول التقارير أيّها أُجيبت.";
+  @override
+  String firstsPacket(String n) => "الحزمة $n";
+  @override
+  String get firstsAddPacket => "إضافة حزمة";
+  @override
+  String firstsDropPacket(String n) => "حذف الحزمة $n";
+  @override
+  String get firstsAdd => "إضافة بداية أخرى";
+  @override
+  String get firstsLanguage => "كيف تُكتب الحزمة";
+  @override
+  String get firstsLanguageBody => "كما يكتبها Xray (‏noise من نوع exp) وAmneziaWG (‏من I1 إلى I5): نصوصهما تعمل كما هي. من حزمة إلى ثلاث، كل منها 1250 بايت على الأكثر، وتُصنع من جديد في كل مرة.";
+  @override
+  List<(String, String)> get firstsParts => const [
+        ('<b 0d0a>', "هذه البايتات بالستّ عشري، مع 0x قبلها أو بدونها"),
+        ('<r 24>, <r 10-20>', "هذا العدد من البايتات العشوائية"),
+        ('<rc 5>', "أحرف عشوائية، a-z وA-Z"),
+        ('<rd 5>', "أرقام عشوائية"),
+        ('<t>', "الوقت، في 4 بايتات"),
+        ('<c>', "عدّاد، في 4 بايتات"),
+        ('<n>', "8 بايتات عشوائية"),
+      ];
+  @override
+  String firstsAt(String n, String what) => "المحرف $n: $what";
+  @override
+  String firstsWrongWhat(String what, String found) => switch (what) {
+        'outside' => "«$found» خارج < و>",
+        'open' => "لا > بعد «$found»",
+        'part' => "لا جزء اسمه «$found»؛ هناك b وr وrc وrd وt وc وn",
+        'hex' => "«$found» ليست أزواج أرقام ستّ عشرية",
+        'count' => "«$found» ليس عددًا ولا عددين مثل 5-10",
+        'more' => "«$found» زائد هنا: t وc وn لا تأخذ شيئًا",
+        'empty' => "الحزمة فارغة",
+        'long' => "قد تبلغ $found بايت؛ والحزمة 1250 على الأكثر",
+        'name' => "«$found» لا يصلح اسمًا: حتى 24 حرفًا ورقمًا ومسافة و. و_ و-",
+        'twice' => "هناك اثنتان باسم «$found»",
+        'packets' => "للبداية من حزمة إلى ثلاث",
+        'many' => "أربع على الأكثر لكل شبكة",
+        _ => what,
+      };
   @override
   String get checkWaysTitle => "جرّب الطرق الأخرى من حين لآخر";
   @override
