@@ -433,7 +433,7 @@ class SZh extends S {
   @override
   String get firstsTitle => "UDP 线路的首个数据包";
   @override
-  String get firstsBody => "有些网络的过滤器会根据最初的数据包来识别 UDP 流，而能通过的内容因运营商而异。你在这里写的内容会在 QUIC 线路和基于 HTTP/3 的 XHTTP 的数据包之前发出，适用于所有网络，并取代服务器给出的内容。如果这里和服务器上都没有写任何内容，这些线路就不存在。";
+  String get firstsBody => "有些网络的过滤器会根据最初的数据包来识别 UDP 流，而能通过的内容因运营商而异。你在这里写的内容会在 QUIC 线路和基于 HTTP/\u20603 的 XHTTP 的数据包之前发出，适用于所有网络，并取代服务器给出的内容。如果这里和服务器上都没有写任何内容，这些线路就不存在。";
   @override
   String get firstsFromServer => "以服务器给出的为准";
   @override
@@ -461,7 +461,7 @@ class SZh extends S {
   @override
   List<(String, String)> get firstsParts => const [
         ('<b 0d0a>', "这些字节（十六进制），前面可加 0x"),
-        ('<r 24>, <r 10-20>', "这么多随机字节"),
+        ('<r\u00a024>, <r\u00a010-20>', "这么多随机字节"),
         ('<rc 5>', "随机字母，a-z 与 A-Z"),
         ('<rd 5>', "随机数字"),
         ('<t>', "时间，4 字节"),

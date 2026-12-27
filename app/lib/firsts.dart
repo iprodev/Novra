@@ -182,7 +182,7 @@ class _BeginningScreenState extends State<BeginningScreen> {
     final s = S.of(context);
     final theme = Theme.of(context);
     return SubScreen(
-      title: s.firstsTitle,
+      title: _new ? s.firstsAdd : widget.list[widget.at].name,
       actions: [
         if (!_new)
           IconButton(

@@ -460,9 +460,9 @@ class STr extends S {
   @override
   String get learnBody => "Bazı ağlar her bağlantıyı belli bir miktar veriden ya da birkaç saniyeden sonra sessizce keser. Uygulama bu sınırı her ağ için öğrenir ve bundan sonra her bağlantıyı sınıra varmadan, kesintisiz olarak yenisiyle değiştirir. Hiçbir şeyin kesilmediği yerde hiçbir şey değişmez.";
   @override
-  String get firstsTitle => "UDP yollarının ilk paketleri";
+  String get firstsTitle => "UDP'nin ilk paketleri";
   @override
-  String get firstsBody => "Bazı ağların filtreleri bir UDP akışını ilk paketlerinden tanır ve neyin geçtiği operatörden operatöre değişir. Buraya yazdığınız, QUIC yollarının ve HTTP/3 üzerinden XHTTP'nin paketlerinden önce gider; her ağda ve sunucunun verdiğinin yerine. Ne burada ne de sunucuda bir şey yazılıysa bu yollar yoktur.";
+  String get firstsBody => "Bazı ağların filtreleri bir UDP akışını ilk paketlerinden tanır ve neyin geçtiği operatörden operatöre değişir. Buraya yazdığınız, QUIC yollarının ve HTTP/\u20603 üzerinden XHTTP'nin paketlerinden önce gider; her ağda ve sunucunun verdiğinin yerine. Ne burada ne de sunucuda bir şey yazılıysa bu yollar yoktur.";
   @override
   String get firstsFromServer => "Sunucunun verdiği gibi";
   @override
@@ -490,7 +490,7 @@ class STr extends S {
   @override
   List<(String, String)> get firstsParts => const [
         ('<b 0d0a>', "bu baytlar, onaltılık, başında 0x olsa da olmasa da"),
-        ('<r 24>, <r 10-20>', "bu kadar rastgele bayt"),
+        ('<r\u00a024>, <r\u00a010-20>', "bu kadar rastgele bayt"),
         ('<rc 5>', "rastgele harfler, a-z ve A-Z"),
         ('<rd 5>', "rastgele rakamlar"),
         ('<t>', "zaman, 4 bayt"),

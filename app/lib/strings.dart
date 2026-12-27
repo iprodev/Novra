@@ -1261,9 +1261,9 @@ class SEn extends S {
   @override
   String get learnBody => "Some networks cut every connection off without a word after so much data or so many seconds. The app learns how much that is on each network, and from then on replaces each connection with a new one before it gets there, without a break. Where nothing is cut off, nothing changes.";
   @override
-  String get firstsTitle => "First packets of the UDP ways";
+  String get firstsTitle => "First packets over UDP";
   @override
-  String get firstsBody => "Filters of some networks know a UDP flow by its first packets, and what gets through differs from one operator to another. What you write here goes ahead of the QUIC ways and of XHTTP over HTTP/3, on every network, in the place of what the server gives. Where nothing is written, neither here nor on the server, these ways are not there.";
+  String get firstsBody => "Filters of some networks know a UDP flow by its first packets, and what gets through differs from one operator to another. What you write here goes ahead of the QUIC ways and of XHTTP over HTTP/\u20603, on every network, in the place of what the server gives. Where nothing is written, neither here nor on the server, these ways are not there.";
   @override
   String get firstsFromServer => "As the server gives it";
   @override
@@ -1291,7 +1291,7 @@ class SEn extends S {
   @override
   List<(String, String)> get firstsParts => const [
         ('<b 0d0a>', "these bytes, in hexadecimal, with 0x before them or without"),
-        ('<r 24>, <r 10-20>', "so many random bytes"),
+        ('<r\u00a024>, <r\u00a010-20>', "so many random bytes"),
         ('<rc 5>', "random letters, a-z and A-Z"),
         ('<rd 5>', "random digits"),
         ('<t>', "the time, in 4 bytes"),
@@ -2394,7 +2394,7 @@ class SFa extends S {
   @override
   String get firstsTitle => "بسته‌ی اول راه‌های UDP";
   @override
-  String get firstsBody => "فیلتر بعضی شبکه‌ها هر جریان UDP را از روی بسته‌های اولش می‌شناسد، و آنچه رد می‌شود برای هر اپراتور فرق دارد. آنچه اینجا بنویسید پیش از بسته‌های راه‌های QUIC و XHTTP روی HTTP/3 می‌رود، روی هر شبکه‌ای و به‌جای آنچه سرور می‌دهد. جایی که نه اینجا چیزی نوشته شده و نه در سرور، این راه‌ها نیستند.";
+  String get firstsBody => "فیلتر بعضی شبکه‌ها هر جریان UDP را از روی بسته‌های اولش می‌شناسد، و آنچه رد می‌شود برای هر اپراتور فرق دارد. آنچه اینجا بنویسید پیش از بسته‌های راه‌های QUIC و XHTTP روی HTTP/\u20603 می‌رود، روی هر شبکه‌ای و به‌جای آنچه سرور می‌دهد. جایی که نه اینجا چیزی نوشته شده و نه در سرور، این راه‌ها نیستند.";
   @override
   String get firstsFromServer => "همان که سرور می‌دهد";
   @override
@@ -2422,7 +2422,7 @@ class SFa extends S {
   @override
   List<(String, String)> get firstsParts => const [
         ('<b 0d0a>', "همین بایت‌ها، به‌صورت هگز، با 0x یا بی آن"),
-        ('<r 24>, <r 10-20>', "این تعداد بایت تصادفی"),
+        ('<r\u00a024>, <r\u00a010-20>', "این تعداد بایت تصادفی"),
         ('<rc 5>', "حرف تصادفی، a-z و A-Z"),
         ('<rd 5>', "رقم تصادفی"),
         ('<t>', "زمان، در ۴ بایت"),
