@@ -471,7 +471,7 @@ class SCkb extends S {
   @override
   String firstsOne(String n) => "دەستپێکی $n";
   @override
-  String get firstsName => "ناوەکەی";
+  String get firstsName => "ناو";
   @override
   String get firstsNameBody => "ڕاپۆرتەکان بەم ناوە دەڵێن کامیان وەڵامی وەرگرت.";
   @override

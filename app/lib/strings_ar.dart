@@ -461,7 +461,7 @@ class SAr extends S {
   @override
   String firstsOne(String n) => "بداية $n";
   @override
-  String get firstsName => "اسمها";
+  String get firstsName => "الاسم";
   @override
   String get firstsNameBody => "به تقول التقارير أيّها أُجيبت.";
   @override

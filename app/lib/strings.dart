@@ -1273,7 +1273,7 @@ class SEn extends S {
   @override
   String firstsOne(String n) => "Beginning $n";
   @override
-  String get firstsName => "Its name";
+  String get firstsName => "Name";
   @override
   String get firstsNameBody => "The reports say by it which one was answered.";
   @override

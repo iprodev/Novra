@@ -472,7 +472,7 @@ class STr extends S {
   @override
   String firstsOne(String n) => "Başlangıç $n";
   @override
-  String get firstsName => "Adı";
+  String get firstsName => "Ad";
   @override
   String get firstsNameBody => "Raporlar hangisinin yanıt aldığını bu adla söyler.";
   @override
@@ -480,7 +480,7 @@ class STr extends S {
   @override
   String get firstsAddPacket => "Paket ekle";
   @override
-  String firstsDropPacket(String n) => "Paket $n kalksın";
+  String firstsDropPacket(String n) => "$n. paketi kaldır";
   @override
   String get firstsAdd => "Başka bir başlangıç ekle";
   @override
