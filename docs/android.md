@@ -299,10 +299,11 @@ first on that network the next time.
 
 A way over DNS is the last resort: it answers soon, its queries being
 small, and carries little, so it is never taken for being fast. Connecting,
-it is tried after every other way, wherever it stands in the list; ways
-kept ready beside the one in use carry the bytes before it does; and while
-it is in use, the other ways are tried again after two minutes, four, and
-then every eight (every thirty seconds, with ways kept ready), the first
+it is tried once every other way came to nothing, wherever it stands in the
+list, or after ten seconds beside those that are being tried yet; connected, one is
+made ready as soon as the other ways are in trouble, and carries what is asked
+until one of them answers (core v0.99.0); and while it is in use, the other ways are tried
+at once, and again after two minutes, four, and then every eight, the first
 that works taking the connection over.
 
 ## A newer version
