@@ -61,5 +61,10 @@ mkdir -p "$dmg"
 cp -R "$app" "$dmg/"
 ln -s /Applications "$dmg/Applications"
 rm -f dist/Novra-macos-universal.dmg
-hdiutil create -quiet -volname Novra -srcfolder "$dmg" -ov -format UDZO dist/Novra-macos-universal.dmg
+# On GitHub's machines something at times holds the volume for a moment.
+for try in 1 2 3 4; do
+	hdiutil create -volname Novra -srcfolder "$dmg" -ov -format UDZO dist/Novra-macos-universal.dmg && break
+	[ "$try" != 4 ] || fail "the disk image could not be made"
+	sleep 10
+done
 ls -l dist/Novra-macos-universal.dmg
