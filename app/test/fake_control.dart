@@ -75,6 +75,11 @@ class FakeControl implements Control {
   Map<String, Object?>? backupAsked;
   bool geoReset = false;
 
+  /// The pictures of subscriptions the engine has, in base64, by their
+  /// names: the recorded one; and those that were asked for.
+  final icons = <String, String>{'bb9149688cad02c94523370d1d3b027f': '${_answer('subscriptions.icon')['png']}'};
+  final iconAsked = <String>[];
+
   /// What profiles.ping answers for a profile, where not 120 ms.
   final pingAnswers = <String, Map<String, Object?>>{};
 
@@ -253,6 +258,11 @@ class FakeControl implements Control {
           ..['subscription'] = {...page}
           ..['servers'] = ['se.example.com'];
         return {...added, 'name': 'Frankfurt', 'ids': [added['id'], 'novra-c1-se']};
+      case 'subscriptions.icon':
+        iconAsked.add('${params!['icon']}');
+        final icon = icons[params['icon']];
+        if (icon == null) throw ControlError(ControlError.notFound, 'no such icon');
+        return {'png': icon};
       case 'subscriptions.set':
         subscriptionAsked = params;
         final url = '${params!['url']}';

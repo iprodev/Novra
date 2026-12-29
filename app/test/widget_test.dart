@@ -1726,6 +1726,68 @@ void main() {
     }
   });
 
+  testWidgets('a subscription\'s icon stands between the arrow and the name, its corners round, and the card is no higher for it', (tester) async {
+    phone(tester);
+    final (control, state) = await start(tester, phone: const Locale('en'));
+    const url = 'https://panel.example/sub/token#pin=00';
+    await state.importLink(url);
+    await tester.tap(find.text('Servers'));
+    await tester.pumpAndSettle();
+    final arrow = find.byIcon(Icons.expand_more), icon = find.byType(Image), title = find.text('Novra'), line = find.text('ali');
+    final head = find.ancestor(of: title, matching: find.byType(InkWell)).first;
+    expect(control.iconAsked, state.icons.keys);
+    expect(icon, findsOneWidget);
+    expect(tester.getSize(icon), const Size(40, 40));
+    final round = find.ancestor(of: icon, matching: find.byType(ClipRRect)).first;
+    expect(tester.getSize(round), const Size(40, 40));
+    expect(tester.widget<ClipRRect>(round).borderRadius, BorderRadius.circular(10));
+    expect(tester.getRect(icon).left, greaterThan(tester.getRect(arrow).right));
+    expect(tester.getRect(icon).right, lessThan(tester.getRect(title).left));
+    final high = tester.getSize(head).height;
+    expect(tester.getRect(icon).top, greaterThanOrEqualTo(tester.getRect(title).top));
+    expect(tester.getRect(icon).bottom, lessThanOrEqualTo(tester.getRect(line).bottom));
+
+    // From the right, where the words are.
+    await state.setLanguage('fa');
+    await tester.pumpAndSettle();
+    expect(tester.getRect(icon).right, lessThan(tester.getRect(arrow).left));
+    expect(tester.getRect(icon).left, greaterThan(tester.getRect(title).right));
+
+    // The same again: it is asked for once.
+    await state.refresh();
+    control.emit({'profile': 'novra-c1-de'});
+    await tester.pumpAndSettle();
+    expect(control.iconAsked, hasLength(1));
+
+    // One that the engine has not, one that is no picture, and none: the card
+    // is as it was, and nothing is said of it.
+    void now(String? name) {
+      for (final p in control.profiles) {
+        if (p['subscription'] case final Map page) name == null ? page.remove('icon') : page['icon'] = name;
+      }
+    }
+
+    now('0' * 32);
+    await state.refresh();
+    await tester.pumpAndSettle();
+    expect(control.iconAsked.last, '0' * 32);
+    expect(state.icons, isEmpty);
+    expect(tester.takeException(), isNull);
+    expect(icon, findsNothing);
+    control.icons['1' * 32] = 'bm8gcGljdHVyZQ==';
+    now('1' * 32);
+    await state.refresh();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    now(null);
+    await state.refresh();
+    await tester.pumpAndSettle();
+    expect(icon, findsNothing);
+    expect(state.icons, isEmpty);
+    expect(tester.getSize(head).height, high);
+  });
+
   testWidgets('a subscription is a card of its own: its name, the customer, what is left; its servers by name; its menu; automatic connection', (tester) async {
     phone(tester);
     final (control, state) = await start(tester, before: (c) => c.call('profiles.import', {'link': 'novra://home'}));

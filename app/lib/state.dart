@@ -197,6 +197,32 @@ class AppState extends ChangeNotifier {
     settings = (answers[2] as Map).cast<String, Object?>();
     _count();
     notifyListeners();
+    unawaited(_loadIcons());
+  }
+
+  /// The pictures of subscriptions, by their names ([Subscription.icon]),
+  /// each a PNG. A name is of one picture for good: it is asked for once.
+  final Map<String, Uint8List> icons = {};
+  final Set<String> _iconsAsked = {};
+
+  Future<void> _loadIcons() async {
+    final named = {
+      for (final p in profiles)
+        if (p.page case final page? when page.icon.isNotEmpty) page.icon,
+    };
+    icons.removeWhere((name, _) => !named.contains(name));
+    for (final name in named) {
+      if (icons.containsKey(name) || !_iconsAsked.add(name)) continue;
+      try {
+        final answer = await control.call('subscriptions.icon', {'icon': name});
+        icons[name] = base64Decode('${(answer as Map)['png']}');
+        notifyListeners();
+      } catch (e) {
+        debugPrint('novra: a subscription\'s icon is not shown: $e');
+      } finally {
+        _iconsAsked.remove(name);
+      }
+    }
   }
 
   /// Says whether the screens are being looked at. What was carried is

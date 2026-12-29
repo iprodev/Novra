@@ -288,6 +288,7 @@ class Subscription {
     this.customer = '',
     this.support = '',
     this.announce = '',
+    this.icon = '',
     this.hours = 0,
     this.everyHours = 0,
   });
@@ -304,6 +305,7 @@ class Subscription {
         customer: '${json['customer'] ?? ''}',
         support: '${json['support'] ?? ''}',
         announce: '${json['announce'] ?? ''}',
+        icon: '${json['icon'] ?? ''}',
         hours: EngineStatus._int(json['hours']),
         everyHours: json['every_h'] is num ? (json['every_h'] as num).toDouble() : 0,
       );
@@ -331,6 +333,10 @@ class Subscription {
   /// the page has to tell them, as the panel says.
   final String support;
   final String announce;
+
+  /// The page's picture, by the name the engine has it under
+  /// ([AppState.icons]); empty where it has none, or not yet.
+  final String icon;
 
   /// How often the user asked it to be fetched again: 0 as the page asks,
   /// -1 never by itself, else every so many hours.

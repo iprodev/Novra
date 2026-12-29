@@ -10,6 +10,7 @@
 @Tags(['shots'])
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -361,4 +362,20 @@ void main() {
     await shot(tester, 'fa_details_address');
     await tester.pumpWidget(const SizedBox());
   });
+
+  // Its picture is ICON, a file; else the recorded one.
+  for (final (name, language, light, ratio) in [('fa_icon_dark_3', 'fa', Brightness.dark, 3.0), ('en_icon_light_4', 'en', Brightness.light, 4.0), ('fa_icon_light_4', 'fa', Brightness.light, 4.0), ('en_icon_dark_3', 'en', Brightness.dark, 3.0)]) {
+    testWidgets('a subscription with its icon, $name', skip: !_shots, (tester) async {
+      final (control, state) = await start(tester, language: language, light: light);
+      tester.view.physicalSize = Size(390 * ratio, 700 * ratio);
+      tester.view.devicePixelRatio = ratio;
+      if (Platform.environment['ICON'] case final file?) control.icons.updateAll((_, _) => base64Encode(File(file).readAsBytesSync()));
+      await state.importLink('https://panel.example/sub/token#pin=00');
+      await tester.tap(find.text(language == 'fa' ? 'سرورها' : 'Servers'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => precacheImage(MemoryImage(state.icons.values.single), tester.element(find.byType(MaterialApp))));
+      await tester.pumpAndSettle();
+      await shot(tester, name);
+    });
+  }
 }

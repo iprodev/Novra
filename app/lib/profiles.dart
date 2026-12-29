@@ -257,6 +257,7 @@ class _SubscriptionCard extends StatelessWidget {
             _GroupHead(
               title: page.shown,
               line: page.customer,
+              icon: state.icons[page.icon],
               open: open,
               onTap: () => state.toggleGroup(page.url),
               onLongPress: (at) => _menu(context, at),
@@ -340,14 +341,17 @@ Future<bool> askToDeleteSubscription(BuildContext context, AppState state, Subsc
   return true;
 }
 
-/// The head of a group of servers: its name, a line on it, and whether
-/// its servers show; a tap folds them away or opens them, and holding a
+/// The head of a group of servers: its picture, if it has one, its name, a
+/// line on it, and whether its servers show; a tap folds them away or opens them, and holding a
 /// finger on it opens its menu where it has one.
 class _GroupHead extends StatelessWidget {
-  const _GroupHead({required this.title, required this.line, required this.open, required this.onTap, this.onLongPress});
+  const _GroupHead({required this.title, required this.line, this.icon, required this.open, required this.onTap, this.onLongPress});
 
   final String title;
   final String line;
+
+  /// A PNG.
+  final Uint8List? icon;
   final bool open;
   final VoidCallback onTap;
   final ValueChanged<Offset>? onLongPress;
@@ -374,6 +378,23 @@ class _GroupHead extends StatelessWidget {
                     child: Icon(Icons.expand_more, color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(width: 8),
+                  // Beside the two lines, and no higher than they are.
+                  if (icon case final png?)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 12),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.memory(
+                          png,
+                          width: 40,
+                          height: 40,
+                          filterQuality: FilterQuality.medium,
+                          gaplessPlayback: true,
+                          excludeFromSemantics: true,
+                          errorBuilder: (_, _, _) => const SizedBox.square(dimension: 40),
+                        ),
+                      ),
+                    ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
