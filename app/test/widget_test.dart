@@ -1745,14 +1745,33 @@ void main() {
     expect(find.byIcon(Icons.info_outline), findsNothing);
     expect(find.byIcon(Icons.edit_outlined), findsNothing);
 
-    // Pinged: how long each took, and the one that did not answer.
+    // Pinged: how long each took, and the one that did not answer, which is not offered for
+    // deletion, as it is the subscription's; nor from the menu.
     control.pingAnswers['novra-c1-de'] = {'id': 'novra-c1-de', 'reason': 'timeout'};
     await tester.tap(find.byTooltip('پینگ همهٔ سرورها'));
     await tester.pumpAndSettle();
     expect(find.text('120 ms'), findsNWidgets(2));
     expect(find.text('بی‌پاسخ'), findsOneWidget);
-    expect(find.textContaining('به‌موقع پاسخ ندادند'), findsOneWidget);
+    expect(find.textContaining('به‌موقع پاسخ ندادند'), findsNothing);
+    PopupMenuItem<String> menuItem() => tester.widget(find.ancestor(of: find.text('حذف سرورهای بی‌پاسخ'), matching: find.byType(PopupMenuItem<String>)));
+    await tester.tap(find.byTooltip('بیشتر'));
+    await tester.pumpAndSettle();
+    expect(menuItem().enabled, isFalse);
+    await tester.tapAt(const Offset(300, 700));
+    await tester.pumpAndSettle();
+
+    // One added here is: that one alone, though neither answers.
+    control.pingAnswers['home'] = {'id': 'home', 'reason': 'timeout'};
+    await tester.tap(find.byTooltip('پینگ همهٔ سرورها'));
+    await tester.pumpAndSettle();
+    expect(find.text('بی‌پاسخ'), findsNWidgets(2));
+    expect(find.text('۱ سرور به‌موقع پاسخ ندادند. حذف شوند؟'), findsOneWidget);
     await tester.tap(find.text('انصراف'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('بیشتر'));
+    await tester.pumpAndSettle();
+    expect(menuItem().enabled, isTrue);
+    await tester.tapAt(const Offset(300, 700));
     await tester.pumpAndSettle();
 
     // A tap on the head folds it away and opens it again.

@@ -1221,9 +1221,11 @@ class AppState extends ChangeNotifier {
     return {for (final w in r.ways) w.way: w};
   }
 
-  /// The profiles the last ping found no answer through, in time.
+  /// The servers added by hand that the last ping found no answer through, in
+  /// time: those that are offered for deletion. A subscription's are its page's to
+  /// give and to take away: one that is off now may answer in a quarter of an hour.
   List<String> get timedOut => [
-        for (final p in profiles)
+        for (final p in localProfiles)
           if (pings[p.id]?.reason == 'timeout' && !(status.state.busy && status.profile == p.id)) p.id,
       ];
 
