@@ -39,7 +39,7 @@ place, and what it carried, are in its details),
 servers
 from a link, a subscription address (a panel's page for a customer, fetched
 again on its own, through the tunnel, as often as you or the panel say; each
-subscription a group of its own with its name, what is left of the account
+subscription a group of its own with its name and icon, what is left of the account
 and until when, and its settings) or a QR code (with the camera, from a picture, or a picture
 shared from another app) or made with WARP in the app, the fastest of a
 server's ways found and kept while connected (and tried first the next

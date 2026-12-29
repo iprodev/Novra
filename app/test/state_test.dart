@@ -323,8 +323,14 @@ void main() {
       await state.setSortBy('name');
       expect([for (final p in state.localProfiles) p.id], ['far', 'home', 'slow']);
       expect(control.prefs['servers.sort'], 'name');
+      // A subscription's servers are not among them, whether they answer or not.
+      await state.importLink('https://panel.example/sub/token#pin=00');
+      control.pingAnswers['novra-c1-de'] = {'id': 'novra-c1-de', 'reason': 'timeout'};
+      await state.ping();
+      expect(state.pings['novra-c1-de']?.answered, isFalse);
+      expect(state.timedOut, ['far']);
       await state.deleteProfiles(state.timedOut);
-      expect([for (final p in state.profiles) p.id], ['home', 'slow']);
+      expect([for (final p in state.profiles) p.id], ['home', 'slow', 'novra-c1-de', 'novra-c1-se']);
     });
 
     test('the tunnel is shared with a name and password, and no longer', () async {
