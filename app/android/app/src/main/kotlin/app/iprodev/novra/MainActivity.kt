@@ -121,7 +121,7 @@ class MainActivity : FlutterActivity() {
             "apps.list" -> inBackground(result) { Apps.list(applicationContext) }
             "qr.scan" -> scanQr(call.argument<String>("prompt") ?: "", result)
             "qr.picture" -> pickPicture(result)
-            "file.save" -> saveFile(call.argument<String>("name") ?: "novra.json", call.argument<String>("text") ?: "", result)
+            "file.save" -> saveFile(call.argument<String>("name") ?: "novra.json", call.argument<String>("text") ?: "", call.argument<String>("type") ?: "application/json", result)
             "file.open" -> openFile(result)
             "net.addresses" -> inBackground(result) { org.json.JSONArray(Net.addresses()).toString() }
             "vpn.settings" -> {
@@ -204,14 +204,14 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** Asks where to save a file, by the phone's own screen for it, and writes text there; true once written, false when the user went back. */
-    private fun saveFile(name: String, text: String, result: MethodChannel.Result) {
+    /** Asks where to save a file of a type, by the phone's own screen for it, and writes text there; true once written, false when the user went back. */
+    private fun saveFile(name: String, text: String, type: String, result: MethodChannel.Result) {
         saving?.success(false)
         saving = result
         savingText = text
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("application/json")
+            .setType(type)
             .putExtra(Intent.EXTRA_TITLE, name)
         try {
             @Suppress("DEPRECATION")

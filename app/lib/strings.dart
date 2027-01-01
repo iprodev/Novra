@@ -328,6 +328,8 @@ abstract class S {
   String get emptyLog;
   String get copyAll;
   String get logCopied;
+  String get saveLog;
+  String get logSaved;
   String get clearLog;
   String get logCleared;
 
@@ -626,6 +628,11 @@ abstract class S {
   String get phoneVpnSettings;
   String get stalled;
   String get stalledHint;
+
+  /// Under the button while it connects, nobody having answered in the last
+  /// round: resolvers inside the country do; or nobody at all.
+  String get silentOutside;
+  String get silentAll;
 
 
   String get cdnTitle;
@@ -1409,6 +1416,10 @@ class SEn extends S {
   @override
   String get logCopied => 'Log copied';
   @override
+  String get saveLog => 'Save to a file';
+  @override
+  String get logSaved => 'Log saved';
+  @override
   String get clearLog => "Clear the log";
   @override
   String get logCleared => "The log was cleared";
@@ -1867,6 +1878,13 @@ class SEn extends S {
 
   @override
   String get stalledHint => "a new connection is being made";
+
+  @override
+  String get silentOutside =>
+      'The network inside the country works, but the way out of it is closed. Novra goes on trying.';
+
+  @override
+  String get silentAll => 'Nothing on the network answers. Novra goes on trying.';
 
 
   @override
@@ -2540,6 +2558,10 @@ class SFa extends S {
   @override
   String get logCopied => 'گزارش کپی شد';
   @override
+  String get saveLog => 'ذخیره در فایل';
+  @override
+  String get logSaved => 'گزارش ذخیره شد';
+  @override
   String get clearLog => "پاک کردن گزارش";
   @override
   String get logCleared => "گزارش پاک شد";
@@ -3026,6 +3048,13 @@ class SFa extends S {
 
   @override
   String get stalledHint => "اتصال تازه ساخته می‌شود";
+
+  @override
+  String get silentOutside =>
+      'اینترنت داخلی کار می‌کند ولی راه خارج بسته است. نورا باز هم امتحان می‌کند.';
+
+  @override
+  String get silentAll => 'هیچ جوابی از شبکه نمی‌آید. نورا باز هم امتحان می‌کند.';
 
 
   @override

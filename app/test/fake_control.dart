@@ -139,6 +139,7 @@ class FakeControl implements Control {
       String refusal = '',
       String steadiness = '',
       bool stalled = false,
+      String silent = '',
       bool learnOff = false,
       Map<String, Object?>? account}) {
     status = {...status, 'state': state, 'chain': chain, 'error': error, 'trying': trying, 'refusal': refusal};
@@ -151,6 +152,11 @@ class FakeControl implements Control {
       status['stalled'] = true;
     } else {
       status.remove('stalled');
+    }
+    if (silent.isNotEmpty) {
+      status['silent'] = silent;
+    } else {
+      status.remove('silent');
     }
     if (learnOff) {
       status['learn_off'] = true;
@@ -610,10 +616,16 @@ class FakeControl implements Control {
   }
 
   @override
-  Future<bool> saveFile(String name, String text) async {
+  Future<bool> saveFile(String name, String text, {String type = 'application/json'}) async {
+    if (saveError.isNotEmpty) throw ControlError(ControlError.invalid, saveError);
     saved[name] = text;
+    savedType = type;
     return true;
   }
+
+  /// Of what type the last file saved was, and why none can be.
+  String savedType = '';
+  String saveError = '';
 
   @override
   Future<String?> openFile() async => fileToOpen;

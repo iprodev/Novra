@@ -72,6 +72,16 @@ class HomeScreen extends StatelessWidget {
                               ],
                             ),
                           ),
+                        if (status.silent.isNotEmpty && (status.state == EngineState.connecting || status.state == EngineState.reconnecting))
+                          Padding(
+                            key: const ValueKey('silent'),
+                            padding: const EdgeInsets.fromLTRB(32, 14, 32, 0),
+                            child: Text(
+                              status.silent == 'outside' ? s.silentOutside : s.silentAll,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(color: signal.progress),
+                            ),
+                          ),
                         if (state.vpnTaken.isNotEmpty && status.state == EngineState.idle)
                           Padding(
                             key: const ValueKey('taken'),

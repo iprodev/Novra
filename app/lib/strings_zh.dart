@@ -576,6 +576,10 @@ class SZh extends S {
   @override
   String get logCopied => '日志已复制';
   @override
+  String get saveLog => '保存到文件';
+  @override
+  String get logSaved => '日志已保存';
+  @override
   String get clearLog => "清空日志";
   @override
   String get logCleared => "日志已清空";
@@ -1036,6 +1040,13 @@ class SZh extends S {
 
   @override
   String get stalledHint => "正在建立新的连接";
+
+  @override
+  String get silentOutside =>
+      '国内网络可用，但通往国外的出口已关闭。Novra 会继续尝试。';
+
+  @override
+  String get silentAll => '网络没有任何回应。Novra 会继续尝试。';
 
 
   @override

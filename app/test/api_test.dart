@@ -61,7 +61,7 @@ class _Recorded implements Control {
   @override
   Future<String?> qrInPicture() async => null;
   @override
-  Future<bool> saveFile(String name, String text) async => true;
+  Future<bool> saveFile(String name, String text, {String type = 'application/json'}) async => true;
   @override
   Future<String?> openFile() async => null;
   @override

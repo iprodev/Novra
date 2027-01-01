@@ -608,6 +608,10 @@ class STr extends S {
   @override
   String get logCopied => 'Kayıt kopyalandı';
   @override
+  String get saveLog => 'Dosyaya kaydet';
+  @override
+  String get logSaved => 'Kayıt dosyaya kaydedildi';
+  @override
   String get clearLog => "Günlüğü temizle";
   @override
   String get logCleared => "Günlük temizlendi";
@@ -1069,6 +1073,13 @@ class STr extends S {
 
   @override
   String get stalledHint => "yeni bir bağlantı kuruluyor";
+
+  @override
+  String get silentOutside =>
+      'Ülke içindeki internet çalışıyor, ama dışarıya çıkış kapalı. Novra denemeyi sürdürüyor.';
+
+  @override
+  String get silentAll => 'Ağdan hiçbir yanıt gelmiyor. Novra denemeyi sürdürüyor.';
 
 
   @override

@@ -42,8 +42,9 @@ void main() {
       'profile': 'WARP',
       'chain': 'warp-wg > direct',
     });
-    expect(line.time, '19:12:11');
-    expect(line.toString(), '19:12:11 INFO connected  profile=WARP  chain=warp-wg > direct');
+    // In UTC, wherever it was said.
+    expect(line.time, '18:12:11');
+    expect(line.toString(), '18:12:11 INFO connected  profile=WARP  chain=warp-wg > direct');
   });
 
   test('numbers and sizes are written in the digits of the language', () {

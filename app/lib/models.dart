@@ -38,6 +38,7 @@ class EngineStatus {
     this.refusal = '',
     this.steadiness = '',
     this.stalled = false,
+    this.silent = '',
     this.learnOff = false,
     this.account,
     this.since,
@@ -62,6 +63,7 @@ class EngineStatus {
         refusal: '${json['refusal'] ?? ''}',
         steadiness: '${json['steadiness'] ?? ''}',
         stalled: json['stalled'] == true,
+        silent: '${json['silent'] ?? ''}',
         learnOff: json['learn_off'] == true,
         account: json['account'] is Map ? Account.fromJson((json['account'] as Map).cast<String, Object?>()) : null,
         since: DateTime.tryParse('${json['since'] ?? ''}'),
@@ -102,6 +104,11 @@ class EngineStatus {
   /// asked through it: the engine is making another in its place.
   final bool stalled;
 
+  /// Whether nobody answered in the engine's last round of trying to
+  /// connect: "outside", resolvers inside the country do, and it is the way
+  /// out of it that is closed; "all", nobody at all; "" otherwise.
+  final String silent;
+
   /// Whether the owner of the server connected to has it that how much a
   /// network lets a connection carry is not learned, for those who set nothing.
   final bool learnOff;
@@ -134,6 +141,7 @@ class EngineStatus {
         refusal: refusal,
         steadiness: steadiness,
         stalled: stalled,
+        silent: silent,
         learnOff: learnOff,
         account: account,
         since: since,
@@ -510,7 +518,7 @@ List<String> stagesOf(String chain) => [
 
 /// A line of the engine's log.
 class LogLine {
-  const LogLine({required this.time, required this.level, required this.text});
+  const LogLine({required this.time, required this.level, required this.text, this.at});
 
   factory LogLine.fromJson(Map<String, Object?> json) {
     final rest = <String>[];
@@ -518,14 +526,19 @@ class LogLine {
       if (key != 'time' && key != 'level' && key != 'msg') rest.add('$key=$value');
     });
     final time = '${json['time'] ?? ''}';
+    // In UTC, wherever the device is: a phone's engine says it so, a
+    // computer's by its own clock.
+    final at = DateTime.tryParse(time)?.toUtc();
     return LogLine(
+      at: at,
       // The time of day is enough on a phone's screen.
-      time: time.length >= 19 ? time.substring(11, 19) : time,
+      time: at == null ? time : at.toIso8601String().substring(11, 19),
       level: '${json['level'] ?? ''}',
       text: ['${json['msg'] ?? ''}', ...rest].join('  '),
     );
   }
 
+  final DateTime? at;
   final String time;
   final String level;
   final String text;

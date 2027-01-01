@@ -1571,6 +1571,27 @@ void main() {
     expect(find.byKey(const ValueKey('steadiness')), findsNothing);
   });
 
+  testWidgets('the home screen says that nobody answers on the network, while it connects', (tester) async {
+    phone(tester);
+    final (control, _) = await start(tester);
+    const outside = 'اینترنت داخلی کار می‌کند ولی راه خارج بسته است. نورا باز هم امتحان می‌کند.';
+    const nobody = 'هیچ جوابی از شبکه نمی‌آید. نورا باز هم امتحان می‌کند.';
+    control.setState('connecting');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('silent')), findsNothing);
+    control.setState('connecting', silent: 'all');
+    await tester.pump();
+    expect(find.text('در حال وصل شدن'), findsOneWidget);
+    expect(find.text(nobody), findsOneWidget);
+    control.setState('reconnecting', silent: 'outside');
+    await tester.pump();
+    expect(find.text(outside), findsOneWidget);
+    expect(find.text(nobody), findsNothing);
+    control.setState('connected', chain: 'relay > quic:stun > direct');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('silent')), findsNothing);
+  });
+
   testWidgets('the log shows what the engine said and can be copied', (tester) async {
     final (control, _) = await start(tester);
     await tester.tap(find.text('تنظیمات'));
@@ -1613,8 +1634,25 @@ void main() {
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
     await tester.tap(find.byKey(const ValueKey('copy-log')));
     await tester.pumpAndSettle();
-    expect(copied.single.split('\n').first, startsWith('Novra app '));
-    expect(copied.single.split('\n').first, endsWith('log level debug'));
+    final head = copied.single.split('\n').first;
+    expect(head, startsWith('Novra app '));
+    expect(head, contains(', engine novra test, Linux 4.14.190, log level debug, '));
+    expect(head, endsWith('2026-12-07, times in UTC'));
+    // Or saved in a file, plain text that says the same.
+    await tester.pump(const Duration(seconds: 5)); // what was said of the copy is gone
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('save-log')));
+    await tester.pumpAndSettle();
+    expect(find.text('گزارش ذخیره شد'), findsOneWidget);
+    expect(control.saved.keys.single, matches(RegExp(r'^novra-log-\d{4}-\d\d-\d\d-\d{4}\.txt$')));
+    expect(control.saved.values.single, copied.single);
+    expect(control.savedType, 'text/plain');
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    control.saveError = 'no room is left';
+    await tester.tap(find.byKey(const ValueKey('save-log')));
+    await tester.pumpAndSettle();
+    expect(find.text('no room is left'), findsOneWidget);
     // Cleared, it is empty, and what comes after shows.
     await tester.tap(find.byKey(const ValueKey('clear-log')));
     await tester.pumpAndSettle();
