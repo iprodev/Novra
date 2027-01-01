@@ -3,7 +3,7 @@ module github.com/iprodev/novra
 go 1.26.2
 
 require (
-	github.com/iprodev/novracore v0.109.0
+	github.com/iprodev/novracore v0.109.1-0.20270101224148-6117e82a3a78
 	github.com/iprodev/novraserver v0.81.0
 	golang.org/x/mobile v0.0.0-20261202152028-1141fba19917
 )
