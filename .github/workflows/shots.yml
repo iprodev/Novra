@@ -1,0 +1,26 @@
+name: shots
+# For one look at the screens: taken away again after.
+on:
+  push:
+    branches: [silent-and-log]
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: flutter
+        run: scripts/install-flutter.sh >> "$GITHUB_PATH"
+      - name: the pictures
+        run: |
+          cd app
+          export FLUTTER_ROOT="$(dirname "$(dirname "$(readlink -f "$(command -v flutter)")")")"
+          flutter pub get
+          flutter test --update-goldens --dart-define=shots=true test/screenshots_test.dart || true
+          ls test/shots
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shots
+          path: app/test/shots
+          retention-days: 3
