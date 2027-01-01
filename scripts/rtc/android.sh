@@ -51,7 +51,7 @@ for round in 1 2; do
     adb shell "mkdir -p /data/data/$PKG/files && rm -rf /data/data/$PKG/files/novra && cp -r /data/local/tmp/store /data/data/$PKG/files/novra && chown -R \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/files && restorecon -R /data/data/$PKG/files"
     adb logcat -c; adb shell appops set $PKG ACTIVATE_VPN allow; adb shell am start-foreground-service -n "$PKG/.NovraVpnService" > /dev/null
     for _ in $(seq 1 60); do adb logcat -d -s GoLog:V 2>/dev/null | grep -q "msg=connected" && break; sleep 1; done
-    adb logcat -d -s GoLog:V | grep -q "msg=connected" || { echo "$name: NOT CONNECTED"; adb logcat -d -s GoLog:V | tail -n 12 | mask; tail -n 5 "$d/log" | mask; continue; }
+    adb logcat -d -s GoLog:V | grep -q "msg=connected" || { echo "$name: NOT CONNECTED"; adb logcat -d | grep -i "novra\|AndroidRuntime\|GoLog\|flutter\|chromium\|vpn" | grep -v "PackageManager\|dex2oat" | tail -n 120 | cut -c1-260 | mask; adb shell dumpsys activity services $PKG | head -n 30; tail -n 5 "$d/log" | mask; break 2; }
     adb logcat -d -s GoLog:V | grep -q "the device's own WebRTC opens the data channels" || echo "   not by the WebView's WebRTC"
     sleep 2
     for loss in 0 2 5 10; do
