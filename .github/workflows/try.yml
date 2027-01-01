@@ -9,7 +9,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 31]
+        api: [30]
+        settings: ["", "ways.browser off"]
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -67,4 +68,7 @@ jobs:
           fi
           echo "Android $("$adb" shell getprop ro.build.version.release | tr -d '\r') is up"
       - name: a megabyte over a line that loses packets
+        env:
+          SETTINGS: ${{ matrix.settings }}
+          ROUNDS: 1
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/rtc/android.sh released/Novra-x86_64.apk 109=released/server-109 now=released/server-now

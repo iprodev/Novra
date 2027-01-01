@@ -40,18 +40,18 @@ P
   "$bin" run -config "$d/config.json" > "$d/log" 2>&1 & pids+=($!)
   "$WORK/line" -listen 0.0.0.0:$((port+100)) -to 127.0.0.1:$port -loss "$WORK/loss" & pids+=($!)
   id=$("$WORK/novra" profile add -dir "$d/store" "$link")
-  for kv in "tun.enabled true" "socks5.listen off" "connect_on_start $id" "health.targets 203.0.113.20:7001"; do "$WORK/novra" settings set -dir "$d/store" $kv; done
+  for kv in "tun.enabled true" "socks5.listen off" "connect_on_start $id" "health.targets 203.0.113.20:7001" ${SETTINGS:+"$SETTINGS"} "log.level debug"; do "$WORK/novra" settings set -dir "$d/store" $kv; done
   "$bin" version
   port=$((port+1))
 done
-for round in 1 2; do
+for round in ${ROUNDS:-1 2}; do
   for name in "${names[@]}"; do
     d="$WORK/$name"; echo 0 > "$WORK/loss"
     adb shell am force-stop $PKG; adb shell rm -rf /data/local/tmp/store; adb push "$d/store" /data/local/tmp/store > /dev/null
     adb shell "mkdir -p /data/data/$PKG/files && rm -rf /data/data/$PKG/files/novra && cp -r /data/local/tmp/store /data/data/$PKG/files/novra && chown -R \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/files && restorecon -R /data/data/$PKG/files"
     adb logcat -c; adb shell appops set $PKG ACTIVATE_VPN allow; adb shell am start-foreground-service -n "$PKG/.NovraVpnService" > /dev/null
     for _ in $(seq 1 60); do adb logcat -d -s GoLog:V 2>/dev/null | grep -q "msg=connected" && break; sleep 1; done
-    adb logcat -d -s GoLog:V | grep -q "msg=connected" || { echo "$name: NOT CONNECTED"; adb logcat -d | grep -i "novra\|AndroidRuntime\|GoLog\|flutter\|chromium\|vpn" | grep -v "PackageManager\|dex2oat" | tail -n 120 | cut -c1-260 | mask; adb shell dumpsys activity services $PKG | head -n 30; tail -n 5 "$d/log" | mask; break 2; }
+    adb logcat -d -s GoLog:V | grep -q "msg=connected" || { echo "$name: NOT CONNECTED"; adb logcat -d | grep -i "novra\|AndroidRuntime\|GoLog\|flutter\|chromium\|vpn" | grep -v "PackageManager\|dex2oat\|Duplicate id\|NetworkRequest\|installd\|DexOpt" | tail -n 90 | cut -c1-260 | mask; adb shell dumpsys activity services $PKG | head -n 30; tail -n 5 "$d/log" | mask; continue; }
     adb logcat -d -s GoLog:V | grep -q "the device's own WebRTC opens the data channels" || echo "   not by the WebView's WebRTC"
     sleep 2
     for loss in 0 2 5 10; do
