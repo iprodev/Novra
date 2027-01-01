@@ -1639,15 +1639,19 @@ void main() {
     expect(head, contains(', engine novra test, Linux 4.14.190, log level debug, '));
     expect(head, endsWith('2026-12-07, times in UTC'));
     // Or saved in a file, plain text that says the same.
+    await tester.pump(const Duration(seconds: 5)); // what was said of the copy is gone
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('save-log')));
     await tester.pumpAndSettle();
     expect(find.text('گزارش ذخیره شد'), findsOneWidget);
     expect(control.saved.keys.single, matches(RegExp(r'^novra-log-\d{4}-\d\d-\d\d-\d{4}\.txt$')));
     expect(control.saved.values.single, copied.single);
     expect(control.savedType, 'text/plain');
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
     control.saveError = 'no room is left';
     await tester.tap(find.byKey(const ValueKey('save-log')));
-    await tester.pumpAndSettle(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
     expect(find.text('no room is left'), findsOneWidget);
     // Cleared, it is empty, and what comes after shows.
     await tester.tap(find.byKey(const ValueKey('clear-log')));
