@@ -1099,7 +1099,7 @@ class STr extends S {
   @override
   String get cdnFind => 'Temiz IP bul';
   @override
-  String get cdnFindBody => 'Bu ağdan, Cloudflare\'in birkaç yüz adresine sunucunuzun adı sorulur, sonra sunucunuzun CDN yolu en hızlılardan geçirilir. Yolu taşıyanlar adreslerinize eklenir. Yaklaşık bir dakika sürer.';
+  String get cdnFindBody => 'Bu ağdan, Cloudflare\'in birkaç yüz adresi ağların geçirdiği sitelerin adlarıyla denenir; böylece arama, sunucunuzun adının engellendiği yerde de işler. Sonra sunucunuzun CDN yolu, bütün biçimleriyle, en hızlılardan geçirilir. Yolu taşıyanlar adreslerinize eklenir. Yaklaşık bir dakika sürer.';
   @override
   String get cdnStart => 'Aramayı başlat';
   @override

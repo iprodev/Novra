@@ -1066,7 +1066,7 @@ class SZh extends S {
   @override
   String get cdnFind => '查找干净 IP';
   @override
-  String get cdnFindBody => '从当前网络，用你服务器的名称向 Cloudflare 的几百个地址发起请求，再让你服务器的 CDN 线路经由其中最快的几个通过。能承载线路的地址会加入你的地址。约需一分钟。';
+  String get cdnFindBody => '从当前网络，用网络放行的网站的名称试探 Cloudflare 的几百个地址，因此在你服务器的名称被封锁的地方也能找到。再让你服务器的 CDN 线路以它的各种形式经由其中最快的几个通过。能承载线路的地址会加入你的地址。约需一分钟。';
   @override
   String get cdnStart => '开始查找';
   @override
