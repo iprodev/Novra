@@ -1904,7 +1904,7 @@ class SEn extends S {
   @override
   String get cdnFind => 'Find clean IPs';
   @override
-  String get cdnFindBody => 'From this network, a few hundred of Cloudflare\'s addresses are asked for your server\'s name, then your server\'s CDN way is carried through the fastest. Those that carry it are added to your addresses. It takes about a minute.';
+  String get cdnFindBody => 'From this network, a few hundred of Cloudflare\'s addresses are tried with the names of sites that networks let through, so this works where your server\'s name is blocked too. Then your server\'s CDN way is carried through the fastest, in each of its forms. Those that carry it are added to your addresses. It takes about a minute.';
   @override
   String get cdnStart => 'Start the search';
   @override
@@ -3074,7 +3074,7 @@ class SFa extends S {
   @override
   String get cdnFind => 'پیدا کردن آی‌پی تمیز';
   @override
-  String get cdnFindBody => 'از همین شبکه، چند صد آدرس کلودفلر برای نام سرور شما امتحان می‌شوند، بعد راه CDN سرورتان از سریع‌ترین‌ها رد می‌شود. آن‌هایی که راه را می‌رسانند به آدرس‌های شما اضافه می‌شوند. حدود یک دقیقه طول می‌کشد.';
+  String get cdnFindBody => 'از همین شبکه، چند صد آدرس کلودفلر با نام سایت‌هایی که بسته نیستند امتحان می‌شوند؛ پس جایی که نام سرورتان بسته است هم آدرس پیدا می‌شود. بعد راه CDN سرورتان، با همه‌ی شکل‌هایش، از سریع‌ترین‌ها رد می‌شود. آن‌هایی که راه را می‌رسانند به آدرس‌های شما اضافه می‌شوند. حدود یک دقیقه طول می‌کشد.';
   @override
   String get cdnStart => 'شروع جست‌وجو';
   @override
