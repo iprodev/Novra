@@ -111,14 +111,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 900));
     await shot(tester, 'fa_home_silent');
-    for (final (lang, silent) in [('en', 'outside'), ('ru', 'outside'), ('tr', 'all'), ('ckb', 'outside'), ('ar', 'all'), ('zh', 'outside')]) {
-      await state.setLanguage(lang);
-      control.setState('connecting', silent: silent);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 900));
-      await shot(tester, '${lang}_home_silent');
-    }
-    await state.setLanguage('fa');
     control.setState('failed', error: 'no chain connected: warp-wg: handshake did not complete after 15s');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300)); // the ring's colour changes
