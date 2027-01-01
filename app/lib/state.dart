@@ -25,6 +25,10 @@ class AppState extends ChangeNotifier {
   /// The engine's version, as the engine says it.
   String version = '';
 
+  /// The kernel it runs on, "Linux 4.14.190", as the engine says it: on a
+  /// phone, and on a computer with Linux.
+  String kernel = '';
+
   /// The app's own version.
   String appVersion = '';
 
@@ -51,6 +55,31 @@ class AppState extends ChangeNotifier {
     log.clear();
     notifyListeners();
   }
+
+  /// The log for whoever is to read it. Its first line says which app and
+  /// engine said it, on which kernel, how much they said, and on which day:
+  /// the lines have the time of day alone.
+  String logText() {
+    String day(DateTime? at) => at == null ? '' : at.toIso8601String().substring(0, 10);
+    final days = {day(log.firstOrNull?.at), day(log.lastOrNull?.at)}..remove('');
+    final head = [
+      'Novra app $appVersion',
+      'engine $version',
+      if (kernel.isNotEmpty) kernel,
+      'log level $logLevel',
+      if (days.isNotEmpty) days.join(' to '),
+      'times in UTC',
+    ].join(', ');
+    return [head, ...log].join('\n');
+  }
+
+  /// Saves the log where the user chooses; false when they went back. Its
+  /// name has the day and the time as the lines have them.
+  Future<bool> saveLog() {
+    final now = DateTime.now().toUtc().toIso8601String();
+    return control.saveFile('novra-log-${now.substring(0, 10)}-${now.substring(11, 13)}${now.substring(14, 16)}.txt', logText(), type: 'text/plain');
+  }
+
   /// The most log lines kept: enough for a long run of the engine to be
   /// read back, the tunnel's own lines among them. Past it, the oldest
   /// [_logSlack] go at once, not one with each new line.
@@ -190,6 +219,7 @@ class AppState extends ChangeNotifier {
     // What it told of its state while it was asked is newer than the answer.
     if (told == _told) status = EngineStatus.fromJson(statusJson);
     version = '${statusJson['version'] ?? ''}';
+    kernel = '${statusJson['kernel'] ?? ''}';
     profiles = [
       for (final p in answers[1] as List? ?? const [])
         ProfileSummary.fromJson((p as Map).cast<String, Object?>()),

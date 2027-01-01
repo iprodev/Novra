@@ -607,6 +607,10 @@ class SCkb extends S {
   @override
   String get logCopied => 'تۆمارەکە کۆپی کرا';
   @override
+  String get saveLog => 'پاشەکەوتکردن لە فایلێک';
+  @override
+  String get logSaved => 'تۆمارەکە پاشەکەوت کرا';
+  @override
   String get clearLog => "پاککردنەوەی تۆمار";
   @override
   String get logCleared => "تۆمارەکە پاککرایەوە";
@@ -1094,6 +1098,13 @@ class SCkb extends S {
 
   @override
   String get stalledHint => "پەیوەندییەکی نوێ دروست دەکرێت";
+
+  @override
+  String get silentOutside =>
+      'ئینتەرنێتی ناوخۆ کار دەکات، بەڵام ڕێگای دەرەوە داخراوە. Novra بەردەوامە لە هەوڵدان.';
+
+  @override
+  String get silentAll => 'هیچ وەڵامێک لە تۆڕەکەوە نایەت. Novra بەردەوامە لە هەوڵدان.';
 
 
   @override

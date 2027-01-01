@@ -597,6 +597,10 @@ class SAr extends S {
   @override
   String get logCopied => 'نُسخ السجل';
   @override
+  String get saveLog => 'حفظ في ملف';
+  @override
+  String get logSaved => 'حُفظ السجل';
+  @override
   String get clearLog => "مسح السجل";
   @override
   String get logCleared => "مُسح السجل";
@@ -1066,6 +1070,13 @@ class SAr extends S {
 
   @override
   String get stalledHint => "يُنشأ اتصال جديد";
+
+  @override
+  String get silentOutside =>
+      'الإنترنت داخل البلد يعمل، لكن الطريق إلى الخارج مغلق. يواصل Novra المحاولة.';
+
+  @override
+  String get silentAll => 'لا يأتي أي جواب من الشبكة. يواصل Novra المحاولة.';
 
 
   @override

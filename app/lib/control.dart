@@ -63,9 +63,9 @@ abstract class Control {
   /// picked, [ControlError.noQr] when none could be read in it.
   Future<String?> qrInPicture();
 
-  /// Saves text in a file the user names where they choose, [name] the
-  /// name offered; false when they went back.
-  Future<bool> saveFile(String name, String text);
+  /// Saves text, of [type], in a file the user names where they choose,
+  /// [name] the name offered; false when they went back.
+  Future<bool> saveFile(String name, String text, {String type = 'application/json'});
 
   /// The text of a file the user picks; null when none was picked,
   /// [ControlError.noFiles] where there is nothing to pick one with.
@@ -229,7 +229,8 @@ class PlatformControl implements Control {
   Future<String?> qrInPicture() => _invoke<String>('qr.picture');
 
   @override
-  Future<bool> saveFile(String name, String text) async => await _invoke<bool>('file.save', {'name': name, 'text': text}) ?? false;
+  Future<bool> saveFile(String name, String text, {String type = 'application/json'}) async =>
+      await _invoke<bool>('file.save', {'name': name, 'text': text, 'type': type}) ?? false;
 
   @override
   Future<String?> openFile() => _invoke<String>('file.open');

@@ -107,6 +107,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 900));
     await shot(tester, 'fa_home_stalled');
+    control.setState('connecting', silent: 'outside');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
+    await shot(tester, 'fa_home_silent');
     control.setState('failed', error: 'no chain connected: warp-wg: handshake did not complete after 15s');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300)); // the ring's colour changes

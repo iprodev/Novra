@@ -307,7 +307,7 @@ class SocketControl implements Control {
   /// Saved in the Downloads folder, or the home folder where there is
   /// none.
   @override
-  Future<bool> saveFile(String name, String text) async {
+  Future<bool> saveFile(String name, String text, {String type = 'application/json'}) async {
     final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '.';
     final downloads = Directory('$home${Platform.pathSeparator}Downloads');
     final dir = downloads.existsSync() ? downloads.path : home;

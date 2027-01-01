@@ -3,6 +3,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'control.dart';
 import 'state.dart';
 import 'strings.dart';
 import 'theme.dart';
@@ -39,11 +40,23 @@ class LogScreen extends StatelessWidget {
                     ? null
                     : () async {
                         final messenger = ScaffoldMessenger.of(context);
-                        // Which app and engine said it, and how much they
-                        // said, go first: whoever reads it needs to know.
-                        final head = 'Novra app ${state.appVersion}, engine ${state.version}, log level ${state.logLevel}';
-                        await Clipboard.setData(ClipboardData(text: [head, ...lines].join('\n')));
+                        await Clipboard.setData(ClipboardData(text: state.logText()));
                         messenger.showSnackBar(SnackBar(content: Text(s.logCopied)));
+                      },
+              ),
+              IconButton(
+                key: const ValueKey('save-log'),
+                tooltip: s.saveLog,
+                icon: const Icon(Icons.save_alt_outlined),
+                onPressed: lines.isEmpty
+                    ? null
+                    : () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          if (await state.saveLog()) messenger.showSnackBar(SnackBar(content: Text(s.logSaved)));
+                        } on Exception catch (e) {
+                          messenger.showSnackBar(SnackBar(content: Text(e is ControlError ? e.message : '$e')));
+                        }
                       },
               ),
               IconButton(

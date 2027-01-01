@@ -619,6 +619,10 @@ class SRu extends S {
   @override
   String get logCopied => 'Журнал скопирован';
   @override
+  String get saveLog => 'Сохранить в файл';
+  @override
+  String get logSaved => 'Журнал сохранён';
+  @override
   String get clearLog => "Очистить журнал";
   @override
   String get logCleared => "Журнал очищен";
@@ -1089,6 +1093,13 @@ class SRu extends S {
 
   @override
   String get stalledHint => "создаётся новое соединение";
+
+  @override
+  String get silentOutside =>
+      'Интернет внутри страны работает, но выход за её пределы закрыт. Novra продолжает попытки.';
+
+  @override
+  String get silentAll => 'Из сети не приходит никакого ответа. Novra продолжает попытки.';
 
 
   @override
