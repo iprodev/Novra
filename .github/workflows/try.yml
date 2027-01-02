@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [24, 25]
+        api: [24, 26, 27, 28, 29, 30, 31, 33, 34, 36]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           gh release download v0.96.0 -p Novra-x86_64.apk -D released
-          gh run download 53233243480 -n app -D now
+          gh run download 53237012391 -n app -D now
           gh release download v0.81.0 -R iprodev/NovraServer -p novra-server-linux-amd64 -D released
           chmod +x released/novra-server-linux-amd64
       - name: an emulator
@@ -36,7 +36,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           image=
-          for kind in default; do
+          for kind in ${{ matrix.api < 27 && 'google_apis default' || 'default google_apis' }}; do
             one="system-images;android-${{ matrix.api }};$kind;x86_64"
             "$tools/sdkmanager" --install emulator platform-tools "$one" 2>&1 | grep -v "^\[" || true
             if [ -d "$ANDROID_HOME/system-images/android-${{ matrix.api }}/$kind/x86_64" ]; then image="$one"; break; fi
@@ -65,5 +65,5 @@ jobs:
             exit 1
           fi
           echo "Android $("$adb" shell getprop ro.build.version.release | tr -d '\r') is up"
-      - name: which WebView
-        run: '"$ANDROID_HOME/platform-tools/adb" shell "dumpsys package com.android.webview | grep versionName"'
+      - name: what its WebView says of the network
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/webview.sh now/Novra-x86_64.apk released/novra-server-linux-amd64

@@ -64,7 +64,6 @@ S
 adb wait-for-device; adb root > /dev/null; sleep 3; adb wait-for-device
 adb push "$WORK/take.sh" /data/local/tmp/take.sh > /dev/null
 echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $(adb shell getprop ro.build.type | tr -d '\r')"; adb shell dumpsys webviewupdate | grep -i "current webview\|Valid package" | head -3
-adb shell 'for p in com.android.webview com.google.android.webview com.android.chrome; do echo "$p $(dumpsys package $p | grep versionName | head -n 1)"; done'
 adb uninstall $PKG > /dev/null 2>&1; adb install -r "$APK" > /dev/null || exit 1
 d="$WORK/s"; mkdir "$d"
 "$SERVER" init -bare -config "$d/config.json" -address 10.0.2.2 -api 127.0.0.1:8882 -allow-private > /dev/null
@@ -104,36 +103,22 @@ P
 done
 "$SERVER" version
 sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
-for enforce in ${ENFORCE:-1}; do
-  adb shell setenforce $enforce
-  for way in ${PHASES:-straight relay late}; do
-    store=$way; [ $way = late ] && store=straight
-    echo "== $way, SELinux $(adb shell getenforce | tr -d '\r')"
-    adb shell am force-stop $PKG; adb shell rm -rf /data/local/tmp/store; adb push "$d/$store" /data/local/tmp/store > /dev/null 2>&1
-    adb shell "mkdir -p /data/data/$PKG/files && rm -rf /data/data/$PKG/files/novra && cp -r /data/local/tmp/store /data/data/$PKG/files/novra && chown -R \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/files && restorecon -R /data/data/$PKG/files" 2>&1 | grep -v "file_contexts"
-    if [ $way = late ]; then adb shell 'svc wifi disable; svc data disable'; sleep 4; fi
-    adb logcat -c; adb shell appops set $PKG ACTIVATE_VPN allow
-    if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 26 ]; then adb shell am start-foreground-service -n "$PKG/.NovraVpnService" > /dev/null; else adb shell am startservice -n "$PKG/.NovraVpnService" > /dev/null; fi
-    if [ $way = late ]; then sleep 9; adb shell 'svc wifi enable; svc data enable'; echo "   the network is there after 9 s without one"; fi
-    from=$(date +%s%3N); up=
-    for _ in $(seq 1 80); do if adb logcat -d -s GoLog:V 2>/dev/null | grep -q "msg=connected"; then up=$(($(date +%s%3N)-from)); break; fi; sleep 0.5; done
-    if [ -n "$up" ]; then echo "   CONNECTED in about $up ms"; sleep 2; echo "   a megabyte: $(adb shell su shell sh /data/local/tmp/take.sh | tr -d '\r') ms"; else echo "   NOT CONNECTED within 40 s"; fi
-    adb logcat -d | grep "GoLog\|Novra \|chromium" | grep -i "webrtc\|data channel\|chain failed\|NETLINK\|CONSOLE\|renderer\|msg=connected\|the network" | grep -v "PackageManager\|VariationsSeed" | cut -c20-420 | mask | sort -u | head -n 24
-    if [ -n "${AGAIN:-}" ] && [ -n "$up" ]; then
-      for k in 1 2 3; do
-        adb logcat -c; adb shell 'svc wifi disable; svc data disable'; sleep ${OFF:-8}; adb shell 'svc wifi enable; svc data enable'; from=$(date +%s%3N); back=
-        while [ $(($(date +%s%3N)-from)) -lt 60000 ]; do
-          n=$(timeout 8 adb shell su shell "echo | nc -w 5 203.0.113.20 7001 | wc -c" 2>/dev/null | tr -d '\r'); if [ "${n:-0}" -gt 600000 ]; then back=$(($(date +%s%3N)-from)); break; fi; sleep 0.3
-        done
-        echo "   the network went for ${OFF:-8} s and came, time $k: a megabyte again after ${back:-MORE THAN 60000} ms"
-        adb logcat -d -s GoLog:V | grep "webrtc\|chain failed\|msg=connected\|the way\|another network" | grep -v "used_ids\|socket_udp" | cut -c32-300 | mask | head -n 14
-      done
-    fi
-    if [ "$way" = straight ] && [ -n "${ASK:-}" ]; then
-      pid=$(adb shell pidof $PKG | tr -d '\r'); adb forward --remove-all; adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" > /dev/null
-      python3 "$WORK/asks.py" "$WORK/ask.js" 2>&1 | mask | tail -n 40
-    fi
-    adb shell am startservice -n "$PKG/.NovraVpnService" -a "$PKG.DISCONNECT" > /dev/null 2>&1; sleep 2
-  done
-done
+d2="$d/straight"
+adb shell am force-stop $PKG; adb shell rm -rf /data/local/tmp/store; adb push "$d2" /data/local/tmp/store > /dev/null 2>&1
+adb shell "mkdir -p /data/data/$PKG/files && rm -rf /data/data/$PKG/files/novra && cp -r /data/local/tmp/store /data/data/$PKG/files/novra && chown -R \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/files && restorecon -R /data/data/$PKG/files" 2>&1 | grep -v "file_contexts"
+adb shell appops set $PKG ACTIVATE_VPN allow
+cat > "$WORK/line.js" <<'J'
+JSON.stringify({onLine: navigator.onLine, heard: (window.heard = window.heard || (function () { var h = [], t = Date.now(); ['online', 'offline'].forEach(function (k) { window.addEventListener(k, function () { h.push(k + ' at ' + (Date.now() - t)); }); }); return h; })()).join(', ')})
+J
+ask() { echo "== $1"; python3 "$WORK/asks.py" "$WORK/line.js" 2>&1 | grep "onLine\|heard\|rror\|no answer" | mask; }
+begin() {
+  if [ "$sdk" -ge 26 ]; then adb shell am start-foreground-service -n "$PKG/.NovraVpnService" > /dev/null; else adb shell am startservice -n "$PKG/.NovraVpnService" > /dev/null; fi
+  sleep 5; pid=$(adb shell pidof $PKG | tr -d '\r'); [ -n "$pid" ] || pid=$(adb shell ps | grep " $PKG" | awk '{print $2}' | head -n 1); adb forward --remove-all; adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" > /dev/null
+}
+begin
+ask "with a network"
+adb shell 'svc wifi disable; svc data disable'; sleep 4; ask "4 s without one"; sleep 4; ask "8 s without one"
+adb shell 'svc wifi enable; svc data enable'; for k in 1 2 3 4 5 6; do sleep 1; ask "$k s with one again"; done
+adb shell am force-stop $PKG; adb shell 'svc wifi disable; svc data disable'; sleep 4; begin; ask "begun without one"; sleep 3; ask "and 3 s later"
+adb shell 'svc wifi enable; svc data enable'; for k in 1 2 3 4 5 6; do sleep 1; ask "$k s with one"; done
 exit 0
