@@ -64,6 +64,7 @@ S
 adb wait-for-device; adb root > /dev/null; sleep 3; adb wait-for-device
 adb push "$WORK/take.sh" /data/local/tmp/take.sh > /dev/null
 echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $(adb shell getprop ro.build.type | tr -d '\r')"; adb shell dumpsys webviewupdate | grep -i "current webview\|Valid package" | head -3
+adb shell 'for p in com.android.webview com.google.android.webview com.android.chrome; do echo "$p $(dumpsys package $p | grep versionName | head -n 1)"; done'
 adb uninstall $PKG > /dev/null 2>&1; adb install -r "$APK" > /dev/null || exit 1
 d="$WORK/s"; mkdir "$d"
 "$SERVER" init -bare -config "$d/config.json" -address 10.0.2.2 -api 127.0.0.1:8882 -allow-private > /dev/null

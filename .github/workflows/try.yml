@@ -1,33 +1,16 @@
 name: try
 on:
   push:
-    branches: [webview-try]
+    branches: [webview-try-26]
 permissions:
   contents: read
   actions: read
 jobs:
-  app:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - name: flutter
-        run: scripts/install-flutter.sh >> "$GITHUB_PATH"
-      - name: the engine and the app
-        run: scripts/android-release.sh "$(cat VERSION)"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: app
-          path: dist/Novra-x86_64.apk
   webview:
-    needs: app
     strategy:
       fail-fast: false
       matrix:
-        api: [24, 28, 30, 31, 34]
+        api: [24, 25, 26]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -41,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           gh release download v0.96.0 -p Novra-x86_64.apk -D released
-          gh run download "$GITHUB_RUN_ID" -n app -D now
+          gh run download 53233243480 -n app -D now
           gh release download v0.81.0 -R iprodev/NovraServer -p novra-server-linux-amd64 -D released
           chmod +x released/novra-server-linux-amd64
       - name: an emulator
@@ -53,7 +36,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           image=
-          for kind in default google_apis; do
+          for kind in google_apis default; do
             one="system-images;android-${{ matrix.api }};$kind;x86_64"
             "$tools/sdkmanager" --install emulator platform-tools "$one" 2>&1 | grep -v "^\[" || true
             if [ -d "$ANDROID_HOME/system-images/android-${{ matrix.api }}/$kind/x86_64" ]; then image="$one"; break; fi
@@ -84,11 +67,9 @@ jobs:
           echo "Android $("$adb" shell getprop ro.build.version.release | tr -d '\r') is up"
       - name: what its WebView does
         env:
-          AGAIN: 1
           PHASES: straight relay late
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/webview.sh now/Novra-x86_64.apk released/novra-server-linux-amd64
       - name: and as released
         env:
-          AGAIN: 1
           PHASES: straight relay late
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/webview.sh released/Novra-x86_64.apk released/novra-server-linux-amd64
