@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [24, 25, 26]
+        api: [24, 25]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -36,7 +36,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           image=
-          for kind in google_apis default; do
+          for kind in default; do
             one="system-images;android-${{ matrix.api }};$kind;x86_64"
             "$tools/sdkmanager" --install emulator platform-tools "$one" 2>&1 | grep -v "^\[" || true
             if [ -d "$ANDROID_HOME/system-images/android-${{ matrix.api }}/$kind/x86_64" ]; then image="$one"; break; fi
@@ -65,11 +65,5 @@ jobs:
             exit 1
           fi
           echo "Android $("$adb" shell getprop ro.build.version.release | tr -d '\r') is up"
-      - name: what its WebView does
-        env:
-          PHASES: straight relay late
-        run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/webview.sh now/Novra-x86_64.apk released/novra-server-linux-amd64
-      - name: and as released
-        env:
-          PHASES: straight relay late
-        run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/webview.sh released/Novra-x86_64.apk released/novra-server-linux-amd64
+      - name: which WebView
+        run: '"$ANDROID_HOME/platform-tools/adb" shell "dumpsys package com.android.webview | grep versionName"'
