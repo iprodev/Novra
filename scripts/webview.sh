@@ -54,6 +54,9 @@ new Promise(function (done) {
   } catch (e) { out.failed = String(e); over(); }
 })
 J
+cat > "$WORK/one.js" <<'J'
+new Promise(function (done) { done(JSON.stringify({answers: 1 + 1, visibility: document.visibilityState})); })
+J
 cat > "$WORK/take.sh" <<'S'
 #!/system/bin/sh
 from=$(date +%s%3N); n=$(echo | nc -w 60 203.0.113.20 7001 | wc -c); echo "$n $(($(date +%s%3N)-from))"
@@ -102,7 +105,7 @@ done
 sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 for enforce in ${ENFORCE:-1}; do
   adb shell setenforce $enforce
-  for way in straight relay late; do
+  for way in ${PHASES:-straight relay late}; do
     store=$way; [ $way = late ] && store=straight
     echo "== $way, SELinux $(adb shell getenforce | tr -d '\r')"
     adb shell am force-stop $PKG; adb shell rm -rf /data/local/tmp/store; adb push "$d/$store" /data/local/tmp/store > /dev/null 2>&1
@@ -115,6 +118,20 @@ for enforce in ${ENFORCE:-1}; do
     for _ in $(seq 1 80); do if adb logcat -d -s GoLog:V 2>/dev/null | grep -q "msg=connected"; then up=$(($(date +%s%3N)-from)); break; fi; sleep 0.5; done
     if [ -n "$up" ]; then echo "   CONNECTED in about $up ms"; sleep 2; echo "   a megabyte: $(adb shell su shell sh /data/local/tmp/take.sh | tr -d '\r') ms"; else echo "   NOT CONNECTED within 40 s"; fi
     adb logcat -d | grep "GoLog\|Novra \|chromium" | grep -i "webrtc\|data channel\|chain failed\|NETLINK\|CONSOLE\|renderer\|msg=connected\|the network" | grep -v "PackageManager\|VariationsSeed" | cut -c20-420 | mask | sort -u | head -n 24
+    if [ -n "${AGAIN:-}" ]; then
+      for k in 1 2 3; do
+        adb logcat -c; adb shell 'svc wifi disable; svc data disable'; sleep 5; adb shell 'svc wifi enable; svc data enable'; from=$(date +%s%3N); up=
+        for _ in $(seq 1 80); do if adb logcat -d -s GoLog:V 2>/dev/null | grep -q "msg=connected\|msg=reconnected\|msg=.the way is back"; then up=$(($(date +%s%3N)-from)); break; fi; sleep 0.5; done
+        echo "   the network went for 5 s and came, time $k: ${up:-NOT} ms"; adb logcat -d -s GoLog:V | cut -c30-330 | mask | head -n 40
+      done
+    fi
+    if [ -n "${DEEP:-}" ]; then
+      echo "   -- all of the engine's log"; adb logcat -d | grep "GoLog  \|Novra  \|chromium\|AndroidRuntime\|lowmemory\|am_kill\|ActivityManager: Kill" | cut -c1-330 | mask | head -n 120
+      pid=$(adb shell pidof $PKG | tr -d '\r'); adb forward --remove-all; adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" > /dev/null
+      echo "   -- the page, asked now"; timeout 40 python3 "$WORK/asks.py" "$WORK/one.js" 2>&1 | mask | tail -n 20
+      echo "   -- the app's main thread"; adb shell "debuggerd -b $pid" 2>/dev/null | awk '/"main"|app.iprodev.novra"|iprodev.novra/{f=1} f' | head -n 40
+      adb shell ps -A -o PID,S,NAME | grep -i "novra\|webview" 
+    fi
     if [ "$way" = straight ] && [ -n "${ASK:-}" ]; then
       pid=$(adb shell pidof $PKG | tr -d '\r'); adb forward --remove-all; adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" > /dev/null
       python3 "$WORK/asks.py" "$WORK/ask.js" 2>&1 | mask | tail -n 40
