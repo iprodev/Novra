@@ -380,9 +380,10 @@ the app only passing messages on. Every packet is then Chrome's (the
 WebView's, as up to date as the phone keeps it): its ICE checks, its DTLS
 hello, its SCTP. Where there is no WebView, or its page does not load, the
 engine sets the channel up itself, as Chrome 158 does; so too where nobody
-ever updated the phone's WebView and it cannot open one: Android 7's own has
-no WebRTC, which the app asks it, and Android 11's (Chrome 83) finds no
-address of the phone, which the page tells (core v0.110.0). *Settings*, *Ways to
+ever updated the phone's WebView and it can open none: Android 7's own
+(Chrome 52) has no WebRTC, which the app asks it, and Android 11's (Chrome
+83) finds no address of the phone, which the page tells the engine from core
+v0.110.0 on. *Settings*, *Ways to
 the Novra server*, *WebRTC with the phone's browser* turns it off
 (`ways.browser: "off"`).
 
