@@ -117,7 +117,7 @@ for enforce in ${ENFORCE:-1}; do
     from=$(date +%s%3N); up=
     for _ in $(seq 1 80); do if adb logcat -d -s GoLog:V 2>/dev/null | grep -q "msg=connected"; then up=$(($(date +%s%3N)-from)); break; fi; sleep 0.5; done
     if [ -n "$up" ]; then echo "   CONNECTED in about $up ms"; sleep 2; echo "   a megabyte: $(adb shell su shell sh /data/local/tmp/take.sh | tr -d '\r') ms"; else echo "   NOT CONNECTED within 40 s"; fi
-    adb logcat -d | grep "GoLog\|Novra \|chromium" | grep -i "webrtc\|data channel\|chain failed\|NETLINK\|CONSOLE\|renderer\|msg=connected\|the network" | grep -v "PackageManager\|VariationsSeed" | cut -c20-420 | mask | sort -u | head -n 24
+    adb logcat -d | grep "GoLog\|Novra \|chromium" | grep -i "webrtc\|data channel\|chain failed\|CONSOLE\|renderer\|msg=connected\|the network" | grep -v "PackageManager\|VariationsSeed" | cut -c20-420 | mask | sort -u | head -n 24
     if [ -n "${AGAIN:-}" ] && [ -n "$up" ]; then
       for k in 1 2 3; do
         adb logcat -c; adb shell 'svc wifi disable; svc data disable'; sleep ${OFF:-8}; adb shell 'svc wifi enable; svc data enable'; from=$(date +%s%3N); back=

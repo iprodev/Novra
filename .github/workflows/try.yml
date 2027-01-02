@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [24, 28, 30, 31, 34]
+        api: [24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -84,11 +84,6 @@ jobs:
           echo "Android $("$adb" shell getprop ro.build.version.release | tr -d '\r') is up"
       - name: what its WebView does
         env:
-          AGAIN: 1
+          AGAIN: ${{ contains(fromJSON('[28, 30, 31, 34]'), matrix.api) && '1' || '' }}
           PHASES: straight relay late
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/webview.sh now/Novra-x86_64.apk released/novra-server-linux-amd64
-      - name: and as released
-        env:
-          AGAIN: 1
-          PHASES: straight relay late
-        run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/webview.sh released/Novra-x86_64.apk released/novra-server-linux-amd64
