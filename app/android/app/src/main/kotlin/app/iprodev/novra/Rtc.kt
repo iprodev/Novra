@@ -51,24 +51,15 @@ class Rtc private constructor(private val app: Context, private val service: Ser
         val v = WebView(app)
         v.settings.javaScriptEnabled = true
         v.webViewClient = object : WebViewClient() {
+            /**
+             * A WebView of before Chrome 56 has no WebRTC for the page, and
+             * may not read its script: Android 7's own, if nobody updated it.
+             */
             override fun onPageFinished(view: WebView, url: String?) {
-                if (port != null || view !== this@Rtc.view) return
-                val ports = view.createWebMessageChannel()
-                ports[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
-                    override fun onMessage(p: WebMessagePort, message: WebMessage) {
-                        val data = message.data ?: return
-                        try {
-                            service.webRTCTold(data)
-                        } catch (e: Throwable) {
-                            Log.w(TAG, "the engine did not take what the WebRTC page said: $e")
-                        }
-                    }
-                }, Handler(told.looper))
-                view.postWebMessage(WebMessage("novra", arrayOf(ports[1])), Uri.parse("*"))
-                port = ports[0]
-                for (m in waiting) ports[0].postMessage(WebMessage(m))
-                waiting.clear()
-                Log.i(TAG, "the WebView's WebRTC (${version()}) for the WebRTC ways")
+                view.evaluateJavascript("typeof novraRTC + typeof RTCPeerConnection") { kinds ->
+                    if (port != null || view !== this@Rtc.view) return@evaluateJavascript
+                    if (kinds == "\"functionfunction\"") speak(view) else main.post { giveUp("the WebView has no WebRTC") }
+                }
             }
 
             /** The renderer ended: its channels with it. A new one is loaded; the app goes on. */
@@ -91,6 +82,26 @@ class Rtc private constructor(private val app: Context, private val service: Ser
         v.loadDataWithBaseURL(BASE, Mobile.webRTCPage(), "text/html", "utf-8", null)
     }
 
+    /** Hands the page its port, and what the engine posted before. */
+    private fun speak(view: WebView) {
+        val ports = view.createWebMessageChannel()
+        ports[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
+            override fun onMessage(p: WebMessagePort, message: WebMessage) {
+                val data = message.data ?: return
+                try {
+                    service.webRTCTold(data)
+                } catch (e: Throwable) {
+                    Log.w(TAG, "the engine did not take what the WebRTC page said: $e")
+                }
+            }
+        }, Handler(told.looper))
+        view.postWebMessage(WebMessage("novra", arrayOf(ports[1])), Uri.parse("*"))
+        port = ports[0]
+        for (m in waiting) ports[0].postMessage(WebMessage(m))
+        waiting.clear()
+        Log.i(TAG, "the WebView's WebRTC (${version()}) for the WebRTC ways")
+    }
+
     /** Loads the page, and gives up on it if it is not ready in a while. */
     private fun start() {
         try {
@@ -99,7 +110,7 @@ class Rtc private constructor(private val app: Context, private val service: Ser
             giveUp("there is no WebView to open WebRTC channels: $e")
             return
         }
-        main.postDelayed({ if (port == null) giveUp("the WebView's WebRTC page did not load") }, READY_WITHIN)
+        main.postDelayed({ if (port == null && view != null) giveUp("the WebView's WebRTC page did not load") }, READY_WITHIN)
     }
 
     /** The ways set their channels up themselves, as Chrome does. */
