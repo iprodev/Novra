@@ -99,19 +99,23 @@ P
   for kv in "tun.enabled true" "socks5.listen off" "connect_on_start $id" "health.targets 203.0.113.20:7001" ${SETTINGS:+"$SETTINGS"} "log.level debug"; do "$WORK/novra" settings set -dir "$d/$way" $kv; done
 done
 "$SERVER" version
-for enforce in ${ENFORCE:-1 0}; do
+sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+for enforce in ${ENFORCE:-1}; do
   adb shell setenforce $enforce
-  for way in straight relay; do
+  for way in straight relay late; do
+    store=$way; [ $way = late ] && store=straight
     echo "== $way, SELinux $(adb shell getenforce | tr -d '\r')"
-    adb shell am force-stop $PKG; adb shell rm -rf /data/local/tmp/store; adb push "$d/$way" /data/local/tmp/store > /dev/null 2>&1
+    adb shell am force-stop $PKG; adb shell rm -rf /data/local/tmp/store; adb push "$d/$store" /data/local/tmp/store > /dev/null 2>&1
     adb shell "mkdir -p /data/data/$PKG/files && rm -rf /data/data/$PKG/files/novra && cp -r /data/local/tmp/store /data/data/$PKG/files/novra && chown -R \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/files && restorecon -R /data/data/$PKG/files" 2>&1 | grep -v "file_contexts"
+    if [ $way = late ]; then adb shell 'svc wifi disable; svc data disable'; sleep 4; fi
     adb logcat -c; adb shell appops set $PKG ACTIVATE_VPN allow
     if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 26 ]; then adb shell am start-foreground-service -n "$PKG/.NovraVpnService" > /dev/null; else adb shell am startservice -n "$PKG/.NovraVpnService" > /dev/null; fi
+    if [ $way = late ]; then sleep 9; adb shell 'svc wifi enable; svc data enable'; echo "   the network is there after 9 s without one"; fi
     from=$(date +%s%3N); up=
     for _ in $(seq 1 80); do if adb logcat -d -s GoLog:V 2>/dev/null | grep -q "msg=connected"; then up=$(($(date +%s%3N)-from)); break; fi; sleep 0.5; done
     if [ -n "$up" ]; then echo "   CONNECTED in about $up ms"; sleep 2; echo "   a megabyte: $(adb shell su shell sh /data/local/tmp/take.sh | tr -d '\r') ms"; else echo "   NOT CONNECTED within 40 s"; fi
-    adb logcat -d | grep "GoLog\|Novra \|chromium" | grep -i "webrtc\|data channel\|chain failed\|chromium\|renderer\|WebView" | grep -v "PackageManager\|VariationsSeed" | cut -c1-420 | mask | sort -u | head -n 30
-    if [ "$way" = straight ]; then
+    adb logcat -d | grep "GoLog\|Novra \|chromium" | grep -i "webrtc\|data channel\|chain failed\|NETLINK\|CONSOLE\|renderer\|msg=connected\|the network" | grep -v "PackageManager\|VariationsSeed" | cut -c20-420 | mask | sort -u | head -n 24
+    if [ "$way" = straight ] && [ -n "${ASK:-}" ]; then
       pid=$(adb shell pidof $PKG | tr -d '\r'); adb forward --remove-all; adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" > /dev/null
       python3 "$WORK/asks.py" "$WORK/ask.js" 2>&1 | mask | tail -n 40
     fi

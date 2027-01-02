@@ -4,8 +4,26 @@ on:
     branches: [webview-try]
 permissions:
   contents: read
+  actions: read
 jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: flutter
+        run: scripts/install-flutter.sh >> "$GITHUB_PATH"
+      - name: the engine and the app
+        run: scripts/android-release.sh "$(cat VERSION)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: dist/Novra-x86_64.apk
   webview:
+    needs: app
     strategy:
       fail-fast: false
       matrix:
@@ -23,6 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           gh release download v0.96.0 -p Novra-x86_64.apk -D released
+          gh run download "$GITHUB_RUN_ID" -n app -D now
           gh release download v0.81.0 -R iprodev/NovraServer -p novra-server-linux-amd64 -D released
           chmod +x released/novra-server-linux-amd64
       - name: an emulator
@@ -64,6 +83,6 @@ jobs:
           fi
           echo "Android $("$adb" shell getprop ro.build.version.release | tr -d '\r') is up"
       - name: what its WebView does
-        env:
-          ENFORCE: ${{ matrix.api >= 30 && '1 0' || '1' }}
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/webview.sh now/Novra-x86_64.apk released/novra-server-linux-amd64
+      - name: and as released
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/webview.sh released/Novra-x86_64.apk released/novra-server-linux-amd64
